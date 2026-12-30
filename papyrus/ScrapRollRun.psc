@@ -274,6 +274,18 @@ Int traceEnd
 Float[] tracePosX
 Float[] tracePosY
 Float[] tracePosZ
+Float[] traceWidth
+Float[] traceSize
+Float[] traceFootX
+Float[] traceFootY
+Float[] traceFootZ
+Int footContacts
+Int sweptLoose
+Int deniedSight
+Int pastContact
+Int streetQueries
+Int missedSize
+Int failedBorrow
 Float[] tracePosW
 Float[] tracePosI
 Float[] tracePosJ
@@ -1895,6 +1907,18 @@ Function ResetBoard()
     tracePosX = new Float[64]
     tracePosY = new Float[64]
     tracePosZ = new Float[64]
+    traceWidth = new Float[64]
+    traceSize = new Float[64]
+    traceFootX = new Float[64]
+    traceFootY = new Float[64]
+    traceFootZ = new Float[64]
+    footContacts = 0
+    sweptLoose = 0
+    deniedSight = 0
+    pastContact = 0
+    streetQueries = 0
+    missedSize = 0
+    failedBorrow = 0
     tracePosW = new Float[64]
     tracePosI = new Float[64]
     tracePosJ = new Float[64]
@@ -2125,8 +2149,14 @@ Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
         Return false
     EndIf
     Float[] releasedAt = keyReleasedAt
+    Float grace = 0.68
+    If slot < 4
+        ; Several short pedal taps can arrive in one frame with their
+        ; releases ahead of the presses. Match the whole burst in order.
+        grace = 1.60
+    EndIf
     If down
-        If lifted[slot] > pushed[slot] && Utility.GetCurrentRealTime()-releasedAt[slot] > 0.68
+        If lifted[slot] > pushed[slot] && Utility.GetCurrentRealTime()-releasedAt[slot] > grace
             ; An expired orphan cannot cancel the next real press.
             lifted[slot] = pushed[slot]
             discardedReleases += 1
@@ -2150,20 +2180,25 @@ Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
             wheel[slot] = 0.0
         EndIf
     Else
+        If slot < 4
+            wheel[slot] = 0.0
+        EndIf
         Float released = Utility.GetCurrentRealTime()
         If lifted[slot] >= pushed[slot]
-            ; An unmatched long hold, a duplicate release or a menu key
-            ; cannot be the end of a short press still waiting in the VM.
-            If duration > 0.60 || duration <= 0.0 || busy || confirmExit || duration > released-pedalStart+0.012 || (releasedAt[slot] > 0.0 && released-releasedAt[slot] < 0.065)
-                If lifted[slot] > pushed[slot] && (duration > 0.60 || released-releasedAt[slot] > 0.68)
+            Bool duplicateEdge = releasedAt[slot] > 0.0 && released-releasedAt[slot] < 0.065
+            If duplicateEdge && slot < 4 && duration != pedalSpan[slot]
+                duplicateEdge = false
+            EndIf
+            If duration > 0.60 || duration <= 0.0 || busy || confirmExit || duration > released-pedalStart+0.012 || duplicateEdge
+                If lifted[slot] > pushed[slot] && (duration > 0.60 || released-releasedAt[slot] > grace)
                     lifted[slot] = pushed[slot]
                 EndIf
                 discardedReleases += 1
                 Return true
             EndIf
-            ; Retain at most one early edge for each key, never a debt
-            ; that grows on every subsequent press.
-            lifted[slot] = pushed[slot]
+            If slot >= 4 || released-releasedAt[slot] > grace || lifted[slot] >= pushed[slot]+4
+                lifted[slot] = pushed[slot]
+            EndIf
         EndIf
         releasedAt[slot] = released
         lifted[slot] += 1
@@ -4079,6 +4114,11 @@ Function TraceRoll()
     tracePosX[n] = rx
     tracePosY[n] = ry
     tracePosZ[n] = rz
+    traceWidth[n] = radius
+    traceSize[n] = diameter
+    traceFootX[n] = px
+    traceFootY[n] = py
+    traceFootZ[n] = pz
     tracePosW[n] = pathSample[18]
     tracePosI[n] = pathSample[19]
     tracePosJ[n] = pathSample[20]
@@ -4512,7 +4552,7 @@ Function ScanField(Int id)
         Float dy = y1-y0
         Float dz = z1-z0
         Float sq = dx*dx + dy*dy
-        If actorBridge > 0 && mapLevel == 0
+        If mapLevel == 0 && (actorBridge > 0 || !yard)
             TraceRoll()
         EndIf
         If actorFront != actorBack && mapLevel == 0
@@ -4569,7 +4609,9 @@ Function ScanField(Int id)
                         Int tier = TierOf(i)
                         Bool permitted = grade < gates.Length-1 || won || mapLevel != 3 || (tier == grade && !cityQueued)
                         If !yard && mapLevel == 0
-                            permitted = StarterGround() && hit.Is3DLoaded() && (pilot.HasDirectLOS(hit,"","") || orb.HasDirectLOS(hit,"",""))
+                            Float center = reach[n]+3.0
+                            Bool under = horiz <= center*center && above < 11.0 && above > -11.0
+                            permitted = StarterGround() && hit.Is3DLoaded() && (under || pilot.HasDirectLOS(hit,"","") || orb.HasDirectLOS(hit,"",""))
                         EndIf
                         If permitted && tier <= grade && hit == props[n] && (nextIn+1)%inbox.Length != nextOut && AcceptingContacts() && generation == id && phase == 6
                             If tier == gates.Length-1
@@ -4639,7 +4681,7 @@ Function RestoreLoose()
     borrowedLoose = 0
 EndFunction
 
-; Size and line of sight still go through LooseIndex. This additional filter
+; Size and visibility are checked in MatchLoose. This additional filter
 ; is only for individually screened, movable Commonwealth street references.
 ; No static, precombined or newly spawned object can enter through this list.
 Int Function StreetPermit(ObjectReference r, Form sourceForm)
@@ -4659,12 +4701,8 @@ Int Function StreetPermit(ObjectReference r, Form sourceForm)
     Return kind
 EndFunction
 
-Int Function StreetIndex(ObjectReference r, Form sourceForm)
-    If StreetPermit(r,sourceForm) == 0
-        Return -1
-    EndIf
-    Float factor = r.GetScale()
-    If factor <= 0.0 || SizeRequired(r,factor) > diameter + 0.0001
+Int Function StreetRow(Form sourceForm, Float factor)
+    If factor <= 0.0
         Return -1
     EndIf
     Int row = suppliedScene.Find(sourceForm)
@@ -4679,22 +4717,100 @@ Int Function StreetIndex(ObjectReference r, Form sourceForm)
     Return item
 EndFunction
 
+; The original visibility query can finish after the ball and the player
+; are already past a pickup. Only a narrow, walkable line through its pivot
+; can substitute for sight. Never substitute a chord through a turn, a floor
+; change, a long discontinuity, or the ball's full collection radius.
+Bool Function WalkedOver(ObjectReference r, Int first, Int stop, Float gap, Int idx, Float[] witness)
+    If gap > 3.5 || stop < 2 || first < 0 || first >= stop-1 || yard || indoor || mapLevel != 0 || !activeWorld
+        Return false
+    EndIf
+    If !traceFootX || !traceFootY || !traceFootZ || r.GetWorldSpace() != activeWorld
+        Return false
+    EndIf
+    Float x
+    Float y
+    Float z
+    If witness && witness[5] > 0
+        x = witness[2]
+        y = witness[3]
+        z = witness[4]
+    Else
+        x = r.GetPositionX()
+        y = r.GetPositionY()
+        z = r.GetPositionZ()
+    EndIf
+    Float tolerance = 7.0 + 0.21*SpanOf(idx)
+    If tolerance > 18.0
+        tolerance = 18.0
+    EndIf
+    Float need = gates[TierOf(idx)]
+    Int k = stop-2
+    While k >= first && k >= traceHead-61
+        Int a = k%64
+        Int b = (k+1)%64
+        Float dx = traceFootX[b]-traceFootX[a]
+        Float dy = traceFootY[b]-traceFootY[a]
+        Float dz = traceFootZ[b]-traceFootZ[a]
+        Float length2 = dx*dx+dy*dy
+        If length2 > 0.04 && length2 < 50176.0 && dz*dz < 2304.0 && traceSize[a]+0.00001 >= need
+            Float ox = x-traceFootX[a]
+            Float oy = y-traceFootY[a]
+            Float u = (ox*dx+oy*dy)/length2
+            If u < 0
+                u = 0
+            ElseIf u > 1
+                u = 1
+            EndIf
+            ox -= u*dx
+            oy -= u*dy
+            Float level = z - (traceFootZ[a]+u*dz)
+            If ox*ox+oy*oy <= tolerance*tolerance && level >= -10.0 && level <= 54.0
+                Return true
+            EndIf
+        EndIf
+        k -= 1
+    EndWhile
+    Return false
+EndFunction
+
 Int Function LooseIndex(ObjectReference r)
-    If !r || r.IsDisabled() || r.IsDeleted() || !r.Is3DLoaded() || r.IsActivationBlocked()
+    Return ContactIndex(r,0,0,99999.0)
+EndFunction
+
+Int Function ContactIndex(ObjectReference r, Int first, Int stop, Float gap)
+    If !r || r.IsDisabled() || r.IsDeleted()
         Return -1
     EndIf
-    If (courseCount > 0 && props.Find(r,0) >= 0) || (borrowedLoose > 0 && looseLedger.HasForm(r))
+    Return MatchLoose(r,r.GetBaseObject(),first,stop,gap,None,false)
+EndFunction
+
+; A search filters by form. Reuse the matched base, scale and contact point
+; throughout that pass. Permissions are evaluated once, immediately before
+; the reference can be handed over, even for a supplied contact trace.
+Int Function MatchLoose(ObjectReference r, Form baseItem, Int first, Int stop, Float gap, Float[] witness, Bool streetOnly)
+    If !baseItem || !r.Is3DLoaded() || (courseCount > 0 && props.Find(r,0) >= 0)
         Return -1
     EndIf
-    Form baseItem = r.GetBaseObject()
-    If !baseItem || r.GetContainer() || r.IsQuestItem() || r.GetActorOwner() || r.GetFactionOwner() || r.GetActorRefOwner()
+    If (libraryReady && forbidden.HasForm(r)) || (borrowedLoose > 0 && looseLedger.HasForm(r))
         Return -1
     EndIf
-    If libraryReady && forbidden.HasForm(r)
-        Return -1
+    Float factor = 1.0
+    If libraryReady
+        factor = r.GetScale()
     EndIf
     Int idx = -1
-    If safeList.HasForm(baseItem)
+    Int kind = 0
+    If streetOnly || (!witness && libraryReady && streetBases && streetBases.HasForm(baseItem))
+        If grade < 3
+            Return -1
+        EndIf
+        kind = StreetPermit(r,baseItem)
+        If kind == 0
+            Return -1
+        EndIf
+        idx = StreetRow(baseItem,factor)
+    ElseIf safeList.HasForm(baseItem)
         idx = tags.Find(baseItem.GetFormID(),0)
         If idx < 0
             idx = tagsB.Find(baseItem.GetFormID(),0)
@@ -4704,25 +4820,35 @@ Int Function LooseIndex(ObjectReference r)
             idx += 128
         EndIf
     ElseIf libraryReady
-        idx = FromInventory(baseItem,r.GetScale())
-        If idx < 0 && activeWorld && grade >= 3 && streetBases && streetBases.HasForm(baseItem)
-            idx = StreetIndex(r,baseItem)
-        EndIf
+        idx = FromInventory(baseItem,factor)
     EndIf
     If idx < 0 || TierOf(idx) > grade
         Return -1
     EndIf
-    If libraryReady && SizeRequired(r,r.GetScale()) > diameter + 0.0001
+    If witness && !WithinPass(idx,gap,witness)
         Return -1
     EndIf
-    If !pilot.HasDirectLOS(r,"","")
-        ; Ground clutter can have its pivot below the surface. In that
-        ; case the engine can reject the incoming ray from the small pilot.
-        ; Require BOTH a clear return ray to their head and a clear view
-        ; from the ball. A ball poking through a wall is insufficient.
+    If libraryReady && SizeRequired(r,factor) > diameter + 0.0001
+        missedSize += 1
+        Return -1
+    EndIf
+    Bool onPath = WalkedOver(r,first,stop,gap,idx,witness)
+    If !onPath && !pilot.HasDirectLOS(r,"","")
+        ; A low pivot can be below the surface. Require both a return ray
+        ; and a clear view from the ball when the walking line missed it.
         If !orb || !r.HasDirectLOS(pilot,"","Head") || !orb.HasDirectLOS(r,"","")
+            deniedSight += 1
             Return -1
         EndIf
+    EndIf
+    If r.IsActivationBlocked() || r.GetContainer() || r.IsQuestItem() || r.GetActorOwner() || r.GetFactionOwner() || r.GetActorRefOwner()
+        Return -1
+    EndIf
+    If onPath
+        footContacts += 1
+    EndIf
+    If witness
+        witness[6] = kind as Float
     EndIf
     Return idx
 EndFunction
@@ -4731,8 +4857,106 @@ EndFunction
 Int looseItem = -1
 String looseLabel = ""
 String processingLabel = ""
+; Each filter has its own cursor in the movement trace. A slow native query
+; can return after the pilot leaves a cluster. Search a bounded neighbourhood
+; for that pass, then require an intersection with a real leg of the roll.
+Float Function LooseWindow(Int first, Int stop)
+    If stop < 2 || first >= stop-1
+        Return 0.0
+    EndIf
+    Float x = rx
+    Float y = ry
+    Float z = rz
+    Float widest = 0.0
+    Int k = first
+    While k < stop
+        Int slot = k%64
+        Float dx = x-tracePosX[slot]
+        Float dy = y-tracePosY[slot]
+        Float dz = z-tracePosZ[slot]
+        Float d = dx*dx+dy*dy+dz*dz
+        If d > widest
+            widest = d
+        EndIf
+        k += 1
+    EndWhile
+    ; The query can lag by one complete filter cycle on a heavy exterior.
+    ; A longer search window never enlarges the physical contact radius.
+    If widest > 1638400.0
+        Return 1280.0
+    EndIf
+    Return Math.Sqrt(widest)
+EndFunction
+
+; witness[0] is the diameter at contact, witness[1] the instantaneous gap.
+; Never connect different worlds or test a line across a recent turn.
+Float Function LooseGap(ObjectReference ref, Int first, Int stop, Float[] witness)
+    Float direct = ref.GetDistance(orb)-radius
+    witness[0] = diameter
+    witness[1] = direct
+    witness[5] = 0
+    If direct <= 0 || stop < 2 || first >= stop-1 || !traceWidth || !traceSize
+        Return direct
+    EndIf
+    Float x = ref.GetPositionX()
+    Float y = ref.GetPositionY()
+    Float z = ref.GetPositionZ()
+    witness[2] = x
+    witness[3] = y
+    witness[4] = z
+    witness[5] = 1
+    Float best = direct
+    If first < traceHead-61
+        first = traceHead-61
+    EndIf
+    Int k = first
+    While k < stop-1 && k >= traceHead-61
+        Int a = k%64
+        Int b = (k+1)%64
+        Float dx = tracePosX[b]-tracePosX[a]
+        Float dy = tracePosY[b]-tracePosY[a]
+        Float dz = tracePosZ[b]-tracePosZ[a]
+        Float len2 = dx*dx+dy*dy+dz*dz
+        If len2 > 0.01 && len2 < 409600.0
+            Float x0 = x-tracePosX[a]
+            Float y0 = y-tracePosY[a]
+            Float z0 = z-tracePosZ[a]
+            Float f = (x0*dx+y0*dy+z0*dz)/len2
+            If f < 0
+                f = 0
+            ElseIf f > 1
+                f = 1
+            EndIf
+            x0 -= f*dx
+            y0 -= f*dy
+            z0 -= f*dz
+            Float r = traceWidth[a]
+            Float d2 = x0*x0+y0*y0+z0*z0
+            If r > 0 && d2 < (r+best)*(r+best)
+                Float gap = Math.Sqrt(d2)-r
+                If gap < best
+                    best = gap
+                    witness[0] = traceSize[a]
+                EndIf
+            EndIf
+        EndIf
+        k += 1
+    EndWhile
+    Return best
+EndFunction
+
+Bool Function WithinPass(Int index, Float gap, Float[] witness)
+    Float reachItem = 5.0+0.3*SpanOf(index)
+    If witness[1] <= reachItem
+        Return true
+    EndIf
+    Return gap <= reachItem && witness[0]+0.00001 >= gates[TierOf(index)]
+EndFunction
+
 Function Salvage(Int id)
     workLoot = true
+    Int[] cursors = new Int[4]
+    Float[] witness = new Float[7]
     Bool streets = libraryReady && streetBases && looseLedger && activeWorld && activeWorld == Game.GetForm(0x3C) && !yard && !indoor && mapLevel == 0
     While generation == id && phase == 6 && !yard && mapLevel == 0 && (live || looseLedger)
         If orb && looseItem < 0 && AcceptingContacts()
@@ -4749,13 +4973,28 @@ Function Salvage(Int id)
                 filter = suppliedGear
             ElseIf streets && channel == 3
                 filter = streetBases
+                streetQueries += 1
                 If grade >= 15
                     margin = 165.0
                 Else
                     margin = 55.0
                 EndIf
             EndIf
-            ObjectReference[] nearby = orb.FindAllReferencesOfType(filter,radius+margin)
+            Int prior = cursors[channel]
+            Int stop = traceHead
+            If prior < stop-24
+                prior = stop-24
+            EndIf
+            Float window = LooseWindow(prior,stop)
+            ObjectReference[] nearby = orb.FindAllReferencesOfType(filter,radius+margin+window)
+            If stop > 0
+                ; Keep the previous few legs while the pilot catches up with the ball.
+                If stop >= 4 && prior < stop-4
+                    cursors[channel] = stop-4
+                ElseIf prior < stop-1
+                    cursors[channel] = stop-1
+                EndIf
+            EndIf
             ; Move each list's eight-reference window forward on the next pass.
             ; An owned stack at the front must not hide everything behind it.
             Int first = 0
@@ -4770,17 +5009,27 @@ Function Salvage(Int id)
             Int n = 0
             While nearby && n < nearby.Length && n < 8 && phase == 6 && generation == id && looseItem < 0
                 ObjectReference r = nearby[(first + n) % nearby.Length]
-                Int index = LooseIndex(r)
-                If index >= 0 && r.GetDistance(orb) <= radius + 5.0 + 0.3*SpanOf(index)
-                    Form item = r.GetBaseObject()
+                Int index = -1
+                Float gap = 99999.0
+                Form item = None
+                If r && !r.IsDisabled() && !r.IsDeleted()
+                    Int last = traceHead
+                    gap = LooseGap(r,prior,last,witness)
+                    If gap <= margin
+                        item = r.GetBaseObject()
+                        index = MatchLoose(r,item,prior,last,gap,witness,streets && channel == 3)
+                    EndIf
+                EndIf
+                If index >= 0
+                    pastContact += 1
                     ; Capture the localized instance name while its placed reference still exists.
                     String label = r.GetDisplayName()
                     Bool captured = false
-                    If generation == id && phase == 6 && !abort && AcceptingContacts() && !r.GetContainer() && !r.IsDeleted() && !r.IsDisabled() && !r.IsActivationBlocked() && !r.IsQuestItem() && !r.GetActorOwner() && !r.GetActorRefOwner() && !r.GetFactionOwner()
+                    If generation == id && phase == 6 && !abort && AcceptingContacts() && !r.IsDeleted() && !r.IsDisabled() && !r.GetContainer() && r.GetBaseObject() == item
                         If streets && channel == 3
                             ; Even in Scavenge, never transfer an MSTT to inventory.
-                            Int streetType = StreetPermit(r,item)
-                            If streetType > 0 && r.GetBaseObject() == item && r.Is3DLoaded() && r.GetDistance(orb) <= radius+5.0+0.3*SpanOf(index)
+                            Int streetType = witness[6] as Int
+                            If streetType > 0 && !r.IsDestroyed() && (streetType != 2 || r.GetCurrentDestructionStage() == 0) && r.Is3DLoaded()
                                 captured = BorrowLoose(r,id)
                                 If captured
                                     streetTaken += 1
@@ -4801,12 +5050,24 @@ Function Salvage(Int id)
                             If index >= 256
                                 worldFound += 1
                             EndIf
+                            If witness[1] > 5.0+0.3*SpanOf(index)
+                                sweptLoose += 1
+                            EndIf
                             looseLabel = label
                             looseItem = index
+                        ElseIf !live || channel == 3
+                            failedBorrow += 1
                         EndIf
                     EndIf
                 EndIf
                 n += 1
+                ; Give Collect a chance to take the receipt before checking
+                ; the next item in the same cluster, without replaying a hit.
+                Int pendingTicks = 0
+                While traceHead > 0 && looseItem >= 0 && n < nearby.Length && n < 8 && generation == id && phase == 6 && !abort && pendingTicks < 16
+                    Utility.Wait(0.04)
+                    pendingTicks += 1
+                EndWhile
             EndWhile
         EndIf
         If live

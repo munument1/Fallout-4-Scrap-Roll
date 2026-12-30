@@ -1780,6 +1780,68 @@ def test_sweep():
             "queue_wrap": True, "queue_full_preserves_prop": True}
 
 
+def test_native_sweep():
+    """An item crossed between queries can score. A turn does not cut a corner."""
+    class Crossing(Sim):
+        def method(self,obj,fn,args):
+            if isinstance(obj,Ref) and fn=='GetWorldSpace': return 0x3C
+            if isinstance(obj,Ref) and obj.form in SAFE and fn in ("GetPositionX","GetPositionY","GetPositionZ"):
+                return obj.origin["XYZ".index(fn[-1])]
+            return super().method(obj,fn,args)
+    sim=Crossing()
+    sim.reset(8,orb=True)
+    v=sim.state
+    label=INDEX["TinCan02"]
+    ref=Ref(CAT[label]["name"])
+    witness=[0.]*7
+    r=v["radius"]
+    def path(points):
+        v["traceHead"]=0
+        for x,y,z in points:
+            v.update(rx=x,ry=y,rz=z,px=x,py=y,pz=z-r)
+            sim.run("TraceRoll")
+    def probe(point,first=0):
+        ref.origin=point
+        ref.distance=math.dist(point,(v["rx"],v["ry"],v["rz"]))
+        gap=sim.run("LooseGap",ref,first,v["traceHead"],witness)
+        return sim.run("WithinPass",label,gap,witness)
+    path([(0.,0.,r),(0.,180.,r),(180.,180.,r)])
+    assert probe((0.,72.,1.)) and witness[1]>100.
+    assert not probe((90.,90.,10.))
+    assert not probe((0.,72.,1.),1)
+    assert not probe((0.,72.,230.))
+    assert sim.run("LooseWindow",0,3)>250.
+    v.update(yard=False,indoor=False,mapLevel=0,activeWorld=0x3C)
+    sim.invalid={"HasDirectLOS"}
+    def no_ray(point,gap=-2.):
+        ref.origin=point
+        return sim.run("ContactIndex",ref,0,v["traceHead"],gap)
+    assert no_ray((2.,72.,5.))==label
+    assert sim.run("LooseIndex",ref)==-1
+    assert no_ray((38.,72.,5.))==-1 and no_ray((3.,72.,60.))==-1
+    assert no_ray((0.,72.,3.),8.)==-1 and no_ray((90.,90.,8.))==-1
+    v["indoor"]=True
+    assert no_ray((0.,72.,2.))==-1
+    v.update(indoor=False,activeWorld=0x41)
+    assert no_ray((0.,72.,2.))==-1
+    v["activeWorld"]=0x3C
+    sim.invalid.add("GetActorOwner")
+    assert no_ray((0.,72.,2.))==-1
+    sim.invalid.remove("GetActorOwner")
+    v["traceSize"][0]=.18
+    assert no_ray((0.,72.,2.))==-1 and v["footContacts"]==1
+    sim.invalid.clear()
+    assert not probe((0.,72.,1.))
+    path([(0.,0.,r),(1600.,0.,r)])
+    assert not probe((800.,0.,1.)) and sim.run("LooseWindow",0,2)==1280.
+    path([(float(i*20),0.,r) for i in range(69)])
+    assert probe((1200.,0.,1.),54) and not probe((160.,0.,1.),54)
+    sim.run("ClearField",True)
+    return {"between_queries":True,"no_corner_cut":True,"no_old_size_credit":True,
+            "no_other_floor":True,"teleport_rejected":True,"ring_wrap":True,"foot_contact":True,
+            "missed_sight_guards":["offset","elevation","corner","indoor","world","owned","undersized"]}
+
+
 def test_street():
     # Papyrus controls the reference lifetime. Physics settling, LOS and scene
     # appearance are deliberately left to real game captures.
@@ -3837,7 +3899,7 @@ def main():
     for fn in (test_data, test_actor_contacts, test_projection, test_shells, test_growth, test_map_scale, test_skin_layers, test_city_approach, test_map_contacts,
                test_retention, test_district_retention, test_same_model_batches, test_large_run,
                test_trees, test_anchor, test_sweep,
-               test_street, test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_surface_retry, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):
+               test_native_sweep, test_street, test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_surface_retry, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):
         checks[fn.__name__[5:]] = fn()
     assert all(path.read_bytes() == RAW[k] for k, path in FILES.items()), "Build changed mid-test. Rerun."
     report = {

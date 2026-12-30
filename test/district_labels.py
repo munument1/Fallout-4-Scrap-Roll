@@ -21,6 +21,26 @@ PROBES = {
     "pt": ("Lápis", "Tampa"), "pl": ("Ołówek", "Kapsel"), "ru": ("Карандаш", "Крышка"),
     "zhcn": ("铅笔", "瓶盖"), "zhtw": ("鉛筆", "瓶蓋"), "ja": ("鉛筆", "キャップ"),
 }
+STREET_IDS = (
+    (0x03A63F, 0x03A640, 0x03A641, 0x063874, 0x0E3AAB, 0x0E3AAC),
+    (0x189160, 0x1A594B, 0x1A594C),
+    (0x18B21C, 0x18B21D, 0x18B21E, 0x1AE1F9),
+    (0x1A77E9, 0x1A77EE, 0x1A77F1, 0x1A77F3, 0x1A780B, 0x1A781C, 0x1A784B, 0x1AAE03, 0x1AAE04, 0x1AAE05, 0x1AAE06),
+)
+STREET_NAMES = {
+    "en": ("Tire", "Trash can", "Crate", "File box"),
+    "ko": ("타이어", "쓰레기통", "나무 상자", "서류 상자"),
+    "de": ("Reifen", "Mülleimer", "Holzkiste", "Aktenbox"),
+    "fr": ("Pneu", "Poubelle", "Caisse", "Boîte d'archives"),
+    "es": ("Neumático", "Cubo de basura", "Cajón", "Archivador"),
+    "it": ("Pneumatico", "Pattumiera", "Cassa", "Scatola per documenti"),
+    "pt": ("Pneu", "Lixeira", "Caixote", "Caixa de arquivos"),
+    "pl": ("Opona", "Kosz na śmieci", "Skrzynia", "Pudło na dokumenty"),
+    "ru": ("Шина", "Урна", "Ящик", "Коробка для бумаг"),
+    "zhcn": ("轮胎", "垃圾桶", "木箱", "文件箱"),
+    "zhtw": ("輪胎", "垃圾桶", "木箱", "文件箱"),
+    "ja": ("タイヤ", "ゴミ箱", "木箱", "書類箱"),
+}
 SMALL_PROPS = {
     "en": ("Desk lamp", "Light fixture", "Oil lamp", "Cardboard box", "Cart"),
     "ko": ("탁상등", "조명 기구", "석유 램프", "골판지 상자", "손수레"),
@@ -135,6 +155,9 @@ def district_cases(script):
             variants.extend(((None, None), ("Unknown item", "Unknown currency")))
         for probes in variants:
             reader = Reader(script, *probes)
+            for group, expected in zip(STREET_IDS, STREET_NAMES[lang], strict=True):
+                for fid in group:
+                    reader.check(fid, "Scenery", expected)
             for source, expected in zip(SMALL_PROPS['en'], SMALL_PROPS[lang], strict=True):
                 reader.check(0, source, expected)
             for i, expected in enumerate(names, 1):

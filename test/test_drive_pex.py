@@ -30,7 +30,10 @@ class Course(vm.Sim):
         self.pilot = object()
         self.driver = Mover(self)
         self.radius = 520. if stage == 2 else 450.
+        diameter=self.radius*2./69.99125
+        grade=max(i for i,d in enumerate(vm.GATES) if d<=diameter)
         self.state.update(pilot=self.pilot, controls=object(), drive=self.driver,
+                          gates=list(vm.GATES),grade=grade,diameter=diameter,
                           mapLevel=stage, phase=4, radius=self.radius, armReach=141.,
                           lever=[0.]*20, radOffset=[0.]*21, socketsX=[0.]*20,
                           socketsY=[0.]*20, socketsZ=[0.]*20)
@@ -257,6 +260,24 @@ class DriveTests(unittest.TestCase):
         self.assertEqual(c.wheel[2],1.)
         c.run("OnKeyUp",ord("W"),.45)
         self.assertEqual(c.wheel[2],0.)
+
+    def test_two_late_throttle_presses_cannot_leave_the_pedal_down(self):
+        for key in "WS":
+            c=Course()
+            c.now=2.
+            c.run("OnKeyUp",ord(key),.51)
+            c.run("OnKeyUp",ord(key),.30)
+            c.now+=.88
+            c.run("OnKeyDown",ord(key))
+            c.run("OnKeyDown",ord(key))
+            self.assertEqual(c.wheel[2:4],[0.,0.])
+            self.assertEqual(c.state["pedalDown"],c.state["pedalUp"])
+            c.now+=.22
+            c.run("OnKeyDown",ord(key))
+            self.assertEqual(c.wheel[2 if key=="W" else 3],1.)
+            c.now+=.29
+            c.run("OnKeyUp",ord(key),.29)
+            self.assertEqual(c.wheel[2:4],[0.,0.])
 
     def test_held_forward_brake_reverse_release(self):
         c = Course()

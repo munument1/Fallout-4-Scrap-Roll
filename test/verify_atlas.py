@@ -55,6 +55,10 @@ CLASSES = ("Gear", "Supply", "Tree", "Street lamp", "Vehicle", "Rubble",
 KO = ("장비", "보급품", "나무", "가로등", "차량", "잔해", "가구", "드럼통", "보관함", "주택", "구조물", "배경 소품",
       "탁상등", "조명 기구", "석유 램프", "골판지 상자", "손수레")
 SPECIAL = {0x04A071: "나무", 0x1236B6: "고사목", 0x086215: "가로등", 0x054CB0: "자동차", 0x0BAFB0: "잔해"}
+SPECIAL.update(dict.fromkeys((0x03A63F, 0x03A640, 0x03A641, 0x063874, 0x0E3AAB, 0x0E3AAC), "타이어"))
+SPECIAL.update(dict.fromkeys((0x189160, 0x1A594B, 0x1A594C), "쓰레기통"))
+SPECIAL.update(dict.fromkeys((0x18B21C, 0x18B21D, 0x18B21E, 0x1AE1F9), "나무 상자"))
+SPECIAL.update(dict.fromkeys((0x1A77E9, 0x1A77EE, 0x1A77F1, 0x1A77F3, 0x1A780B, 0x1A781C, 0x1A784B, 0x1AAE03, 0x1AAE04, 0x1AAE05, 0x1AAE06), "서류 상자"))
 PREFIX, MASK = 0x02000000, 0xFFFFFF
 SKIP = PREFIX | 0x80E
 U32 = struct.Struct("<I")

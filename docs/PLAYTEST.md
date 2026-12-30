@@ -11,6 +11,7 @@ The following checks describe expected behavior for the seven miniature maps and
 3. At the surface, check that **E** or **Enter** by the orange ball opens setup. Check **F6** if the ball is missing.
 4. Choose **Free Play → 0.18 m Tiny → Here** outside Vault 111. Roll toward a nearby small item. Check the name, diameter and count. Up to eight small Fallout 4 extras can be scattered nearby. Waiting in one place should leave the same set. Moving several meters away should clear the extras behind you.
 5. At **0.92 m**, check that all remaining starter pieces on the ground clear. Start at this size or larger to skip them. Check that a loose item already present in the world can still score once and return at cleanup in Free Play and Time Attack.
+6. At **1.48 m**, steer over the stack of tires beside the Red Rocket price sign. Watch for each tire to register once. Pickups can arrive a little after you pass. Look for the localized tire name and check that uncollected tires stay in place. A turn around the stack should leave tires outside the ball's path alone.
 
 | Input during a round | What to check |
 | --- | --- |
