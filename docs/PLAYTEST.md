@@ -9,7 +9,8 @@ The following checks describe expected behavior for the seven miniature maps and
 1. Verify the mirror shortcut, two unlocked passages, no active radroaches and no indoor start via F6.
 2. Verify the green party hat is optional and the lift works with or without it.
 3. At the surface, check that **E** or **Enter** by the orange ball opens setup. Check **F6** if the ball is missing.
-4. Choose **Free Play → 0.18 m Tiny → Scrap Yard**. Wait for **Go!**. Drive through the first line of props and check that the diameter and count increase. Choose **Here** instead to try the Commonwealth outside Vault 111.
+4. Choose **Free Play → 0.18 m Tiny → Here** outside Vault 111. Roll toward a nearby small item. Check the name, diameter and count. Up to eight small Fallout 4 extras can be scattered nearby. Waiting in one place should leave the same set. Moving several meters away should clear the extras behind you.
+5. At **0.92 m**, check that all remaining starter pieces on the ground clear. Start at this size or larger to skip them. Check that a loose item already present in the world can still score once and return at cleanup in Free Play and Time Attack.
 
 | Input during a round | What to check |
 | --- | --- |

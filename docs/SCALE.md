@@ -2,7 +2,7 @@
 
 ## How to finish a run
 
-For the full climb, choose **Free Play → 0.18 m Tiny → Here** at the orange ball outside Vault 111. For a faster start, choose **2.90 m People → Scrap Yard**. The seven starting sizes stop at People.
+For the full climb, choose **Free Play → 0.18 m Tiny → Here** at the orange ball outside Vault 111. For a busier start, choose **2.90 m People → Goodneighbor**. The seven starting sizes stop at People.
 
 The upper-left display shows your diameter and item count. Through **12 m**, the ball uses the same scale as the course. Above 12 m the **MAP** ratio shows how much distance one meter on the course represents. At 1,000 m the display switches to kilometers.
 
@@ -54,7 +54,7 @@ Each city and regional map keeps its own tally. A lot can include a group of bui
 | Far Harbor | 239 | 51 | Choose F8 → Commonwealth |
 | Nuka-World | 267 | 34 | Choose F8 → Commonwealth |
 
-Outside the six lot maps the course can supply up to 16 loose targets at a time. The ball displays up to 20 actual recent pickups. Older pieces sink in stages, with extra priority for long or large objects. At 9 m, a visual cover of smaller objects starts to fill in between them. The collision surface stays round underneath. At any one time the game draws a single combined cover, with 116 modeled details and a displacement surface sampled from the matching height sheet. As the ball grows it switches among 41 versions.
+In full-size outdoor worlds, up to eight extra pieces of stock clutter help you reach 92 cm. These clear as you move away. At 92 cm the extras stop. Look for loose items and creatures in the world, or visit the optional Scrap Yard for up to 16 practice targets at a time. The ball displays up to 20 actual recent pickups. Older pieces sink in stages, with extra priority for long or large objects. At 9 m, a visual cover of smaller objects starts to fill in between them. The collision surface stays round underneath. At any one time the game draws a single combined cover, with 116 modeled details and a displacement surface sampled from the matching height sheet. As the ball grows it switches among 41 versions.
 
 From **4.21 km**, the surface carries pieces of coast and later whole regions. Their tops follow uneven ridges, gullies and inlets. The broken ledge and tapered rock underneath form one closed piece. These are original models in two size ranges. The stage still uses the region boundaries and contacts described below to decide what you collect.
 

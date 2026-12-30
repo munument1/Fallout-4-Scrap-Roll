@@ -246,6 +246,11 @@ Int actorAreaCount
 FormList actorTemplates
 FormList actorLedger
 FormList actorDiscoveries
+FormList looseLedger
+FormList streetBases
+Int streetTaken
+Int vehiclesTaken
+Int borrowedLoose
 ActorValue concealment
 Bool workActors
 Int actorBridge
@@ -376,6 +381,8 @@ Function Boot()
     actorTypes = LocalForm(0x863) as FormList
     actorLedger = LocalForm(0x864) as FormList
     actorDiscoveries = LocalForm(0x865) as FormList
+    looseLedger = LocalForm(0x866) as FormList
+    streetBases = LocalForm(0x867) as FormList
     concealment = Game.GetForm(0x2F3) as ActorValue
     If actorTypes && actorLedger && actorDiscoveries
         actorBridge = 1
@@ -489,7 +496,7 @@ Event OnTimer(Int id)
         Scoreboard(generation)
     ElseIf id == 9 && phase == 6
         Supervise(generation)
-    ElseIf id == 10 && phase == 6 && live
+    ElseIf id == 10 && phase == 6 && !yard && mapLevel == 0
         Salvage(generation)
     ElseIf id == 13 && phase == 6 && actorBridge > 0 && mapLevel == 0 && !workActors
         SearchActors(generation)
@@ -1236,8 +1243,10 @@ Int Function ChooseStart()
     mapEntry = 0
     Int n = Ask(0x833)
     If n == 0
+        Return 0
+    ElseIf n == 1
         Return 13
-    ElseIf n > 0 && n < 7
+    ElseIf n > 1 && n < 7
         Return n - 1
     ElseIf n == 7
         n = Ask(0x834)
@@ -1839,6 +1848,10 @@ Function ResetBoard()
     shellCount = 0
     sunk = 0
     scheduled = 0
+    scattered = 0
+    sweptAway = 0
+    streetTaken = 0
+    vehiclesTaken = 0
     nextRetire = 0
     won = false
     quick = false
@@ -2270,7 +2283,7 @@ Function StartRolling()
     If drive
         drive.Begin(pilot,armReach,radius,pathSample,lever,radOffset,socketsX,socketsY,socketsZ,raised,steering)
     EndIf
-    If !nativeLots
+    If !nativeLots && (yard || mapLevel > 0 || StarterGround() || courseCount > 0)
         StartTimer(0.02,4)
     EndIf
     StartTimer(0.03,5)
@@ -2282,7 +2295,7 @@ Function StartRolling()
     If actorBridge > 0 && mapLevel == 0
         StartTimer(0.13,13)
     EndIf
-    If live
+    If !yard && mapLevel == 0 && (live || looseLedger)
         StartTimer(0.14,10)
     EndIf
 EndFunction
@@ -2607,7 +2620,9 @@ Bool Function ReadyField(Bool routed)
     previousGrade = grade
     blockSlot = 0
     OpenLots()
-    If !nativeLots
+    If !yard && mapLevel == 0
+        SeedStarters()
+    ElseIf !nativeLots
         Seed(8)
     EndIf
     Return !abort
@@ -2816,6 +2831,172 @@ Int Function NextItem()
     Return first
 EndFunction
 
+; Only these eight slots own disposable outdoor help. Stock references go
+; through Salvage and must never reach the Delete() path.
+Float scatterX
+Float scatterY
+Int scatterTurn
+Int scattered
+Int sweptAway
+
+Bool Function StarterGround()
+    Return !yard && !indoor && mapLevel == 0 && diameter < gates[5] && grade < 5
+EndFunction
+
+Int Function StarterItem()
+    ; The first five catalog bands are entirely stock Fallout4.esm MISC.
+    ; Use the current band, with a bias towards the recognisable small set.
+    Int t = grade
+    If t == 0
+        Int roll = Utility.RandomInt(0,9)
+        If roll < 7
+            Return roll
+        EndIf
+        Return Utility.RandomInt(24,27)
+    EndIf
+    Int startIndex = boundaries[t]
+    Int finishIndex = boundaries[t+1]-1
+    If finishIndex > startIndex+15 && Utility.RandomInt(0,3) != 0
+        finishIndex = startIndex+15
+    EndIf
+    Return Utility.RandomInt(startIndex,finishIndex)
+EndFunction
+
+Bool Function ScatterOne(Int slot, Bool opening, Int id)
+    If abort || generation != id || props[slot] || !StarterGround()
+        Return false
+    EndIf
+    Int item = StarterItem()
+    Form stockForm = Game.GetForm(TagOf(item))
+    If !stockForm || !safeList.HasForm(stockForm) || TierOf(item) > grade
+        Return false
+    EndIf
+    Float spread = 44.0 + 1.95*radius
+    Float dist = spread * Utility.RandomInt(115,222) * 0.01
+    Float arc = Utility.RandomInt(-67,67)
+    ; A few objects close enough to spot from the starting camera, plus
+    ; wider side pockets. New pockets appear only as the ball travels.
+    If opening
+        If slot == 0
+            dist = spread*0.72
+            arc = Utility.RandomInt(-9,9)
+        ElseIf slot < 3
+            dist = spread*Utility.RandomInt(97,146)*0.01
+            arc = (slot*2-3)*Utility.RandomInt(23,52)
+        ElseIf slot < 5
+            arc = (slot*2-7)*Utility.RandomInt(82,138)
+        ElseIf slot == 5
+            dist = spread*1.83
+            arc = Utility.RandomInt(-6,6)
+        Else
+            dist = spread*2.42
+            arc = (slot*2-13)*Utility.RandomInt(14,38)
+        EndIf
+    ElseIf scatterTurn%3 == 0
+        arc = Utility.RandomInt(-9,9)
+    ElseIf scatterTurn%5 == 0
+        arc = Utility.RandomInt(50,120)
+    EndIf
+    Float fwd = Math.Cos(arc)*dist
+    Float side = Math.Sin(arc)*dist
+    Float tx = rx + stepX*fwd + stepY*side
+    Float ty = ry + stepY*fwd - stepX*side
+    Float tz = floorZ
+    Float apart = 19.0 + radius*0.52
+    Int i = 0
+    While i < 8
+        If props[i] && (fx[i]-tx)*(fx[i]-tx)+(fy[i]-ty)*(fy[i]-ty) < apart*apart
+            Return false
+        EndIf
+        i += 1
+    EndWhile
+    ObjectReference extra = pilot.PlaceAtMe(stockForm,1,false,true,true)
+    If !extra
+        Return false
+    EndIf
+    ; Keep the real model and gravity. A blocked starter cannot enter
+    ; inventory or be scored twice by the native reference scanner.
+    extra.BlockActivation(true,true)
+    extra.SetAngle(0.0,0.0,Utility.RandomInt(-179,180))
+    extra.SetPosition(tx,ty,tz+HeightOf(item)+11.0)
+    If abort || generation != id || !StarterGround() || (phase != 4 && phase != 5 && phase != 6)
+        Destroy(extra)
+        Return false
+    EndIf
+    fx[slot] = tx
+    fy[slot] = ty
+    fz[slot] = tz
+    fieldScale[slot] = 1.0
+    reach[slot] = 3.2 + 0.23*SpanOf(item)
+    objects[slot] = item
+    props[slot] = extra
+    courseCount += 1
+    scattered += 1
+    extra.EnableNoWait(false)
+    Return true
+EndFunction
+
+Function SeedStarters()
+    scatterX = rx
+    scatterY = ry
+    scatterTurn = 0
+    Int i = 0
+    While i < 8 && !abort && StarterGround()
+        ScatterOne(i,true,generation)
+        i += 1
+    EndWhile
+EndFunction
+
+Function TendStarters(Int id)
+    Int refreshSlot = 0
+    While id == generation && phase == 6 && !abort
+        Bool retireAll = !StarterGround()
+        Float limit = 227.0 + 4.4*radius
+        Int emptySlot = -1
+        Int n = 0
+        While n < 8 && id == generation && phase == 6
+            ObjectReference extra = props[n]
+            If extra
+                ; Sample one pair per pass after the Havok drop, never all
+                ; positions on the frame-sensitive contact thread.
+                If !retireAll && (n == refreshSlot || n == refreshSlot+1) && extra.Is3DLoaded()
+                    fx[n] = extra.GetPositionX()
+                    fy[n] = extra.GetPositionY()
+                    fz[n] = extra.GetPositionZ()-HeightOf(objects[n])
+                EndIf
+                Float dx = fx[n]-rx
+                Float dy = fy[n]-ry
+                Float dz = fz[n]-floorZ
+                If (retireAll || dx*dx+dy*dy > limit*limit || dz*dz > 14400.0) && props[n] == extra
+                    props[n] = None
+                    courseCount -= 1
+                    sweptAway += 1
+                    Destroy(extra)
+                EndIf
+            EndIf
+            If !props[n] && emptySlot < 0
+                emptySlot = n
+            EndIf
+            n += 1
+        EndWhile
+        If retireAll
+            Return
+        EndIf
+        refreshSlot = (refreshSlot+2)%8
+        Float walkedX = rx-scatterX
+        Float walkedY = ry-scatterY
+        Float spacingNeeded = 24.0 + radius*0.88
+        If emptySlot >= 0 && walkedX*walkedX+walkedY*walkedY >= spacingNeeded*spacingNeeded && AcceptingContacts()
+            scatterTurn += 1
+            If ScatterOne(emptySlot,false,id)
+                scatterX = rx
+                scatterY = ry
+            EndIf
+        EndIf
+        Utility.Wait(0.16)
+    EndWhile
+EndFunction
+
 Function Seed(Int count)
     If grade == gates.Length-1 && !won && mapLevel == 3
         If cityQueued
@@ -3020,6 +3201,11 @@ Function Populate(Int id)
         Return
     EndIf
     workProps = true
+    If !yard && mapLevel == 0
+        TendStarters(id)
+        workProps = false
+        Return
+    EndIf
     Int p = 0
     Int delay = 0
     While generation == id && phase == 6
@@ -4356,7 +4542,7 @@ Function ScanField(Int id)
             If yardLod && orb && fieldTicks % 3 == 0 && generation == id && phase == 6
                 ScrapRollLod.Tick(yardLod,orb,radius)
             EndIf
-        ElseIf sq > 0.01 || z0 != z1 || fieldTicks % 6 == 0
+        ElseIf (yard || mapLevel > 0 || (courseCount > 0 && grade < 5)) && (sq > 0.01 || z0 != z1 || fieldTicks % 6 == 0)
             Int n = 0
             While n < props.Length && phase == 6 && id == generation
                 ObjectReference hit = props[n]
@@ -4382,6 +4568,9 @@ Function ScanField(Int id)
                         Int i = objects[n]
                         Int tier = TierOf(i)
                         Bool permitted = grade < gates.Length-1 || won || mapLevel != 3 || (tier == grade && !cityQueued)
+                        If !yard && mapLevel == 0
+                            permitted = StarterGround() && hit.Is3DLoaded() && (pilot.HasDirectLOS(hit,"","") || orb.HasDirectLOS(hit,"",""))
+                        EndIf
                         If permitted && tier <= grade && hit == props[n] && (nextIn+1)%inbox.Length != nextOut && AcceptingContacts() && generation == id && phase == 6
                             If tier == gates.Length-1
                                 cityQueued = true
@@ -4414,8 +4603,87 @@ Function ScanField(Int id)
 EndFunction
 
 ; Keep real junk separate from course references. Never disable or delete a game form.
+; Ordinary runs borrow loose references without giving the pilot items.
+; Keep them separate from disposable starter clutter, even across F8 trips.
+Bool Function BorrowLoose(ObjectReference loanRef, Int id)
+    If !looseLedger || looseLedger.HasForm(loanRef) || generation != id || phase != 6 || abort
+        Return false
+    EndIf
+    loanRef.Disable(false)
+    If loanRef.IsDisabled() && generation == id && phase == 6 && !abort && AcceptingContacts()
+        looseLedger.AddForm(loanRef)
+        If looseLedger.HasForm(loanRef)
+            borrowedLoose += 1
+            Return true
+        EndIf
+    EndIf
+    If loanRef.IsDisabled() && !loanRef.IsDeleted()
+        loanRef.EnableNoWait(false)
+    EndIf
+    Return false
+EndFunction
+
+Function RestoreLoose()
+    If !looseLedger || borrowedLoose < 1
+        Return
+    EndIf
+    Int n = looseLedger.GetSize()
+    While n > 0
+        n -= 1
+        ObjectReference loanRef = looseLedger.GetAt(n) as ObjectReference
+        If loanRef && !loanRef.IsDeleted() && loanRef.IsDisabled()
+            loanRef.EnableNoWait(false)
+        EndIf
+    EndWhile
+    looseLedger.Revert()
+    borrowedLoose = 0
+EndFunction
+
+; Size and line of sight still go through LooseIndex. This additional filter
+; is only for individually screened, movable Commonwealth street references.
+; No static, precombined or newly spawned object can enter through this list.
+Int Function StreetPermit(ObjectReference r, Form sourceForm)
+    If !r || !sourceForm || !streetBases || !streetBases.HasForm(sourceForm) || !libraryReady || yard || indoor || mapLevel != 0 || !activeWorld
+        Return 0
+    EndIf
+    If activeWorld != Game.GetForm(0x3C) || r.GetWorldSpace() != activeWorld
+        Return 0
+    EndIf
+    Int kind = ScrapRollData.StreetKind(r.GetFormID(),sourceForm.GetFormID())
+    If kind < 1 || (kind == 2 && grade < 15) || r.IsDestroyed()
+        Return 0
+    EndIf
+    If kind == 2 && r.GetCurrentDestructionStage() > 0
+        Return 0
+    EndIf
+    Return kind
+EndFunction
+
+Int Function StreetIndex(ObjectReference r, Form sourceForm)
+    If StreetPermit(r,sourceForm) == 0
+        Return -1
+    EndIf
+    Float factor = r.GetScale()
+    If factor <= 0.0 || SizeRequired(r,factor) > diameter + 0.0001
+        Return -1
+    EndIf
+    Int row = suppliedScene.Find(sourceForm)
+    If row < 0
+        Return -1
+    EndIf
+    row += totalJunk + totalGear
+    Int item = GetRow(visualIndex.GetAt(row) as VisualEffect,row,factor)
+    If item < 256 || sourceLabel[item-256] != sourceForm
+        Return -1
+    EndIf
+    Return item
+EndFunction
+
 Int Function LooseIndex(ObjectReference r)
     If !r || r.IsDisabled() || r.IsDeleted() || !r.Is3DLoaded() || r.IsActivationBlocked()
+        Return -1
+    EndIf
+    If (courseCount > 0 && props.Find(r,0) >= 0) || (borrowedLoose > 0 && looseLedger.HasForm(r))
         Return -1
     EndIf
     Form baseItem = r.GetBaseObject()
@@ -4437,6 +4705,9 @@ Int Function LooseIndex(ObjectReference r)
         EndIf
     ElseIf libraryReady
         idx = FromInventory(baseItem,r.GetScale())
+        If idx < 0 && activeWorld && grade >= 3 && streetBases && streetBases.HasForm(baseItem)
+            idx = StreetIndex(r,baseItem)
+        EndIf
     EndIf
     If idx < 0 || TierOf(idx) > grade
         Return -1
@@ -4462,22 +4733,36 @@ String looseLabel = ""
 String processingLabel = ""
 Function Salvage(Int id)
     workLoot = true
-    While generation == id && phase == 6 && live
-        If orb && !yard && looseItem < 0
+    Bool streets = libraryReady && streetBases && looseLedger && activeWorld && activeWorld == Game.GetForm(0x3C) && !yard && !indoor && mapLevel == 0
+    While generation == id && phase == 6 && !yard && mapLevel == 0 && (live || looseLedger)
+        If orb && looseItem < 0 && AcceptingContacts()
             FormList filter = safeList
-            If libraryReady && scans%3 == 1
-                filter = suppliedJunk
-            ElseIf libraryReady && scans%3 == 2
-                filter = suppliedGear
+            Int channels = 3
+            If streets && grade >= 3
+                channels = 4
             EndIf
-            ObjectReference[] nearby = orb.FindAllReferencesOfType(filter,radius+15.0)
+            Float margin = 35.0
+            Int channel = scans%channels
+            If libraryReady && channel == 1
+                filter = suppliedJunk
+            ElseIf libraryReady && channel == 2
+                filter = suppliedGear
+            ElseIf streets && channel == 3
+                filter = streetBases
+                If grade >= 15
+                    margin = 165.0
+                Else
+                    margin = 55.0
+                EndIf
+            EndIf
+            ObjectReference[] nearby = orb.FindAllReferencesOfType(filter,radius+margin)
             ; Move each list's eight-reference window forward on the next pass.
             ; An owned stack at the front must not hide everything behind it.
             Int first = 0
             If nearby && nearby.Length > 8
                 Int cycle = scans
                 If libraryReady
-                    cycle = scans / 3
+                    cycle = scans / channels
                 EndIf
                 first = (cycle * 8) % nearby.Length
             EndIf
@@ -4490,10 +4775,28 @@ Function Salvage(Int id)
                     Form item = r.GetBaseObject()
                     ; Capture the localized instance name while its placed reference still exists.
                     String label = r.GetDisplayName()
-                    Int before = pilot.GetItemCount(item)
-                    If generation == id && phase == 6 && !r.GetContainer() && !r.IsDeleted() && !r.IsDisabled() && !r.IsActivationBlocked() && !r.IsQuestItem() && !r.GetActorOwner() && !r.GetActorRefOwner() && !r.GetFactionOwner()
-                        pilot.AddItem(r,1,true)
-                        If pilot.GetItemCount(item) > before
+                    Bool captured = false
+                    If generation == id && phase == 6 && !abort && AcceptingContacts() && !r.GetContainer() && !r.IsDeleted() && !r.IsDisabled() && !r.IsActivationBlocked() && !r.IsQuestItem() && !r.GetActorOwner() && !r.GetActorRefOwner() && !r.GetFactionOwner()
+                        If streets && channel == 3
+                            ; Even in Scavenge, never transfer an MSTT to inventory.
+                            Int streetType = StreetPermit(r,item)
+                            If streetType > 0 && r.GetBaseObject() == item && r.Is3DLoaded() && r.GetDistance(orb) <= radius+5.0+0.3*SpanOf(index)
+                                captured = BorrowLoose(r,id)
+                                If captured
+                                    streetTaken += 1
+                                    If streetType == 2
+                                        vehiclesTaken += 1
+                                    EndIf
+                                EndIf
+                            EndIf
+                        ElseIf live
+                            Int before = pilot.GetItemCount(item)
+                            pilot.AddItem(r,1,true)
+                            captured = pilot.GetItemCount(item) > before
+                        Else
+                            captured = BorrowLoose(r,id)
+                        EndIf
+                        If captured
                             earned += 1
                             If index >= 256
                                 worldFound += 1
@@ -4506,7 +4809,11 @@ Function Salvage(Int id)
                 n += 1
             EndWhile
         EndIf
-        Utility.Wait(0.23)
+        If live
+            Utility.Wait(0.23)
+        Else
+            Utility.Wait(0.11)
+        EndIf
     EndWhile
     workLoot = false
 EndFunction
@@ -5486,6 +5793,9 @@ EndFunction
 Function ClearField(Bool forget)
     CloseLots(forget)
     RestoreLandscape()
+    If forget
+        RestoreLoose()
+    EndIf
     Int i = 0
     If props
         While i < props.Length

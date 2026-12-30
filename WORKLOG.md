@@ -114,3 +114,17 @@
 
 - A Nora test reached Vault 111's exterior with the hat equipped and both departure stages complete. The elevator briefly took control back after Scrap Roll entered the surface phase. The ball never appeared during the 48-second check.
 - The surface phase now permits another attempt until a ball is successfully placed. F6 remains available if the player needs a replacement. The new compiled-script test reproduces the failure in the preceding build. It covers a late scene, a failed placement and a successful retry, then checks that the timer leaves exactly one ball waiting for interaction.
+
+### 2026-12-30 · Outdoor starts and existing street objects
+
+**Here** is first in the location menu. It starts the round on the current game map. The optional Scrap Yard retains its practice targets. Below 92 cm in a regular exterior, the starter pool uses up to eight Fallout 4 miscellaneous items in the current size band. Each can fall or roll with the game's own physics. Only travel replenishes the pool. The helper retires distant extras, clears any remaining ground placements at the cutoff and stays off in interiors.
+
+Free Play and Time Attack now borrow eligible loose objects already present in the world. A separate ledger tracks originals across trips and enables them again at round cleanup. Scavenge keeps its inventory transfer for eligible loose items. Starter extras never go through that transfer.
+
+The Commonwealth street filter covers 2,671 movable placements and 491 vehicles. A list of 62 base IDs narrows each search. The generated script checks the exact placed ID and base ID together, so identical models at unreviewed addresses do not qualify. Native visibility, size, ownership and damage checks still apply. Movable objects stay out of inventory even in Scavenge. The street filter leaves precombined geometry intact. It does not affect the eight separate fixture contacts.
+
+**Scope.** The placement counts describe the offline list. The live sessions used disposable characters and selected starting positions for filming. No test helper added items or residents during these runs.
+
+- In an early capture at Starlight Drive-In, the 18 cm start placed eight starter items. A flip lighter grew the ball to 19.58 cm. The distance check retired five extras. The car in front blocked the last camera angle.
+- On the expanded build, Goodneighbor started at 2.90 m with zero starter items. The first two contacts raised the diameter to 2.99 m. The same resident was still mounted after another 8.4 m of travel. Two more residents touched the ball before F6. The result showed four different actor references and 3.07 m. The game used same-base copies for these four appearances and returned to the main menu.
+- The compiled-script checks exercised all listed ID pairs and all 62 base models against the local Atlas. Negative cases cover a different world, a wrong base, a changed load-order prefix, destruction and vehicle damage. Those checks simulated engine calls. They do not prove every listed object is physically reachable.

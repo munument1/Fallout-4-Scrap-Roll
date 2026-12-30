@@ -484,7 +484,13 @@ class Engine(core.Sim):
                 return "병뚜껑"
             if obj in self.names:
                 return self.names[obj]
+        if obj == 0x867 and fn == "HasForm":
+            return args[0] in core.LISTS[0x867]
         if isinstance(obj, Ground):
+            if fn == "GetWorldSpace": return obj.world
+            if fn == "GetFormID": return obj.placed
+            if fn == "IsDestroyed": return getattr(obj,"destroyed",False)
+            if fn == "GetCurrentDestructionStage": return getattr(obj,"stage",0)
             if fn == "GetScale":
                 return obj.scale
             if fn in ("GetWidth", "GetLength", "GetHeight"):
@@ -667,6 +673,48 @@ def stress_slots(sim, forms, rows):
                 additional_loads=len(valid)-96+1, full_pool_rejected=True, altered_live_slots=0)
 
 
+def check_street_catalog(sim, forms, entries):
+    """Evaluate every permitted ID and use the real Atlas visual for each base."""
+    groups = json.loads((ROOT/"tools/street_ids.json").read_text("utf8"))
+    sim.reset(17, orb=True)
+    sim.run("PrepareLibrary")
+    v=sim.state
+    original=v["activeWorld"]
+    v.update(activeWorld=0x3C, yard=False, indoor=False, mapLevel=0, live=False, timed=False)
+    assert sorted(core.LISTS[0x867]) == sorted(base for base,_,_ in groups)
+    normal = vehicles = 0
+    claimed=set()
+    for base,tag,placements in groups:
+        index=forms.index(base)
+        assert entries[index]["group"]=="MSTT" and tag in (1,2)
+        for rid in placements:
+            assert rid not in claimed and sim.execute(core.DATA,"StreetKind",[rid,base])==tag
+            claimed.add(rid)
+        normal+=len(placements) if tag==1 else 0
+        vehicles+=len(placements) if tag==2 else 0
+        ref=Ground(base,entries[index],placed=placements[0])
+        ref.world=0x3C
+        row=sim.run("LooseIndex",ref)
+        assert row>=256 and sim.run("TagOf",row)==base and v["rowNumber"][row-256]==index+1, (hex(base),tag,row)
+        ref.world=0x54BD5
+        assert sim.run("LooseIndex",ref)==-1
+        ref.world=0x3C
+        ref.destroyed=True
+        assert sim.run("LooseIndex",ref)==-1
+        ref.destroyed=False
+        if tag==2:
+            ref.stage=1
+            assert sim.run("LooseIndex",ref)==-1
+            ref.stage=0
+        ref.placed=0x01000000 | placements[0]
+        assert sim.run("LooseIndex",ref)==-1
+        ref.placed=groups[-1 if base==groups[0][0] else 0][2][0]
+        assert sim.run("LooseIndex",ref)==-1
+    v["activeWorld"]=original
+    return {"base_forms":len(groups),"movable_props":normal,"vehicles":vehicles,"destroyed_rejected":True,
+            "damaged_vehicles_rejected":True,"wrong_pair_or_world_rejected":True}
+
+
 def check_transfers(sim, forms, entries, rows, pickups):
     sim.reset(17, orb=True)
     sim.run("PrepareLibrary")
@@ -828,6 +876,7 @@ def main():
         "placeholders": verify_placeholders(),
         "salvage": check_transfers(sim, forms, entries, rows, pickups),
         "lifecycle": lifecycle(sim, forms, rows),
+        "street_props": check_street_catalog(sim,forms,entries),
         "actor_zones": src.zone_stats,
         "installed": None if options.package_only else check_installed(options.data, side, src),
     }

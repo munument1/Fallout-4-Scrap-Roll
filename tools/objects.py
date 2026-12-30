@@ -5,6 +5,7 @@ from esm import recs,subs
 from pathlib import Path
 import struct,json,math
 from boston_scale import source as coastline
+import street_props
 BOSTON=float(coastline()["gate_m"])
 DIA=(.18,.26,.36,.50,.70,.92,1.08,1.26,1.48,1.72,2.,2.4,2.9,3.5,4.5,6.5,9.,12.,
      24.,55.,110.,200.,370.,650.,1200.,2100.,3800.,6500.,10000.,16000.,BOSTON)
@@ -118,6 +119,7 @@ def emit(rows):
     array("Tips","Float",(r["end"] for r in rows))
     focus={8:"Broom01",11:"Lamp",13:"Tree",15:"Snag",17:"Truck_Cheap01",21:"Tower",22:"Lift"}
     array("Highlights","Int",(next((i for i,r in enumerate(rows) if r["edid"]==focus.get(g)),-1) for g in range(len(DIA))))
+    lines.append(street_props.lookup())
     (S/"ScrapRollData.psc").write_text("\n".join(lines),"utf8")
     (ROOT/"qa/arcade-catalog.json").write_text(json.dumps(rows,indent=1),"utf8")
     return rows

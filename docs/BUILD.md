@@ -107,6 +107,14 @@ For the archive and catalog test suites, run the following commands. Add `--data
 & $python -I -B -S extensions/test_extensions.py
 ```
 
+## Street pickups
+
+`tools/street_ids.json` contains a base form, a category and a sorted list of placed references per row. Category 1 covers movable Commonwealth objects. Category 2 covers vehicles and adds the destruction-stage check. The build writes only base forms to the discovery list. `tools/street_props.py` emits the exact reference and base checks into `ScrapRollData`. Rebuild the ESP and Papyrus scripts together when editing the list.
+
+A matching mesh or base form alone is insufficient. Review each placed reference for precombined geometry, linked records, scripts, overrides, ownership, damage, quest use and collision. Check the Atlas mapping and test the placement on a disposable character. `test/verify_atlas.py` checks the compiled lookup and negative cases without running Fallout 4.
+
+New F8 destinations can use the existing outdoor starter items. Follow [the region guide](REGIONS.md) for the travel entry. Registration does not add the location's buildings or edit its precombines.
+
 ## Repack the sources
 
 The following commands write and verify `build/verification/ScrapRoll-0.1.0-Source.zip` and its `.zip.sha256` sidecar. The packer uses an explicit file list in `tools/source_bundle.py`. It excludes the installed game, local caches, generated packages and private test captures. To check a downloaded ZIP before unpacking, compare `Get-FileHash -Algorithm SHA256` on the file with the supplied digest.

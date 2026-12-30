@@ -986,6 +986,7 @@ def test_projection():
     # Retire one distant prop while its neighbours still use the same effect.
     sim.reset(0, orb=True)
     sim.run("Seed", 16)
+    v["yard"] = True
     stale = v["props"][2]
     v["fx"][2], v["fy"][2] = v["rx"] - 10000., v["ry"]
     sim.stop_wait = .12
@@ -1779,6 +1780,82 @@ def test_sweep():
             "queue_wrap": True, "queue_full_preserves_prop": True}
 
 
+def test_street():
+    # Papyrus controls the reference lifetime. Physics settling, LOS and scene
+    # appearance are deliberately left to real game captures.
+    class Street(Sim):
+        def __init__(self):
+            self.loans=[]
+            super().__init__()
+        def method(self,obj,fn,args):
+            if obj == 0x866:
+                if fn == "HasForm": return args[0] in self.loans
+                if fn == "AddForm": self.loans.append(args[0]); return
+                if fn == "GetSize": return len(self.loans)
+                if fn == "GetAt": return self.loans[args[0]]
+                if fn == "Revert": self.loans.clear(); return
+            if obj == 0x14 and fn == "PlaceAtMe" and args[0] in SAFE:
+                r=Ref(args[0])
+                r.disabled=True
+                self.scene.add(r)
+                return r
+            if isinstance(obj,Ref) and obj.form in SAFE:
+                if fn == "BlockActivation": obj.blocked=args[0]; return
+                if fn == "IsActivationBlocked": return getattr(obj,"blocked",False)
+                if fn == "Disable": obj.disabled=True; return
+                if fn == "IsDisabled": return obj.disabled
+                if fn in ("GetPositionX","GetPositionY","GetPositionZ"): return obj.origin["XYZ".index(fn[-1])]
+            return super().method(obj,fn,args)
+    counts=[]
+    for grade in range(6):
+        sim=Street()
+        sim.reset(grade,orb=True)
+        v=sim.state
+        v.update(yard=False,indoor=False,mapLevel=0)
+        sim.run("SeedStarters")
+        extras=[r for r in v["props"] if r]
+        counts.append(len(extras))
+        if grade==5:
+            assert not extras and v["courseCount"]==0
+            continue
+        assert 5 <= len(extras) == v["courseCount"] <= 8
+        assert all(r.form in SAFE and r.blocked and sim.run("LooseIndex",r)==-1 for r in extras)
+        assert all(CAT[v["objects"][n]]["tier"] == grade for n,r in enumerate(v["props"]) if r)
+        sim.stop_wait=.16
+        sim.run("TendStarters",v["generation"])
+        assert v["scattered"]==len(extras)
+        v["rx"]+=640.
+        sim.run("TendStarters",v["generation"])
+        assert all(x.deleted for x in extras) and v["sweptAway"]==len(extras)
+        assert v["courseCount"]==1
+        v.update(grade=5,diameter=f32(.92))
+        sim.run("TendStarters",v["generation"])
+        assert not v["courseCount"] and not any(v["props"])
+        sim.run("ClearField",True)
+        assert not sim.scene
+    for timed in (False,True):
+        sim=Street()
+        sim.reset(6,timed,orb=True)
+        v=sim.state
+        v.update(yard=False,indoor=False,mapLevel=0)
+        r=Ref(CAT[INDEX["Bowl_03_Glass"]]["name"])
+        r.display_name="유리 그릇"
+        sim.nearby=[r]
+        sim.stop_wait=.11
+        sim.run("Salvage",v["generation"])
+        assert v["looseLabel"]==r.display_name and v["earned"]==v["borrowedLoose"]==1
+        assert r.disabled and not r.deleted and sim.loans==[r] and not sim.inventory
+        sim.stop_wait=.025
+        sim.run("Collect",v["generation"])
+        assert v["pickup"]==r.display_name and v["collected"]==1
+        sim.run("ClearField",False)
+        assert r.disabled and sim.loans==[r]
+        sim.run("ClearField",True)
+        assert not sim.loans and not r.disabled and not r.deleted and not sim.inventory
+    return {"starts":counts,"limit":8,"cutoff_m":.92,"stationary_refill":False,
+            "borrow_restore":["Free Play","Time Attack"]}
+
+
 def test_scavenge():
     sim = Sim()
     sim.reset(6, orb=True)
@@ -1805,8 +1882,8 @@ def test_scavenge():
         sim.run("Salvage", v["generation"])
         assert not v["workLoot"]
 
-    # Free Play, Time Attack and the staged yard leave the fake inventory untouched.
-    for live, timed, yard in ((False, False, False), (False, True, False), (True, False, True)):
+    # All modes leave the optional practice course inventory untouched.
+    for live, timed, yard in ((False, False, True), (False, True, True), (True, False, True)):
         v.update(live=live, timed=timed, yard=yard)
         sweep()
     assert not sim.inventory and not v["scans"]
@@ -1856,7 +1933,7 @@ class FieldSim(Sim):
     def static(self, cls, fn, args):
         if cls.lower() == "scraprollroutes":
             if fn == "Emergency": return True
-            if fn == "InYard": return False
+            if fn == "InYard": return bool(self.cancel_seed)  # Only the practice course still seeds at 1.08 m.
         if cls.lower() == "game":
             if fn in ("ForceFirstPerson", "ForceThirdPerson", "UpdateThirdPerson", "SetGameSettingFloat"): return
             if fn == "GetCameraState": return 0
@@ -2369,7 +2446,7 @@ def test_field_queue():
         consume(sim, INDEX["Wrench02"])
         old = v["pieces"][0]
         # Interrupt after scoring but before the surface is free for a mount.
-        v.update(live=True, nextIn=38, nextOut=37, rendering=True)
+        v.update(live=True, yard=True, nextIn=38, nextOut=37, rendering=True)
         v["inbox"][37] = waiting
         sim.stop_wait = .025
         sim.run("Collect", v["generation"])
@@ -2384,6 +2461,7 @@ def test_field_queue():
         sim.random_item = None
         sim.stop_wait = .033
         sim.run("ScanField", v["generation"])
+        v["yard"] = False
         # Inventory transfer is complete, but the localized name and score
         # are still waiting for Collect alongside the course hits.
         loose = Ref(CAT[bowl]["name"])
@@ -2413,7 +2491,7 @@ def test_field_queue():
             sim.reset(6, orb=True)
             assert v["nextIn"] == v["nextOut"] and v["collected"] == 0
         else:
-            assert v["phase"] == 6 and not v["abort"] and v["courseCount"] == 8
+            assert v["phase"] == 6 and not v["abort"] and not v["yard"] and v["courseCount"] == 0
             check_pending()
             effects_ok(sim)
         sim.stop_wait = .025
@@ -3306,8 +3384,8 @@ def test_selection():
         metres = float(number)*{"m":1, "km":1000}[unit]
         assert math.isclose(metres,GATES[grade]), (text,grade)
     assert BUTTONS[0x830] == ["Free Play", "Time Attack", "Scavenge", "Main Menu"]
-    assert BUTTONS[0x833][0] == "Scrap Yard" and BUTTONS[0x833][1] == "Here"
-    labels = BUTTONS[0x833][1:7] + BUTTONS[0x834][:7] + ["Scrap Yard"]
+    assert BUTTONS[0x833][:2] == ["Here", "Scrap Yard"]
+    labels = BUTTONS[0x833][:1] + BUTTONS[0x833][2:7] + BUTTONS[0x834][:7] + ["Scrap Yard"]
     labels[0] = "Current location"
 
     def menu(answers, cancelled=False):
@@ -3329,9 +3407,9 @@ def test_selection():
                 size = [(0x831, n)]
                 for site in range(14):
                     if site == 13:
-                        route = [(0x833, 0)]
+                        route = [(0x833, 1)]
                     elif site < 6:
-                        route = [(0x833, site+1)]
+                        route = [(0x833, 0 if site == 0 else site+1)]
                     else:
                         route = [(0x833, 7), (0x834, site-6)]
                     diameter = GATES[grade]
@@ -3341,7 +3419,7 @@ def test_selection():
                                or (site == 12 and diameter > 1.60)
                                or (site == 9 and diameter > 1.30))
                     if blocked:
-                        route.append((0x833, 0))  # re-prompt, then choose the yard
+                        route.append((0x833, 1))  # re-prompt, then choose the yard
                     menu([(0x830, mode)] + size + route)
                     assert v["timed"] == (mode == 1) and v["live"] == (mode == 2)
                     assert v["initial"] == grade and v["initialM"] == f32(GATES[grade])
@@ -3759,7 +3837,7 @@ def main():
     for fn in (test_data, test_actor_contacts, test_projection, test_shells, test_growth, test_map_scale, test_skin_layers, test_city_approach, test_map_contacts,
                test_retention, test_district_retention, test_same_model_batches, test_large_run,
                test_trees, test_anchor, test_sweep,
-               test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_surface_retry, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):
+               test_street, test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_surface_retry, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):
         checks[fn.__name__[5:]] = fn()
     assert all(path.read_bytes() == RAW[k] for k, path in FILES.items()), "Build changed mid-test. Rerun."
     report = {

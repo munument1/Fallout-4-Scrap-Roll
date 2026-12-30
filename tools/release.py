@@ -218,8 +218,10 @@ def named_list(records, fid, editor_id):
 
 
 def check_actor_lists(main):
+    import street_props
+    require(list(named_list(main, 0x867, "SRStreetBases")) == list(street_props.bases()), "Wrong street base filter")
     require(tuple(named_list(main, 0x863, "SRActorTypes")) == ACTOR_TYPES, "Wrong actor search keywords")
-    for fid, name in ((0x864, "SRActorLedger"), (0x865, "SRExtraActorBases")):
+    for fid, name in ((0x864, "SRActorLedger"), (0x865, "SRExtraActorBases"), (0x866, "SRLooseLedger")):
         require(not named_list(main, fid, name), f"Session list {name} must start empty")
 
 

@@ -1835,3 +1835,4468 @@ Int[] Function Highlights() Global
     a[30] = -1
     Return a
 EndFunction
+
+Int Function StreetKind(Int refId, Int baseId) Global
+ If baseId < 0x1A77F1
+  If baseId < 0x0A8484
+   If baseId < 0x09F947
+    If baseId < 0x0625CA
+     If baseId < 0x03A640
+      If baseId != 0x03A63F
+       Return 0
+      EndIf
+      If refId == 0x03A643 || refId == 0x09E51D || refId == 0x0BDD74 || refId == 0x18E2C2
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If baseId < 0x03A641
+      Return StreetRefs03A640(refId)
+     EndIf
+     If baseId != 0x03A641
+      Return 0
+     EndIf
+     Return StreetRefs03A641(refId)
+    EndIf
+    If baseId < 0x0625E4
+     If baseId < 0x0625CC
+      If baseId != 0x0625CA
+       Return 0
+      EndIf
+      Return StreetRefs0625CA(refId)
+     EndIf
+     If baseId != 0x0625CC
+      Return 0
+     EndIf
+     Return StreetRefs0625CC(refId)
+    EndIf
+    If baseId < 0x063874
+     If baseId != 0x0625E4
+      Return 0
+     EndIf
+     Return StreetRefs0625E4(refId)
+    EndIf
+    If baseId != 0x063874
+     Return 0
+    EndIf
+    If refId < 0x152193
+     If refId < 0x09E178
+      If refId < 0x075F70
+       If refId == 0x029F0D || refId == 0x075F63 || refId == 0x075F6A || refId == 0x075F6E
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x08626E
+       If (refId >= 0x075F70 && refId <= 0x075F71) || (refId >= 0x07622C && refId <= 0x07622F)
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x08626E || refId == 0x098211 || refId == 0x098401
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x0B88E6
+      If refId < 0x0A9F53
+       If refId == 0x09E178 || refId == 0x09E519
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x0A9F53 || (refId >= 0x0A9F57 && refId <= 0x0A9F58) || refId == 0x0AC838
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x0BF1F7
+      If refId == 0x0B88E6 || refId == 0x0BF0CC
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0BF1F7 || refId == 0x0D32DB || refId == 0x121D70
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1B5A04
+     If refId < 0x154FCA
+      If refId == 0x152193 || (refId >= 0x1522C2 && refId <= 0x1522C4) || refId == 0x152889 || refId == 0x153AAA
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x169D48
+      If (refId >= 0x154FCA && refId <= 0x154FCB) || (refId >= 0x160988 && refId <= 0x16098B)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x169D48 || refId == 0x16A036 || refId == 0x18EB98
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1D3219
+     If refId < 0x1D06D6
+      If refId == 0x1B5A04 || refId == 0x1CD5B2
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x1D06D6 && refId <= 0x1D06D8) || refId == 0x1D06E5 || refId == 0x1D2ADE
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x212BD9
+     If refId == 0x1D3219 || refId == 0x20538E
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x212BD9 || refId == 0x21B32E || refId == 0x23207D
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x0A8480
+    If baseId < 0x0A847E
+     If baseId < 0x0A847D
+      If baseId != 0x09F947
+       Return 0
+      EndIf
+      If refId < 0x1D0CC3
+       If refId == 0x0B43A0 || refId == 0x0EA9AD || refId == 0x0FF900 || refId == 0x1074DA
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x1F510B
+       If refId == 0x1D0CC3 || refId == 0x1E2DF8
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1F510B || refId == 0x1F9BBA || refId == 0x23B3A3
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1084DD
+      If refId == 0x02A363 || refId == 0x0EDFE1 || refId == 0x0F63A5
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1084DD || refId == 0x11B8BD || refId == 0x16ACE5 || refId == 0x1B83D8
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If baseId < 0x0A847F
+     If refId < 0x1EEB50
+      If refId == 0x0BBAAA || refId == 0x0C914A || refId == 0x17E1FD
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1EEB50 || refId == 0x20B327 || refId == 0x22F24B
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1241CD
+     If refId < 0x0D5DAE
+      If refId < 0x0BB83B
+       If refId == 0x0A7D40 || refId == 0x0A7FB6 || refId == 0x0AEB86 || refId == 0x0AEB8F
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x0C2D90
+       If refId == 0x0BB83B || refId == 0x0C2B79
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x0C2D90 || refId == 0x0C9B69 || refId == 0x0CF632
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x0F75EC
+      If refId == 0x0D5DAE || refId == 0x0DB96F || refId == 0x0F1076 || refId == 0x0F23D0
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x0F75F2
+      If refId == 0x0F75EC || refId == 0x0F75F0
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0F75F2 || refId == 0x1084D8 || refId == 0x1241CA
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1BE0E6
+     If refId < 0x16C146
+      If refId == 0x1241CD || refId == 0x1241D3 || refId == 0x12D10F || refId == 0x15735C
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x193499
+      If refId == 0x16C146 || refId == 0x18F71A
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x193499 || refId == 0x1A2BE2 || refId == 0x1B5921
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1F51AF
+     If refId < 0x1EC5B1
+      If refId == 0x1BE0E6 || refId == 0x1CAE31
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1EC5B1 || refId == 0x1ECB87 || refId == 0x1EE4FB
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1FA190
+     If refId == 0x1F51AF || refId == 0x1F7C94
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1FA190 || refId == 0x1FB582 || refId == 0x23E58A
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x0A8482
+    If baseId < 0x0A8481
+     If refId < 0x1B369A
+      If refId == 0x0DB96C || refId == 0x0E7047 || refId == 0x0F1DDE
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1B369A || refId == 0x1BB930 || refId == 0x1D5D20 || refId == 0x20755E
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x17224A
+     If refId == 0x119717 || refId == 0x11B8C0 || refId == 0x1310E9
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x17224A || refId == 0x19805C || refId == 0x1F138D
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x0A8483
+    If refId < 0x1E01F2
+     If refId < 0x1537E6
+      If refId < 0x0DBA1A
+       If refId == 0x084302 || refId == 0x0C2DE6
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x0DBA1A || refId == 0x1084DA || refId == 0x13FCDA
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x191BD8
+      If refId == 0x1537E6 || refId == 0x1572A3 || refId == 0x1845EC
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x191BD8 || refId == 0x1D3D68 || refId == 0x1D4A76
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1FA194
+     If refId < 0x1F1111
+      If refId == 0x1E01F2 || refId == 0x1E6197
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1F1111 || refId == 0x1F51E0 || refId == 0x1FA04C
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1FFA8D
+     If refId == 0x1FA194 || refId == 0x1FB31F || refId == 0x1FF8C8
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1FFA8D || refId == 0x20AF64 || refId == 0x23BE89
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x19CA5B
+    If refId == 0x03E09A || refId == 0x076207 || refId == 0x0B445E || refId == 0x1074D9
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1F1D7B
+    If refId == 0x19CA5B || refId == 0x1EE61A
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1F1D7B || refId == 0x1F8088 || refId == 0x23D80D
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x18B21C
+   If baseId < 0x0E3AAB
+    If baseId < 0x0A8486
+     If baseId < 0x0A8485
+      If refId == 0x0BAEC3 || refId == 0x152D55 || refId == 0x1C9C42
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x183BAB
+      If refId < 0x11D2D0
+       If refId < 0x0ECB25
+        If refId == 0x0B4497 || refId == 0x0DB9DC
+         Return 2
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x0ECB25 || refId == 0x0F08D2 || refId == 0x108FF8
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x152DCB
+       If refId == 0x11D2D0 || refId == 0x11F6CF || refId == 0x147735
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x152DCB || refId == 0x152FA2 || refId == 0x1720FA
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1CAE32
+      If refId < 0x1A31AD
+       If refId == 0x183BAB || refId == 0x18483F || refId == 0x197FF0
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1A31AD || refId == 0x1AE09E || refId == 0x1BA7D0
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1EAEF5
+      If refId == 0x1CAE32 || refId == 0x1D3481 || refId == 0x1E7715
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1EAEF5 || refId == 0x20759E || refId == 0x215614
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If baseId < 0x0A8487
+     If refId < 0x153069
+      If refId < 0x0EC2A6
+       If refId == 0x0BED42 || refId == 0x0D5DAC || refId == 0x0DB9F5
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x0EC2A6 || refId == 0x0EC2BD || refId == 0x152E4C
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1845EB
+      If refId == 0x153069 || refId == 0x161F41 || refId == 0x1626FD
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1845EB || refId == 0x214B76 || refId == 0x22F24E
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If baseId != 0x0A8487
+     Return 0
+    EndIf
+    If refId < 0x1DEE7F
+     If refId == 0x147C2A || refId == 0x1C9C3F
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1DEE7F || refId == 0x22F223 || refId == 0x22F243
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x0E726A
+    If baseId < 0x0E3AAC
+     If refId == 0x07602D || refId == 0x11A276 || refId == 0x18756C
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If baseId != 0x0E3AAC
+     Return 0
+    EndIf
+    If refId < 0x1D06D9
+     If refId == 0x0975C9 || refId == 0x0B1199 || refId == 0x19B3D1 || refId == 0x1A2C16
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x22F499
+     If refId == 0x1D06D9 || refId == 0x1D9467
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x22F499 || refId == 0x23C8F2 || (refId >= 0x23FA84 && refId <= 0x23FA87)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x189160
+    If baseId != 0x0E726A
+     Return 0
+    EndIf
+    If refId < 0x19E041
+     If refId < 0x087151
+      If refId < 0x0642A7
+       If refId < 0x050FD5
+        If refId == 0x03DFBC || (refId >= 0x049957 && refId <= 0x049959)
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x050FD5 || refId == 0x050FDA || refId == 0x055693
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x084A8C
+       If (refId >= 0x0642A7 && refId <= 0x0642A8) || (refId >= 0x064480 && refId <= 0x064482) || refId == 0x0847C6
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x084A8C || refId == 0x08642F || refId == 0x086806
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x09AD9C
+      If refId < 0x096A8B
+       If refId == 0x087151 || refId == 0x092FAD || refId == 0x09312E
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x096A8B || refId == 0x096A8F || (refId >= 0x097D93 && refId <= 0x097D94)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x13F82F
+      If (refId >= 0x09AD9C && refId <= 0x09AD9D) || (refId >= 0x13F71E && refId <= 0x13F71F) || (refId >= 0x13F784 && refId <= 0x13F786)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x13F82F || (refId >= 0x14C133 && refId <= 0x14C134) || (refId >= 0x162742 && refId <= 0x162743)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1EAEA1
+     If refId < 0x1A748D
+      If refId < 0x19F159
+       If (refId >= 0x19E041 && refId <= 0x19E042) || refId == 0x19E5C2
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x19F159 || refId == 0x19F318 || refId == 0x19F3EE
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1D1084
+      If refId == 0x1A748D || refId == 0x1A90E0 || refId == 0x1A913D
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1D1084 || refId == 0x1D7158 || (refId >= 0x1EAE47 && refId <= 0x1EAE4A)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x221B65
+     If refId < 0x1FA3BA
+      If refId == 0x1EAEA1 || (refId >= 0x1EAF18 && refId <= 0x1EAF1D) || refId == 0x1EAF36
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1FA3BA || refId == 0x20CEF4 || refId == 0x221AF0
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x2322E0
+     If (refId >= 0x221B65 && refId <= 0x221B67) || (refId >= 0x2232E4 && refId <= 0x2232E8) || refId == 0x230E17
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x2322E0 || (refId >= 0x2323A7 && refId <= 0x2323A8) || refId == 0x232589
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If baseId != 0x189160
+    Return 0
+   EndIf
+   Return StreetRefs189160(refId)
+  EndIf
+  If baseId < 0x1A594B
+   If baseId < 0x18B21E
+    If baseId < 0x18B21D
+     If refId < 0x13BF08
+      If refId < 0x08EB09
+       If refId < 0x0864B7
+        If refId < 0x01D0B1
+         If refId == 0x0193FD || refId == 0x01CFAC || refId == 0x01D0A8
+          Return 1
+         EndIf
+         Return 0
+        EndIf
+        If refId == 0x01D0B1 || refId == 0x02B705 || refId == 0x04D380 || (refId >= 0x082952 && refId <= 0x082953)
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId < 0x08EAD4
+        If refId == 0x0864B7 || refId == 0x08A3DE || (refId >= 0x08A53E && refId <= 0x08A53F)
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x08EAD4 || refId == 0x08EADB || (refId >= 0x08EAE0 && refId <= 0x08EAE1) || refId == 0x08EB05
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x0BEDDE
+       If refId < 0x08EB1F
+        If (refId >= 0x08EB09 && refId <= 0x08EB0A) || (refId >= 0x08EB0E && refId <= 0x08EB0F) || refId == 0x08EB12
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x08EB1F || refId == 0x08EB50 || refId == 0x0BAD28 || refId == 0x0BAD34
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x108936
+       If (refId >= 0x0BEDDE && refId <= 0x0BEDDF) || refId == 0x0EF369 || refId == 0x0EF372 || refId == 0x0EF593
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x108936 || refId == 0x10E07C || refId == 0x11E852 || refId == 0x123409
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1D0CC2
+      If refId < 0x1A4C45
+       If refId < 0x152AA5
+        If refId == 0x13BF08 || refId == 0x13BF0A || (refId >= 0x14419C && refId <= 0x14419D)
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x152AA5 || refId == 0x18FF9A || refId == 0x19E03D || refId == 0x19FF2B
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x1B31E4
+       If refId == 0x1A4C45 || refId == 0x1A7EC7 || refId == 0x1A8414 || refId == 0x1B318F
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1B31E4 || refId == 0x1B4B8B || refId == 0x1CAB94 || refId == 0x1CCC28
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x20418A
+      If refId < 0x1D84B6
+       If refId == 0x1D0CC2 || refId == 0x1D33A0 || refId == 0x1D8499
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1D84B6 || refId == 0x1E1FFD || refId == 0x1F7AEF || refId == 0x1F97F1
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x20E030
+      If refId == 0x20418A || refId == 0x20418C || refId == 0x2094CA || refId == 0x2094E7
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x20E030 || (refId >= 0x20E035 && refId <= 0x20E036) || refId == 0x20E04A || (refId >= 0x20E06D && refId <= 0x20E06F)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    Return StreetRefs18B21D(refId)
+   EndIf
+   If baseId < 0x18B21F
+    If refId < 0x1A4C43
+     If refId < 0x08EB54
+      If refId < 0x08EB07
+       If refId < 0x055093
+        If refId == 0x046466 || refId == 0x04D382
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x055093 || refId == 0x082954 || refId == 0x08A27B
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x08EB15
+       If refId == 0x08EB07 || refId == 0x08EB0D || refId == 0x08EB11
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x08EB15 || refId == 0x08EB19 || refId == 0x08EB1E
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x11554C
+      If refId < 0x0EF358
+       If refId == 0x08EB54 || refId == 0x08F6DF
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x0EF358 || refId == 0x0EF35B || refId == 0x0EFA4C
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x19CB2B
+      If refId == 0x11554C || refId == 0x13BF09 || refId == 0x144103
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x19CB2B || refId == 0x19FF2A || (refId >= 0x19FF2C && refId <= 0x19FF2D)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1F7AE8
+     If refId < 0x1A858A
+      If refId < 0x1A7ECD
+       If refId == 0x1A4C43 || refId == 0x1A7ECB
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1A7ECD || refId == 0x1A7ED0 || refId == 0x1A8413
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1D33A2
+      If refId == 0x1A858A || refId == 0x1B31E0 || refId == 0x1C74A9
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1D33A2 || refId == 0x1E1FFA || refId == 0x1F7AE6
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x2094C9
+     If refId < 0x1F7B11
+      If refId == 0x1F7AE8 || refId == 0x1F7AED || refId == 0x1F7AF2
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1F7B11 || refId == 0x20418B || refId == 0x204193
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x20E033
+     If refId == 0x2094C9 || refId == 0x2094CB || refId == 0x20E02F
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x20E033 && refId <= 0x20E034) || refId == 0x20E053 || refId == 0x249962
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If baseId != 0x18B21F
+    Return 0
+   EndIf
+   If refId == 0x097EEC || refId == 0x1CAB88 || refId == 0x1D1D2A || refId == 0x1D5FC0
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x1A77E9
+   If baseId < 0x1A594C
+    Return StreetRefs1A594B(refId)
+   EndIf
+   If baseId != 0x1A594C
+    Return 0
+   EndIf
+   Return StreetRefs1A594C(refId)
+  EndIf
+  If baseId < 0x1A77EE
+   If baseId != 0x1A77E9
+    Return 0
+   EndIf
+   If refId < 0x230CC1
+    If refId == 0x1E3E7D || refId == 0x1F4AE7 || refId == 0x1F4AEB || refId == 0x1FA3B6
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x230CC1 || refId == 0x230D94 || refId == 0x231560 || refId == 0x2325B9
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If baseId != 0x1A77EE
+   Return 0
+  EndIf
+  If refId < 0x232381
+   If refId == 0x1CAA05 || refId == 0x1CAE8C || refId == 0x1E3EF0 || refId == 0x218E0E
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x239B8F
+   If refId == 0x232381 || refId == 0x2325BA
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x239B8F || refId == 0x23A030 || refId == 0x23C6DF
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If baseId < 0x1B8AA0
+  If baseId < 0x1AAE05
+   If baseId < 0x1A781C
+    If baseId < 0x1A77F3
+     If baseId != 0x1A77F1
+      Return 0
+     EndIf
+     If refId < 0x231499
+      If refId < 0x22D0D7
+       If refId == 0x1D715A || refId == 0x21FC1E
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x22D0D7 || refId == 0x231461 || refId == 0x231493
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x239B8E
+      If refId == 0x231499 || refId == 0x237752
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x239B8E || refId == 0x23A02E || refId == 0x23C6E2
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If baseId < 0x1A780B
+     If baseId != 0x1A77F3
+      Return 0
+     EndIf
+     If refId < 0x21FC15
+      If refId < 0x1E3EEE
+       If refId == 0x1B976E || refId == 0x1D715F || refId == 0x1D71B0 || refId == 0x1E3E98
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1E3EEE || refId == 0x1EB8D7 || refId == 0x1FA3D4 || refId == 0x210E7E
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x230196
+      If refId == 0x21FC15 || refId == 0x221ED4 || refId == 0x22F657 || refId == 0x22FCF0
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x230196 || refId == 0x230CC2 || refId == 0x2397E8 || refId == 0x23A02F
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If baseId != 0x1A780B
+     Return 0
+    EndIf
+    If refId < 0x1E3E7E
+     If refId < 0x1D715D
+      If refId == 0x1B976F || refId == 0x1B9772 || refId == 0x1B9775
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x1D715D && refId <= 0x1D715E) || refId == 0x1D71A8 || refId == 0x1D72ED
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x22D0D8
+     If refId == 0x1E3E7E || refId == 0x1E3E81 || refId == 0x1EB8D8
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x22D0D8 || refId == 0x231497 || refId == 0x237753 || refId == 0x23C6E0
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x1AAE03
+    If baseId < 0x1A784B
+     If baseId != 0x1A781C
+      Return 0
+     EndIf
+     If refId < 0x221ED5
+      If refId < 0x1F4AE9
+       If refId == 0x1B9773 || refId == 0x1CAE94 || refId == 0x1D715C
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1F4AE9 || refId == 0x1FA3D6 || refId == 0x210E7F
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x231462
+      If refId == 0x221ED5 || refId == 0x22F65C || refId == 0x230197
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x231462 || refId == 0x231498 || refId == 0x238A07
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If baseId != 0x1A784B
+     Return 0
+    EndIf
+    If refId < 0x21FC1F
+     If refId < 0x1D72EE
+      If refId == 0x1B9774 || refId == 0x1CAE89 || refId == 0x1D71AB
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1D72EE || refId == 0x1E3E99 || (refId >= 0x218E0F && refId <= 0x218E10) || refId == 0x21FC12
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x23238E
+     If refId == 0x21FC1F || (refId >= 0x22F658 && refId <= 0x22F65A) || refId == 0x231561 || refId == 0x232382
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x23238E || refId == 0x23265D || refId == 0x23C6E1 || refId == 0x240CDE
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x1AAE04
+    If refId < 0x230D96
+     If refId == 0x1B9776 || refId == 0x1FA3B7 || refId == 0x22FCEF || refId == 0x23017D
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x232331
+     If refId == 0x230D96 || (refId >= 0x231562 && refId <= 0x231563)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x232331 || refId == 0x23238F || refId == 0x240CDD
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x22F65B
+    If refId < 0x1E3EEF
+     If refId == 0x1D715B || refId == 0x1E3E80
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1E3EEF || refId == 0x218E37 || (refId >= 0x21FC13 && refId <= 0x21FC14)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x231564
+    If refId == 0x22F65B || refId == 0x231463
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x231564 || refId == 0x2397E9 || refId == 0x23A03E
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x1B8A9C
+   If baseId < 0x1AE1F9
+    If baseId < 0x1AAE06
+     If refId == 0x1D71AC || refId == 0x1FA3D5 || refId == 0x231464 || refId == 0x23A03F
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If baseId != 0x1AAE06
+     Return 0
+    EndIf
+    If refId == 0x1F4AE8
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x1B8A9B
+    If baseId != 0x1AE1F9
+     Return 0
+    EndIf
+    If refId < 0x22F967
+     If refId < 0x1E3969
+      If refId == 0x1B31D9 || (refId >= 0x1C1D83 && refId <= 0x1C1D84) || refId == 0x1C1DC6 || refId == 0x1C4259
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x2094DE
+      If refId == 0x1E3969 || refId == 0x2094BB
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x2094DE || refId == 0x2094E8 || (refId >= 0x221B53 && refId <= 0x221B56)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x23B125
+     If refId < 0x230D2A
+      If refId == 0x22F967 || refId == 0x22FA5C
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x230D2A && refId <= 0x230D2B) || refId == 0x2381A6 || refId == 0x238501
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x240B9E
+     If (refId >= 0x23B125 && refId <= 0x23B126) || (refId >= 0x23FA93 && refId <= 0x23FA94)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x240B9E || (refId >= 0x2460E8 && refId <= 0x2460EF) || (refId >= 0x2460F1 && refId <= 0x2460F5)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1C9B07
+    If refId < 0x1B83D7
+     If refId < 0x19B83B
+      If refId == 0x159E16 || refId == 0x16A188 || refId == 0x173B0F || refId == 0x19B329
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x19B83B || refId == 0x19C9DD || refId == 0x19EA76 || refId == 0x1B5B78
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1BB37E
+     If refId == 0x1B83D7 || refId == 0x1B86E7 || refId == 0x1B9E9D || refId == 0x1BA7D7
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1BB37E || refId == 0x1BC399 || refId == 0x1C16E8 || refId == 0x1C4C75
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1EE625
+    If refId < 0x1E6BCB
+     If refId == 0x1C9B07 || refId == 0x1CBDE2 || refId == 0x1D851F || refId == 0x1D9573
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1E6BCB || refId == 0x1E8956 || refId == 0x1EB83F || refId == 0x1EE5ED
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1F7D2A
+    If refId == 0x1EE625 || refId == 0x1F3546 || refId == 0x1F406D || refId == 0x1F5389
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x20758E
+    If refId == 0x1F7D2A || refId == 0x1FB724
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x20758E || refId == 0x2118C9 || refId == 0x2118CC
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x1B8A9E
+   If baseId < 0x1B8A9D
+    If refId < 0x1D773A
+     If refId < 0x1C13E8
+      If refId == 0x0E7AA0 || refId == 0x15BEFB || refId == 0x1BC3F2
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1C13E8 || refId == 0x1C2B67 || refId == 0x1C4C7A || refId == 0x1CC715
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1FF7B5
+     If refId == 0x1D773A || refId == 0x1E4E71 || refId == 0x1FB3A5
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1FF7B5 || refId == 0x1FF8BF || refId == 0x210527 || refId == 0x2118CB
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1BB37F
+    If refId < 0x19CA53
+     If refId < 0x08ACA6
+      If refId == 0x042DA4 || refId == 0x06D429
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x08ACA6 || refId == 0x195329 || refId == 0x19C610
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1B432D
+     If refId == 0x19CA53 || refId == 0x1A2C19
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1B432D || refId == 0x1B8362 || refId == 0x1B87DF
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1EF332
+    If refId < 0x1D3CA6
+     If refId == 0x1BB37F || refId == 0x1C1B85
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1D3CA6 || refId == 0x1E217C || refId == 0x1ECB83
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1FB304
+    If refId == 0x1EF332 || refId == 0x1F51B8 || refId == 0x1FA052
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1FB304 || refId == 0x1FDFD3 || refId == 0x1FFA91
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x1B8A9F
+   If refId < 0x1C9C39
+    If refId < 0x1AE72D
+     If refId == 0x085866 || refId == 0x09135E || refId == 0x1005A4 || refId == 0x14FBA7
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1AE72D || refId == 0x1B632A || refId == 0x1BA3CB || refId == 0x1C1685
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1F4121
+    If refId == 0x1C9C39 || refId == 0x1CF724 || refId == 0x1E2E20 || refId == 0x1EA940
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x2118CA
+    If refId == 0x1F4121 || refId == 0x1FF3FC
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x2118CA || refId == 0x2118F2 || refId == 0x239A5A
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1C2859
+   If refId < 0x1883B8
+    If refId == 0x080426 || refId == 0x17189D
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1883B8 || refId == 0x1B84F4 || refId == 0x1BB2D2
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1EEB3A
+   If refId == 0x1C2859 || refId == 0x1C6AA4
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1EEB3A || refId == 0x1F5127 || refId == 0x1FA19D
+   Return 2
+  EndIf
+  Return 0
+ EndIf
+ If baseId < 0x1B8AA9
+  If baseId < 0x1B8AA4
+   If baseId < 0x1B8AA2
+    If baseId < 0x1B8AA1
+     If refId < 0x1B4777
+      If refId < 0x172340
+       If refId == 0x050E0A || refId == 0x08AC61
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x172340 || refId == 0x19D718 || refId == 0x1A2D8C
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1CF226
+      If refId == 0x1B4777 || refId == 0x1B5B3F || refId == 0x1B8354
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1CF226 || refId == 0x1DE776 || refId == 0x1F7E8D
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1BC3F1
+     If refId < 0x18C1DD
+      If refId < 0x14AF38
+       If refId == 0x100E8B || refId == 0x128F87
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x14AF38 || refId == 0x15A022 || refId == 0x172282
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1B54D9
+      If refId == 0x18C1DD || refId == 0x18F664 || refId == 0x1B483F
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1B54D9 || refId == 0x1B9D1D || refId == 0x1B9E93
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1F1220
+     If refId < 0x1C4CC2
+      If refId == 0x1BC3F1 || refId == 0x1BE31F || refId == 0x1C15AD
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1C4CC2 || refId == 0x1E381A || refId == 0x1E7AF0
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x2046F3
+     If refId == 0x1F1220 || refId == 0x1F5119 || refId == 0x1FF495
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x2046F3 || refId == 0x20C5C1 || refId == 0x211062
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If baseId < 0x1B8AA3
+    If refId < 0x1CF0E8
+     If refId < 0x1BE4BC
+      If refId < 0x1B591F
+       If refId == 0x0F5E09 || refId == 0x11D8FC
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x1B591F || refId == 0x1B86AD || refId == 0x1BD077
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1C1601
+      If refId == 0x1BE4BC || refId == 0x1BF2B7 || refId == 0x1BF5EE
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1C1601 || refId == 0x1C164A || refId == 0x1C4D62
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1E6C7E
+     If refId < 0x1E1984
+      If refId == 0x1CF0E8 || refId == 0x1D86A5 || refId == 0x1E025E
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1E1984 || refId == 0x1E5266 || refId == 0x1E5472
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1F9D76
+     If refId == 0x1E6C7E || refId == 0x1F20B2 || refId == 0x1F51F2
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1F9D76 || refId == 0x1F9F1D || refId == 0x1FF8BE
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1D39AC
+    If refId == 0x0815F3 || refId == 0x1B0446 || refId == 0x1CF1CD
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1D39AC || refId == 0x1E06C3 || refId == 0x1FB58A || refId == 0x205515
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x1B8AA6
+   If baseId < 0x1B8AA5
+    If refId < 0x1B841D
+     If refId < 0x17150B
+      If refId == 0x086043 || refId == 0x15B053
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x17150B || refId == 0x19C231 || refId == 0x1B5B51
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1CAA8A
+     If refId == 0x1B841D || refId == 0x1C9C03
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1CAA8A || refId == 0x1CFF92 || refId == 0x221075
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1B872C
+    If refId == 0x0B1C71 || refId == 0x19B83C || refId == 0x1B54DA
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1B872C || refId == 0x1BB51E || refId == 0x1C16DA
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x1B8AA8
+   If baseId != 0x1B8AA6
+    Return 0
+   EndIf
+   If refId < 0x1F20AD
+    If refId < 0x1BF30C
+     If refId < 0x1B5B54
+      If refId == 0x05A267 || refId == 0x172195 || refId == 0x17626B
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1B5B54 || refId == 0x1B6329 || refId == 0x1BE45B
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1CF1F8
+     If refId == 0x1BF30C || refId == 0x1C0EB5 || refId == 0x1CA1C4
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1CF1F8 || refId == 0x1D1849 || refId == 0x1E16FB || refId == 0x1E4EFC
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1FDFDB
+    If refId < 0x1F5128
+     If refId == 0x1F20AD || refId == 0x1F40BF || refId == 0x1F5116
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1F5128 || refId == 0x1F7AA6 || refId == 0x1F7C9E || refId == 0x1FA089
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x20EEF9
+    If refId == 0x1FDFDB || refId == 0x1FFA65 || refId == 0x20E95C
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x20EEF9 || refId == 0x211063 || refId == 0x211896 || refId == 0x2308E3
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1EF3B5
+   If refId < 0x1CF0FB
+    If refId < 0x1C2987
+     If refId == 0x1BB521 || refId == 0x1BE3B5
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1C2987 || refId == 0x1C2A6E || refId == 0x1CC70E
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1E88E2
+    If refId == 0x1CF0FB || refId == 0x1D50E0 || refId == 0x1E4AD5
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1E88E2 || refId == 0x1EE3B4 || refId == 0x1EE622
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1F51F6
+   If refId < 0x1F35D1
+    If refId == 0x1EF3B5 || refId == 0x1F1106
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1F35D1 || refId == 0x1F4060 || refId == 0x1F5115
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1FF8CE
+   If refId == 0x1F51F6 || refId == 0x1F5464 || refId == 0x1FB5E9
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1FF8CE || refId == 0x20753D || refId == 0x2118F4
+   Return 2
+  EndIf
+  Return 0
+ EndIf
+ If baseId < 0x1B8AAD
+  If baseId < 0x1B8AAB
+   If baseId < 0x1B8AAA
+    If refId < 0x1E6BC9
+     If refId < 0x1B83DA
+      If refId < 0x19C233
+       If refId == 0x11CFAB || refId == 0x128F84 || refId == 0x12F9D9 || refId == 0x198111
+        Return 2
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x19C233 || refId == 0x1B60F8 || refId == 0x1B6121 || refId == 0x1B63DA
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1E191D
+      If refId == 0x1B83DA || refId == 0x1D4914 || refId == 0x1D7521 || refId == 0x1D777A
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1E191D || refId == 0x1E228B || refId == 0x1E240A || refId == 0x1E3848
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1F9107
+     If refId < 0x1EAA0C
+      If refId == 0x1E6BC9 || refId == 0x1E6BE6 || refId == 0x1E6D3D || refId == 0x1E7B10
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1EAA0C || refId == 0x1EEB5C || refId == 0x1EEC24 || refId == 0x1F7C0D
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1FF7B0
+     If refId == 0x1F9107 || refId == 0x1FB42A || refId == 0x1FB725 || refId == 0x1FF349
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1FF7B0 || refId == 0x20E95B || refId == 0x20EEFA || refId == 0x2118CD
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1B5BC2
+    If refId < 0x1A2B5F
+     If refId == 0x05A7FB || refId == 0x156828 || refId == 0x19C9DB || refId == 0x19CAB4
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1A2B5F || refId == 0x1B3916 || refId == 0x1B552A || refId == 0x1B5B33
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1D61FD
+    If refId == 0x1B5BC2 || refId == 0x1B87E2 || refId == 0x1B9DEA || refId == 0x1C2AF0
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1F3277
+    If refId == 0x1D61FD || refId == 0x1EA95D
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1F3277 || refId == 0x2118F3 || refId == 0x23A35C
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If baseId < 0x1B8AAC
+   If refId == 0x17189A || refId == 0x1BB2D3 || refId == 0x1D3D44 || refId == 0x1D80F5
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1EEB46
+   If refId < 0x1B8793
+    If refId == 0x11D8FB || refId == 0x15BEFA || refId == 0x1B3698 || refId == 0x1B83D9
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1B8793 || refId == 0x1B9E9E || refId == 0x1C4C79 || refId == 0x1E8BA9
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1FB4DD
+   If refId == 0x1EEB46 || refId == 0x1F1247 || refId == 0x1F1394 || refId == 0x1F9F0E
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1FB4DD || refId == 0x1FF5AE || refId == 0x20AF8C || refId == 0x2118F5
+   Return 2
+  EndIf
+  Return 0
+ EndIf
+ If baseId < 0x1B8AAF
+  If baseId < 0x1B8AAE
+   If refId < 0x1D0C99
+    If refId < 0x1B605E
+     If refId < 0x1B4249
+      If refId == 0x09B3C5 || refId == 0x19CA52
+       Return 2
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1B4249 || refId == 0x1B5B76 || refId == 0x1B5B9F
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1C1A2D
+     If refId == 0x1B605E || refId == 0x1B87E5 || refId == 0x1B9E65
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1C1A2D || refId == 0x1CFF1E || refId == 0x1D0AF8
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1F20B9
+    If refId < 0x1E75DD
+     If refId == 0x1D0C99 || refId == 0x1E4E25 || refId == 0x1E5073
+      Return 2
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1E75DD || refId == 0x1EC8D8 || refId == 0x1F1215
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1FF659
+    If refId == 0x1F20B9 || refId == 0x1F4B47 || refId == 0x1FA192
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1FF659 || refId == 0x1FF81E || refId == 0x1FF909
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1C66BF
+   If refId < 0x1B564B
+    If refId == 0x08AC69 || refId == 0x100572
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1B564B || refId == 0x1B5BCE || refId == 0x1C0E42
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1D965A
+   If refId == 0x1C66BF || refId == 0x1C7B10
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1D965A || refId == 0x1E4BF7 || refId == 0x1F9BC4
+   Return 2
+  EndIf
+  Return 0
+ EndIf
+ If baseId < 0x1B8AB0
+  If refId < 0x1BCC82
+   If refId < 0x1B6336
+    If refId == 0x1B5BAD || refId == 0x1B5BD1
+     Return 2
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1B6336 || refId == 0x1B86BF || refId == 0x1B9D8A
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1F7671
+   If refId == 0x1BCC82 || refId == 0x1F3494
+    Return 2
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1F7671 || refId == 0x1FA1A0 || refId == 0x23998B
+   Return 2
+  EndIf
+  Return 0
+ EndIf
+ If baseId != 0x1B8AB0
+  Return 0
+ EndIf
+ If refId < 0x1B5B9C
+  If refId == 0x12FA46 || refId == 0x14FBA5 || refId == 0x1B5528 || refId == 0x1B5B66
+   Return 2
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1C1BC1
+  If refId == 0x1B5B9C || refId == 0x1B5BD8
+   Return 2
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x1C1BC1 || refId == 0x1D8235 || refId == 0x1F368C
+  Return 2
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs03A640(Int refId) Global
+ If refId < 0x15974D
+  If refId < 0x0B228A
+   If refId < 0x08638B
+    If refId < 0x0484EF
+     If refId < 0x029BA6
+      If refId < 0x027796
+       If refId < 0x026DB7
+        If refId == 0x01CF2D || refId == 0x01CF2F || refId == 0x026D77
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x026DB7 || refId == 0x026DD5 || (refId >= 0x027529 && refId <= 0x02752A) || refId == 0x027534
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x027928
+       If refId == 0x027796 || refId == 0x0277B6 || refId == 0x0277BB || refId == 0x02791B
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x027928 || (refId >= 0x027EFA && refId <= 0x027EFB) || refId == 0x0280D4 || refId == 0x029B93
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x034494
+      If refId < 0x02C4A4
+       If (refId >= 0x029BA6 && refId <= 0x029BA7) || refId == 0x029E32 || refId == 0x029F0C || refId == 0x029F11
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x02C4A4 || refId == 0x02C4A6 || refId == 0x02C4A8 || refId == 0x02C4AC
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x045EE4
+      If refId == 0x034494 || (refId >= 0x03A644 && refId <= 0x03A645) || (refId >= 0x03A648 && refId <= 0x03A64A) || refId == 0x03BE08
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x045EE4 || refId == 0x046B3C || refId == 0x046CDE || refId == 0x047CE1
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x065536
+     If refId < 0x04F4FD
+      If refId < 0x048501
+       If (refId >= 0x0484EF && refId <= 0x0484F6) || (refId >= 0x0484FB && refId <= 0x0484FC) || refId == 0x0484FF
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x048501 || refId == 0x048503 || refId == 0x049BDD || refId == 0x04D046
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x05C369
+      If refId == 0x04F4FD || (refId >= 0x056BDF && refId <= 0x056BE1) || refId == 0x056BE3 || refId == 0x056BE6
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x05C369 || refId == 0x05C36B || refId == 0x062A0D || refId == 0x0636BB
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x076097
+     If refId < 0x075F64
+      If refId == 0x065536 || (refId >= 0x067052 && refId <= 0x067054) || refId == 0x0695BF || refId == 0x075F52
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x075F64 && refId <= 0x075F65) || refId == 0x075F68 || refId == 0x07602A || refId == 0x076037
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x07688D
+     If refId == 0x076097 || (refId >= 0x07653C && refId <= 0x07653D) || refId == 0x076541 || refId == 0x076880
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x07688D || refId == 0x08589D || refId == 0x0859C9 || refId == 0x08626D
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x09E173
+    If refId < 0x096BFB
+     If refId < 0x08F723
+      If refId < 0x086650
+       If refId == 0x08638B || (refId >= 0x086646 && refId <= 0x08664B) || (refId >= 0x08664D && refId <= 0x08664E)
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If (refId >= 0x086650 && refId <= 0x086658) || (refId >= 0x0866BB && refId <= 0x0866BC) || refId == 0x0866CF || (refId >= 0x0866D8 && refId <= 0x0866DA)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x094A26
+      If refId == 0x08F723 || refId == 0x090FF5 || refId == 0x090FFA || (refId >= 0x0942F0 && refId <= 0x0942F1)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x094A26 || refId == 0x09609D || refId == 0x09610F || (refId >= 0x096650 && refId <= 0x096651)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x09C1EA
+     If refId < 0x09820F
+      If refId == 0x096BFB || refId == 0x096BFF || refId == 0x0975C6 || refId == 0x0975C8
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x09820F || refId == 0x098421 || (refId >= 0x09C0BE && refId <= 0x09C0BF) || refId == 0x09C0C1
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x09DE05
+     If refId == 0x09C1EA || (refId >= 0x09C92D && refId <= 0x09C92E) || (refId >= 0x09D0D2 && refId <= 0x09D0D5) || refId == 0x09DDE7
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x09DE05 || refId == 0x09DE07 || refId == 0x09DFB7 || refId == 0x09E13A
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0A9F51
+    If refId < 0x0A26CC
+     If refId < 0x09E526
+      If (refId >= 0x09E173 && refId <= 0x09E174) || refId == 0x09E176 || refId == 0x09E516 || refId == 0x09E51C
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x09E526 || (refId >= 0x09F07F && refId <= 0x09F080) || (refId >= 0x0A25A6 && refId <= 0x0A25A9) || refId == 0x0A26CA
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0A2FE9
+     If refId == 0x0A26CC || refId == 0x0A26D7 || refId == 0x0A26D9 || refId == 0x0A26E2
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x0A2FE9 && refId <= 0x0A2FEC) || refId == 0x0A90C5 || refId == 0x0A91E2 || refId == 0x0A9F39
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0B1813
+    If refId < 0x0A9FD6
+     If (refId >= 0x0A9F51 && refId <= 0x0A9F52) || refId == 0x0A9F54 || refId == 0x0A9F56 || refId == 0x0A9F8F
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0A9FD6 || (refId >= 0x0AE138 && refId <= 0x0AE13B) || (refId >= 0x0AE140 && refId <= 0x0AE141) || refId == 0x0B174A
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0B1B93
+    If (refId >= 0x0B1813 && refId <= 0x0B1814) || refId == 0x0B1818 || refId == 0x0B181A || refId == 0x0B181D
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0B1B93 || refId == 0x0B1D7D || refId == 0x0B1F38 || refId == 0x0B2287
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0D2326
+   If refId < 0x0C84C8
+    If refId < 0x0BF0D1
+     If refId < 0x0BAEDC
+      If refId < 0x0B43AB
+       If refId == 0x0B228A || refId == 0x0B228C || refId == 0x0B228E
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x0B43AB || (refId >= 0x0B44AB && refId <= 0x0B44AD) || refId == 0x0BAE3B || refId == 0x0BAE6C
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x0BBB47
+      If refId == 0x0BAEDC || (refId >= 0x0BAEE3 && refId <= 0x0BAEE4) || (refId >= 0x0BB66A && refId <= 0x0BB66B) || refId == 0x0BBA38
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0BBB47 || refId == 0x0BDD6D || refId == 0x0BF0C8 || (refId >= 0x0BF0CD && refId <= 0x0BF0CE)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0C35CD
+     If refId < 0x0BF1F8
+      If refId == 0x0BF0D1 || refId == 0x0BF0F9 || refId == 0x0BF1F3 || (refId >= 0x0BF1F5 && refId <= 0x0BF1F6)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0BF1F8 || (refId >= 0x0BF330 && refId <= 0x0BF331) || (refId >= 0x0BF333 && refId <= 0x0BF334) || (refId >= 0x0C348E && refId <= 0x0C348F)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0C52A3
+     If (refId >= 0x0C35CD && refId <= 0x0C35CE) || refId == 0x0C35D0 || (refId >= 0x0C5294 && refId <= 0x0C5295) || refId == 0x0C529C
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0C52A3 || refId == 0x0C5592 || (refId >= 0x0C5594 && refId <= 0x0C5596) || refId == 0x0C84C2
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0CAE3D
+    If refId < 0x0C93BB
+     If refId < 0x0C9041
+      If (refId >= 0x0C84C8 && refId <= 0x0C84CA) || (refId >= 0x0C8A86 && refId <= 0x0C8A87) || refId == 0x0C8FBA
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0C9041 || refId == 0x0C9043 || refId == 0x0C9045 || refId == 0x0C93B9
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0CAE1B
+     If refId == 0x0C93BB || refId == 0x0CAD5F || refId == 0x0CAE11 || refId == 0x0CAE18
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0CAE1B || refId == 0x0CAE34 || refId == 0x0CAE39 || refId == 0x0CAE3B
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0D1D31
+    If refId < 0x0D193B
+     If refId == 0x0CAE3D || (refId >= 0x0CAE41 && refId <= 0x0CAE42) || refId == 0x0CAE44 || (refId >= 0x0D1938 && refId <= 0x0D1939)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0D193B || refId == 0x0D1946 || refId == 0x0D1956 || refId == 0x0D1BB4
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0D1E68
+    If refId == 0x0D1D31 || refId == 0x0D1D39 || refId == 0x0D1D3B || refId == 0x0D1DBD
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0D1E68 || refId == 0x0D1E71 || refId == 0x0D20D0 || refId == 0x0D21BE
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x14834B
+   If refId < 0x0F5E19
+    If refId < 0x0D3495
+     If refId < 0x0D2B52
+      If refId == 0x0D2326 || refId == 0x0D2328 || refId == 0x0D2B50
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0D2B52 || refId == 0x0D2D8A || refId == 0x0D2D8C || refId == 0x0D32DA
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0D34AC
+     If refId == 0x0D3495 || refId == 0x0D3499 || refId == 0x0D34A0 || refId == 0x0D34A3
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0D34AC || refId == 0x0D34AF || (refId >= 0x0E7545 && refId <= 0x0E7546) || (refId >= 0x0EB6EE && refId <= 0x0EB6EF)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x13B005
+    If refId < 0x121D6F
+     If refId == 0x0F5E19 || (refId >= 0x11A271 && refId <= 0x11A272) || (refId >= 0x11B3E2 && refId <= 0x11B3E3) || (refId >= 0x11B40A && refId <= 0x11B40B)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x121D6F || (refId >= 0x121D74 && refId <= 0x121D76) || (refId >= 0x121E68 && refId <= 0x121E69) || (refId >= 0x13AA70 && refId <= 0x13AA72)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x146456
+    If (refId >= 0x13B005 && refId <= 0x13B006) || (refId >= 0x13F7C1 && refId <= 0x13F7C2) || refId == 0x1413AC || refId == 0x146452
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x146456 || refId == 0x148330 || refId == 0x14833A || (refId >= 0x14833C && refId <= 0x14833D)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x153ACA
+   If refId < 0x14C80B
+    If refId < 0x148408
+     If refId == 0x14834B || refId == 0x14835A || refId == 0x14835C || refId == 0x14835E
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x148408 || refId == 0x14AF79 || refId == 0x14BA48 || refId == 0x14C43A
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x152886
+    If (refId >= 0x14C80B && refId <= 0x14C80C) || refId == 0x14D9C4 || (refId >= 0x151575 && refId <= 0x15157B) || refId == 0x152198
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x152886 && refId <= 0x152888) || refId == 0x15288A || refId == 0x153968 || (refId >= 0x15396B && refId <= 0x15396C)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x15964F
+   If refId < 0x159442
+    If refId == 0x153ACA || refId == 0x155B2F || (refId >= 0x157EB8 && refId <= 0x157EBA) || refId == 0x1593F8
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x159442 || refId == 0x1594B9 || refId == 0x159546 || refId == 0x159560
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1596F2
+   If refId == 0x15964F || refId == 0x1596E9 || (refId >= 0x1596ED && refId <= 0x1596EE) || refId == 0x1596F0
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1596F2 || refId == 0x1596F6 || refId == 0x15971A || (refId >= 0x15974A && refId <= 0x15974B)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1C2C2B
+  If refId < 0x18C24D
+   If refId < 0x16E548
+    If refId < 0x1693AC
+     If refId < 0x161655
+      If refId < 0x15A1F6
+       If (refId >= 0x15974D && refId <= 0x15974E) || refId == 0x1599E8 || (refId >= 0x159A48 && refId <= 0x159A49)
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If (refId >= 0x15A1F6 && refId <= 0x15A1FC) || refId == 0x161039 || refId == 0x16105C || refId == 0x1614ED
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x161E7A
+      If refId == 0x161655 || (refId >= 0x161659 && refId <= 0x16165B) || refId == 0x161A97 || refId == 0x161C8C
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x161E7A || refId == 0x16482B || refId == 0x165E72 || refId == 0x166263
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x16E2D0
+     If refId < 0x16A035
+      If refId == 0x1693AC || refId == 0x1693AF || refId == 0x1693D6 || refId == 0x169D49
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x16A035 || (refId >= 0x16A037 && refId <= 0x16A039) || refId == 0x16AD89 || refId == 0x16AD8D
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x16E388
+     If (refId >= 0x16E2D0 && refId <= 0x16E2D2) || refId == 0x16E2D9 || refId == 0x16E2F1 || (refId >= 0x16E333 && refId <= 0x16E335)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x16E388 || refId == 0x16E40C || refId == 0x16E410 || (refId >= 0x16E467 && refId <= 0x16E469)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x17DCAF
+    If refId < 0x1700D4
+     If refId < 0x16EBCD
+      If refId == 0x16E548 || refId == 0x16E722 || refId == 0x16EBCA
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x16EBCD && refId <= 0x16EBD0) || refId == 0x16EBD2 || refId == 0x16EBD4 || (refId >= 0x16EBDA && refId <= 0x16EBDD)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1772D1
+     If (refId >= 0x1700D4 && refId <= 0x1700D6) || (refId >= 0x1700DD && refId <= 0x1700DE) || refId == 0x173056 || refId == 0x17703E
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1772D1 && refId <= 0x1772D2) || (refId >= 0x1774A7 && refId <= 0x1774A9) || refId == 0x1774B7 || (refId >= 0x17DCAC && refId <= 0x17DCAD)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x181250
+    If refId < 0x181241
+     If (refId >= 0x17DCAF && refId <= 0x17DCB0) || refId == 0x181235 || refId == 0x181237 || (refId >= 0x18123E && refId <= 0x18123F)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x181241 || refId == 0x181246 || refId == 0x181248 || refId == 0x18124B
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x18688E
+    If refId == 0x181250 || refId == 0x181255 || refId == 0x181257 || (refId >= 0x183B9B && refId <= 0x183B9C)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x18688E || refId == 0x18B28B || refId == 0x18B28F || (refId >= 0x18BEBF && refId <= 0x18BEC0)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x199D76
+   If refId < 0x1975C3
+    If refId < 0x191868
+     If refId < 0x18F701
+      If (refId >= 0x18C24D && refId <= 0x18C24E) || refId == 0x18EC5B || refId == 0x18EE5C
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x18F701 || refId == 0x18F9B2 || refId == 0x190E82 || refId == 0x190E88
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x191AB9
+     If refId == 0x191868 || refId == 0x191891 || refId == 0x19189D || refId == 0x191A83
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x191AB9 && refId <= 0x191ABA) || (refId >= 0x192273 && refId <= 0x192274) || (refId >= 0x193484 && refId <= 0x193485) || refId == 0x194E31
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x19854A
+    If refId < 0x1981A4
+     If (refId >= 0x1975C3 && refId <= 0x1975C5) || (refId >= 0x198061 && refId <= 0x198064) || (refId >= 0x198123 && refId <= 0x198124) || refId == 0x1981A2
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1981A4 || refId == 0x1981A6 || refId == 0x1981AE || (refId >= 0x1981B2 && refId <= 0x1981B3)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x199BFA
+    If (refId >= 0x19854A && refId <= 0x19854D) || refId == 0x199AAF || refId == 0x199AB1 || refId == 0x199BF4
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x199BFA || refId == 0x199BFE || refId == 0x199D0F || refId == 0x199D74
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x19E420
+   If refId < 0x19B887
+    If refId < 0x199F9B
+     If refId == 0x199D76 || (refId >= 0x199EDA && refId <= 0x199EDB) || refId == 0x199EEA || refId == 0x199EEC
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x199F9B || refId == 0x199F9D || refId == 0x19B3D0 || (refId >= 0x19B414 && refId <= 0x19B415)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x19C878
+    If (refId >= 0x19B887 && refId <= 0x19B888) || refId == 0x19B8FA || refId == 0x19BA28 || refId == 0x19BA2B
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x19C878 || (refId >= 0x19CB1B && refId <= 0x19CB1C) || (refId >= 0x19E39C && refId <= 0x19E39E) || refId == 0x19E3AD
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1B9D5A
+   If refId < 0x19F216
+    If (refId >= 0x19E420 && refId <= 0x19E421) || refId == 0x19E9FA || (refId >= 0x19F0BA && refId <= 0x19F0BC) || refId == 0x19F212
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x19F216 || (refId >= 0x1A2C14 && refId <= 0x1A2C15) || refId == 0x1A9121 || (refId >= 0x1A91BE && refId <= 0x1A91C0)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1BE25B
+   If (refId >= 0x1B9D5A && refId <= 0x1B9D5B) || refId == 0x1BBB80 || (refId >= 0x1BBC45 && refId <= 0x1BBC47) || (refId >= 0x1BCDF2 && refId <= 0x1BCDF4)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If (refId >= 0x1BE25B && refId <= 0x1BE25C) || refId == 0x1C15ED || (refId >= 0x1C1C8F && refId <= 0x1C1C90) || (refId >= 0x1C289C && refId <= 0x1C289E)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1EAA88
+  If refId < 0x1D858F
+   If refId < 0x1D4927
+    If refId < 0x1CF75C
+     If refId < 0x1C669D
+      If (refId >= 0x1C2C2B && refId <= 0x1C2C2C) || refId == 0x1C5960 || refId == 0x1C5965
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x1C669D && refId <= 0x1C669E) || (refId >= 0x1C7540 && refId <= 0x1C7541) || (refId >= 0x1C7A8B && refId <= 0x1C7A8C) || refId == 0x1CACFF
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1D39B7
+     If (refId >= 0x1CF75C && refId <= 0x1CF75D) || (refId >= 0x1D0BD5 && refId <= 0x1D0BD6) || refId == 0x1D2ADD || refId == 0x1D3000
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1D39B7 && refId <= 0x1D39B8) || (refId >= 0x1D3C20 && refId <= 0x1D3C21) || refId == 0x1D3D94 || refId == 0x1D3DC4
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1D770D
+    If refId < 0x1D6239
+     If refId == 0x1D4927 || (refId >= 0x1D512F && refId <= 0x1D5130) || (refId >= 0x1D6096 && refId <= 0x1D6097) || (refId >= 0x1D610F && refId <= 0x1D6110)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1D6239 && refId <= 0x1D623B) || refId == 0x1D62E7 || (refId >= 0x1D6312 && refId <= 0x1D6313) || (refId >= 0x1D76E1 && refId <= 0x1D76E2)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1D80E3
+    If (refId >= 0x1D770D && refId <= 0x1D770E) || refId == 0x1D773B || (refId >= 0x1D8047 && refId <= 0x1D8048) || refId == 0x1D8085
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1D80E3 || (refId >= 0x1D81AB && refId <= 0x1D81AC) || refId == 0x1D83BC || (refId >= 0x1D84EF && refId <= 0x1D84F0)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1E20D5
+   If refId < 0x1DFF09
+    If refId < 0x1D9779
+     If (refId >= 0x1D858F && refId <= 0x1D8591) || refId == 0x1D9475 || (refId >= 0x1D9671 && refId <= 0x1D9672) || refId == 0x1D970C
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1D9779 && refId <= 0x1D977B) || refId == 0x1DE4DC || refId == 0x1DF420 || refId == 0x1DF42F
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1E1926
+    If refId == 0x1DFF09 || refId == 0x1DFF3E || (refId >= 0x1E16B9 && refId <= 0x1E16BA) || (refId >= 0x1E17F7 && refId <= 0x1E17FA)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1E1926 && refId <= 0x1E1928) || refId == 0x1E19B8 || refId == 0x1E1A83 || refId == 0x1E20CA
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1E5033
+   If refId < 0x1E4B07
+    If refId == 0x1E20D5 || (refId >= 0x1E21A9 && refId <= 0x1E21AA) || (refId >= 0x1E383B && refId <= 0x1E383C) || (refId >= 0x1E396D && refId <= 0x1E396E)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1E4B07 && refId <= 0x1E4B08) || refId == 0x1E4B91 || (refId >= 0x1E4C77 && refId <= 0x1E4C78) || (refId >= 0x1E500A && refId <= 0x1E500B)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1E69E6
+   If refId == 0x1E5033 || (refId >= 0x1E5068 && refId <= 0x1E5069) || (refId >= 0x1E690E && refId <= 0x1E690F) || refId == 0x1E69E1
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1E69E6 || (refId >= 0x1E7A46 && refId <= 0x1E7A47) || (refId >= 0x1E8AE6 && refId <= 0x1E8AE7) || (refId >= 0x1E8BD7 && refId <= 0x1E8BD9)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1FF7A9
+  If refId < 0x1F53F0
+   If refId < 0x1F30EC
+    If refId < 0x1EB5D4
+     If (refId >= 0x1EAA88 && refId <= 0x1EAA8A) || refId == 0x1EAA8D || (refId >= 0x1EB4CC && refId <= 0x1EB4CF)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1EB5D4 && refId <= 0x1EB5D5) || (refId >= 0x1EF419 && refId <= 0x1EF41A) || (refId >= 0x1F1307 && refId <= 0x1F1308) || refId == 0x1F20EF
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1F4417
+    If (refId >= 0x1F30EC && refId <= 0x1F30EE) || (refId >= 0x1F334D && refId <= 0x1F334F) || (refId >= 0x1F3519 && refId <= 0x1F351B) || refId == 0x1F35DD
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1F4417 && refId <= 0x1F4419) || refId == 0x1F509F || (refId >= 0x1F51D9 && refId <= 0x1F51DA) || (refId >= 0x1F53D8 && refId <= 0x1F53D9)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1FA0A4
+   If refId < 0x1F9272
+    If (refId >= 0x1F53F0 && refId <= 0x1F53F1) || (refId >= 0x1F7C09 && refId <= 0x1F7C0A) || (refId >= 0x1F7D10 && refId <= 0x1F7D11) || (refId >= 0x1F7E3A && refId <= 0x1F7E3B)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1F9272 || refId == 0x1F984D || refId == 0x1F9D1E || (refId >= 0x1F9DC7 && refId <= 0x1F9DC8)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1FF5C8
+   If (refId >= 0x1FA0A4 && refId <= 0x1FA0A5) || refId == 0x1FB2B7 || (refId >= 0x1FB41E && refId <= 0x1FB41F) || (refId >= 0x1FF36D && refId <= 0x1FF36E)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1FF5C8 || refId == 0x1FF6EF || refId == 0x1FF715 || refId == 0x1FF791
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x221F2B
+  If refId < 0x212235
+   If refId < 0x205390
+    If refId == 0x1FF7A9 || refId == 0x1FF9C7 || refId == 0x1FFAB8 || refId == 0x1FFD2B
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x205390 || refId == 0x21106E || refId == 0x211F3C || refId == 0x211FB9
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x21B1CB
+   If refId == 0x212235 || refId == 0x21268A || refId == 0x212797 || refId == 0x21B1B8
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x21B1CB || refId == 0x21B32B || refId == 0x21B333 || refId == 0x221EDF
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x23AEE5
+  If refId < 0x232079
+   If refId == 0x221F2B || refId == 0x22F94F || refId == 0x230CE4 || (refId >= 0x2315D0 && refId <= 0x2315D2)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x232079 || (refId >= 0x239A1F && refId <= 0x239A20) || (refId >= 0x23A6CB && refId <= 0x23A6CD) || refId == 0x23AE3D
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x23D44F
+  If refId == 0x23AEE5 || (refId >= 0x23B120 && refId <= 0x23B122) || refId == 0x23C82B || refId == 0x23C8F1
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x23D44F || refId == 0x23D46E || (refId >= 0x23FA91 && refId <= 0x23FA92) || refId == 0x245E34
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs03A641(Int refId) Global
+ If refId < 0x15970A
+  If refId < 0x0B228B
+   If refId < 0x0763D0
+    If refId < 0x047CE2
+     If refId < 0x029F0B
+      If refId < 0x0277D9
+       If refId < 0x027528
+        If refId == 0x018772 || (refId >= 0x026BA3 && refId <= 0x026BA4) || refId == 0x026DDF || refId == 0x026DF8
+         Return 1
+        EndIf
+        Return 0
+       EndIf
+       If refId == 0x027528 || refId == 0x027535 || refId == 0x027791 || (refId >= 0x027794 && refId <= 0x027795)
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId < 0x0280D5
+       If refId == 0x0277D9 || refId == 0x027919 || refId == 0x027921 || (refId >= 0x027E69 && refId <= 0x027E6A)
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If (refId >= 0x0280D5 && refId <= 0x0280D6) || refId == 0x029B8F || refId == 0x029B9F || (refId >= 0x029E36 && refId <= 0x029E39)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x03B656
+      If refId < 0x02C4AE
+       If refId == 0x029F0B || (refId >= 0x029F0E && refId <= 0x029F10) || refId == 0x02BC40 || refId == 0x02C4A5
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x02C4AE || (refId >= 0x034805 && refId <= 0x034806) || refId == 0x0394AB || refId == 0x03A64C
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x03DF2D
+      If refId == 0x03B656 || refId == 0x03B65F || refId == 0x03B7FC || refId == 0x03BDF7
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x03DF2D && refId <= 0x03DF32) || refId == 0x046B49 || refId == 0x046B4D || refId == 0x047CE0
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0636B9
+     If refId < 0x056FA6
+      If refId < 0x056316
+       If refId == 0x047CE2 || refId == 0x047CE4 || (refId >= 0x04F4FE && refId <= 0x04F4FF) || refId == 0x051B98
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If (refId >= 0x056316 && refId <= 0x056319) || refId == 0x056F55 || (refId >= 0x056F59 && refId <= 0x056F5A) || (refId >= 0x056F7F && refId <= 0x056F82)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x05C36A
+      If (refId >= 0x056FA6 && refId <= 0x056FA9) || refId == 0x056FC6 || (refId >= 0x056FEB && refId <= 0x056FED) || refId == 0x057DC1
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x05C36A || (refId >= 0x05E73B && refId <= 0x05E73C) || (refId >= 0x060C69 && refId <= 0x060C6A) || (refId >= 0x062A0E && refId <= 0x062A0F)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x075FBD
+     If refId < 0x075C11
+      If (refId >= 0x0636B9 && refId <= 0x0636BA) || refId == 0x065535 || (refId >= 0x0670AE && refId <= 0x0670AF) || refId == 0x07246B
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x075C11 || refId == 0x075C44 || (refId >= 0x075F66 && refId <= 0x075F67) || refId == 0x075F8C
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x076039
+     If (refId >= 0x075FBD && refId <= 0x075FC0) || refId == 0x076029 || (refId >= 0x07602B && refId <= 0x07602C) || refId == 0x076036
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x076039 && refId <= 0x07603A) || refId == 0x076096 || (refId >= 0x076098 && refId <= 0x076099) || refId == 0x0763C7
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x09E2C0
+    If refId < 0x0866D3
+     If refId < 0x0819AC
+      If refId < 0x07688C
+       If (refId >= 0x0763D0 && refId <= 0x0763D1) || refId == 0x076542 || refId == 0x076544 || (refId >= 0x076881 && refId <= 0x076882)
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x07688C || refId == 0x07688E || refId == 0x076899 || refId == 0x078DEF
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x086057
+      If (refId >= 0x0819AC && refId <= 0x0819AE) || refId == 0x0859CA || refId == 0x0859D5 || refId == 0x086044
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x086057 || refId == 0x08626A || (refId >= 0x086387 && refId <= 0x086388) || refId == 0x0866D0
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x09B2C3
+     If refId < 0x096BF8
+      If (refId >= 0x0866D3 && refId <= 0x0866D4) || (refId >= 0x090FF6 && refId <= 0x090FF8) || refId == 0x092FE4 || refId == 0x096147
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x096BF8 || refId == 0x096BFA || refId == 0x098210 || refId == 0x098389
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x09DDE9
+     If refId == 0x09B2C3 || refId == 0x09C0C0 || refId == 0x09C1EB || refId == 0x09C92C
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x09DDE9 || (refId >= 0x09E138 && refId <= 0x09E139) || refId == 0x09E175 || refId == 0x09E177
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0AC801
+    If refId < 0x0A9F36
+     If refId < 0x0A26DA
+      If refId == 0x09E2C0 || refId == 0x09E51A || refId == 0x09F07E || refId == 0x0A26CB
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0A26DA || refId == 0x0A90C4 || refId == 0x0A91DD || (refId >= 0x0A9E8C && refId <= 0x0A9E8D)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0A9F8D
+     If refId == 0x0A9F36 || refId == 0x0A9F3A || refId == 0x0A9F55 || (refId >= 0x0A9F83 && refId <= 0x0A9F86)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x0A9F8D && refId <= 0x0A9F8E) || refId == 0x0A9FD8 || refId == 0x0A9FDA || (refId >= 0x0AC7FE && refId <= 0x0AC7FF)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0B1749
+    If refId < 0x0AC85D
+     If (refId >= 0x0AC801 && refId <= 0x0AC806) || (refId >= 0x0AC80B && refId <= 0x0AC80C) || refId == 0x0AC81A || refId == 0x0AC836
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0AC85D || (refId >= 0x0AEB51 && refId <= 0x0AEB52) || refId == 0x0B0FE2 || (refId >= 0x0B119A && refId <= 0x0B119B)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0B1819
+    If refId == 0x0B1749 || refId == 0x0B174B || refId == 0x0B1815 || refId == 0x0B1817
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0B1C52
+    If refId == 0x0B1819 || (refId >= 0x0B181B && refId <= 0x0B181C)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x0B1C52 && refId <= 0x0B1C54) || (refId >= 0x0B1E86 && refId <= 0x0B1E87) || (refId >= 0x0B2288 && refId <= 0x0B2289)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0D20D1
+   If refId < 0x0C52A9
+    If refId < 0x0BBA41
+     If refId < 0x0B44AE
+      If refId < 0x0B442C
+       If refId == 0x0B228B || (refId >= 0x0B43A9 && refId <= 0x0B43AA) || refId == 0x0B43AD || refId == 0x0B43C2
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If (refId >= 0x0B442C && refId <= 0x0B442E) || (refId >= 0x0B4434 && refId <= 0x0B4437) || refId == 0x0B447F || (refId >= 0x0B44A7 && refId <= 0x0B44A8)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x0BAED3
+      If refId == 0x0B44AE || refId == 0x0B44CD || refId == 0x0B76A5 || (refId >= 0x0BAE69 && refId <= 0x0BAE6A)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x0BAED3 && refId <= 0x0BAED9) || refId == 0x0BAEDB || refId == 0x0BB6E7 || refId == 0x0BBA3D
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0C2D3F
+     If refId < 0x0BF1F4
+      If refId == 0x0BBA41 || refId == 0x0BDD73 || refId == 0x0BF02C || refId == 0x0BF1C2
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0BF1F4 || refId == 0x0BF32F || refId == 0x0BF335 || (refId >= 0x0C1B68 && refId <= 0x0C1B6A)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0C348D
+     If (refId >= 0x0C2D3F && refId <= 0x0C2D42) || (refId >= 0x0C2D7F && refId <= 0x0C2D80) || refId == 0x0C2E12 || refId == 0x0C348B
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0C348D || refId == 0x0C3490 || refId == 0x0C3540 || refId == 0x0C52A0
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0CAE4C
+    If refId < 0x0CAD6A
+     If refId < 0x0C8A81
+      If refId == 0x0C52A9 || refId == 0x0C5597 || (refId >= 0x0C84C3 && refId <= 0x0C84C5) || refId == 0x0C84C7
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0C8A81 || refId == 0x0C9046 || refId == 0x0C9678 || refId == 0x0CAD5D
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0CAE1D
+     If refId == 0x0CAD6A || refId == 0x0CAD6E || (refId >= 0x0CAE05 && refId <= 0x0CAE06) || refId == 0x0CAE0E
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0CAE1D || refId == 0x0CAE2B || refId == 0x0CAE30 || refId == 0x0CAE37
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0D194B
+    If refId < 0x0CB12D
+     If refId == 0x0CAE4C || refId == 0x0CAE4F || refId == 0x0CAFA3 || refId == 0x0CB129
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0CB12D || refId == 0x0CB133 || refId == 0x0CB136 || refId == 0x0D1943
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0D1D36
+    If (refId >= 0x0D194B && refId <= 0x0D194C) || refId == 0x0D1953 || refId == 0x0D1962 || refId == 0x0D1BB6
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0D1D36 || (refId >= 0x0D1DBE && refId <= 0x0D1DC2) || refId == 0x0D1E7E || (refId >= 0x0D1E83 && refId <= 0x0D1E86)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x13BC37
+   If refId < 0x0E78E6
+    If refId < 0x0D349A
+     If refId < 0x0D2B51
+      If (refId >= 0x0D20D1 && refId <= 0x0D20D2) || refId == 0x0D2132 || refId == 0x0D21BB || (refId >= 0x0D23A3 && refId <= 0x0D23A6)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x0D2B51 || refId == 0x0D2CB7 || refId == 0x0D31EA || refId == 0x0D3496
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0D34B8
+     If (refId >= 0x0D349A && refId <= 0x0D349B) || refId == 0x0D34A6 || (refId >= 0x0D34A8 && refId <= 0x0D34A9) || (refId >= 0x0D34B3 && refId <= 0x0D34B4)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0D34B8 || refId == 0x0D34C0 || refId == 0x0E7544 || refId == 0x0E7547
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x117D53
+    If refId < 0x0FEDDC
+     If refId == 0x0E78E6 || refId == 0x0E8CEC || refId == 0x0F3954 || (refId >= 0x0FEDD3 && refId <= 0x0FEDD4)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0FEDDC || refId == 0x0FEDFA || (refId >= 0x1085C0 && refId <= 0x1085C1) || refId == 0x108FFA
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x121D71
+    If (refId >= 0x117D53 && refId <= 0x117D54) || refId == 0x117D56 || (refId >= 0x11A273 && refId <= 0x11A274) || (refId >= 0x121AE3 && refId <= 0x121AE4)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x121D71 || refId == 0x121E67 || (refId >= 0x12321A && refId <= 0x12321D) || refId == 0x13AA73
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x148407
+   If refId < 0x14834A
+    If refId < 0x1413F5
+     If refId == 0x13BC37 || refId == 0x13F7B0 || refId == 0x141393 || refId == 0x1413A8
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1413F5 || (refId >= 0x14832C && refId <= 0x14832F) || refId == 0x148331 || refId == 0x148346
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x14835D
+    If refId == 0x14834A || (refId >= 0x14834C && refId <= 0x14834D) || refId == 0x148350 || refId == 0x14835B
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x14835D || refId == 0x14836F || refId == 0x148372 || (refId >= 0x148375 && refId <= 0x148376)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1593F7
+   If refId < 0x1521FB
+    If refId == 0x148407 || refId == 0x148423 || refId == 0x14C435 || (refId >= 0x1521F7 && refId <= 0x1521F9)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1521FB || refId == 0x154AB6 || refId == 0x159072 || refId == 0x1592FB
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x159552
+   If refId == 0x1593F7 || refId == 0x1593F9 || refId == 0x1593FB || refId == 0x1594F0
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1596EB
+   If refId == 0x159552 || refId == 0x159565
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1596EB || refId == 0x1596F3 || refId == 0x1596F7
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1A5495
+  If refId < 0x18123D
+   If refId < 0x16E4C8
+    If refId < 0x161C8D
+     If refId < 0x15B7FA
+      If refId < 0x15998D
+       If (refId >= 0x15970A && refId <= 0x15970C) || refId == 0x159749 || refId == 0x15974C || refId == 0x159988
+        Return 1
+       EndIf
+       Return 0
+      EndIf
+      If refId == 0x15998D || refId == 0x15998F || refId == 0x1599BE || refId == 0x15B78E
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId < 0x1614F6
+      If refId == 0x15B7FA || refId == 0x161037 || refId == 0x16103A || (refId >= 0x161046 && refId <= 0x161048)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1614F6 || (refId >= 0x161656 && refId <= 0x161657) || refId == 0x161867 || refId == 0x161869
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x16E2F0
+     If refId < 0x169D4B
+      If refId == 0x161C8D || refId == 0x163CD2 || refId == 0x166252 || refId == 0x1693B0
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x169D4B || (refId >= 0x16AD8A && refId <= 0x16AD8C) || (refId >= 0x16E29F && refId <= 0x16E2A0) || refId == 0x16E2CF
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x16E387
+     If refId == 0x16E2F0 || refId == 0x16E2F5 || (refId >= 0x16E347 && refId <= 0x16E348) || refId == 0x16E358
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x16E387 || refId == 0x16E389 || (refId >= 0x16E40E && refId <= 0x16E40F) || refId == 0x16E466
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x17375B
+    If refId < 0x16EBD5
+     If refId < 0x16EBC9
+      If (refId >= 0x16E4C8 && refId <= 0x16E4CE) || refId == 0x16E547 || refId == 0x16E559 || (refId >= 0x16E657 && refId <= 0x16E659)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x16EBC9 || (refId >= 0x16EBCB && refId <= 0x16EBCC) || refId == 0x16EBD1 || refId == 0x16EBD3
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1735C7
+     If (refId >= 0x16EBD5 && refId <= 0x16EBD6) || (refId >= 0x16FEEE && refId <= 0x16FEF0) || refId == 0x1700D3 || refId == 0x1735C4
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1735C7 && refId <= 0x1735C9) || (refId >= 0x1735CF && refId <= 0x1735D2) || (refId >= 0x1735E7 && refId <= 0x1735E9) || (refId >= 0x173611 && refId <= 0x173613)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1772D0
+    If refId < 0x17703F
+     If (refId >= 0x17375B && refId <= 0x17375E) || refId == 0x17380A || refId == 0x173811 || (refId >= 0x173AC3 && refId <= 0x173AC4)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x17703F && refId <= 0x177040) || refId == 0x177042 || (refId >= 0x177047 && refId <= 0x177048) || refId == 0x177050
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1774B6
+    If refId == 0x1772D0 || (refId >= 0x1772D3 && refId <= 0x1772D6) || (refId >= 0x177310 && refId <= 0x177311) || refId == 0x1774B0
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1774B6 || (refId >= 0x181206 && refId <= 0x181208) || refId == 0x181239 || refId == 0x18123B
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x194E30
+   If refId < 0x18EE58
+    If refId < 0x185D9E
+     If refId < 0x181256
+      If refId == 0x18123D || (refId >= 0x181242 && refId <= 0x181243) || refId == 0x18124E || (refId >= 0x181253 && refId <= 0x181254)
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x181256 || refId == 0x185CA3 || (refId >= 0x185D30 && refId <= 0x185D31) || refId == 0x185D9C
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x18B2C4
+     If refId == 0x185D9E || refId == 0x18973E || refId == 0x18B28C || refId == 0x18B290
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x18B2C4 || (refId >= 0x18B2D4 && refId <= 0x18B2D6) || refId == 0x18BEC1 || refId == 0x18E5E0
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x19189E
+    If refId < 0x18F5B7
+     If refId == 0x18EE58 || refId == 0x18EEB7 || refId == 0x18EFB4 || refId == 0x18F547
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x18F5B7 || refId == 0x18F702 || (refId >= 0x190E83 && refId <= 0x190E84) || (refId >= 0x190E86 && refId <= 0x190E87)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x191CCD
+    If refId == 0x19189E || refId == 0x1918A1 || refId == 0x1919A8 || refId == 0x191AE1
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x191CCD || (refId >= 0x192271 && refId <= 0x192272) || refId == 0x193483 || (refId >= 0x194C82 && refId <= 0x194C83)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x19B8F5
+   If refId < 0x199AB2
+    If refId < 0x1981AD
+     If refId == 0x194E30 || refId == 0x198002 || refId == 0x1981A7 || refId == 0x1981AB
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1981AD || refId == 0x1981AF || (refId >= 0x1981B4 && refId <= 0x1981B8) || refId == 0x199AB0
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x199D0E
+    If refId == 0x199AB2 || (refId >= 0x199AB4 && refId <= 0x199AB6) || (refId >= 0x199BF2 && refId <= 0x199BF3) || (refId >= 0x199BF5 && refId <= 0x199BF9)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x199D0E || (refId >= 0x199D12 && refId <= 0x199D14) || (refId >= 0x19B883 && refId <= 0x19B884) || refId == 0x19B895
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x19C2DA
+   If refId < 0x19BA2A
+    If refId == 0x19B8F5 || (refId >= 0x19B8F7 && refId <= 0x19B8F8) || refId == 0x19B9DC || refId == 0x19B9DE
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x19BA2A || refId == 0x19C2BA || (refId >= 0x19C2BC && refId <= 0x19C2BD) || refId == 0x19C2C0
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x19F359
+   If (refId >= 0x19C2DA && refId <= 0x19C2DB) || refId == 0x19C2ED || refId == 0x19CB1D || (refId >= 0x19F1E2 && refId <= 0x19F1E3)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1A4CB3
+   If (refId >= 0x19F359 && refId <= 0x19F35B) || (refId >= 0x19F475 && refId <= 0x19F476)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1A4CB3 || refId == 0x1A50F1 || refId == 0x1A510C
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1CABD1
+  If refId < 0x1B5A0B
+   If refId < 0x1B5360
+    If refId < 0x1AB07E
+     If refId < 0x1A5C11
+      If refId == 0x1A5495 || refId == 0x1A54AE || refId == 0x1A55F0 || refId == 0x1A59DC
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x1A5C11 || refId == 0x1A5C7B || refId == 0x1A9120 || refId == 0x1A9122
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x1B37F6
+     If refId == 0x1AB07E || refId == 0x1B044C || (refId >= 0x1B05DF && refId <= 0x1B05E0) || refId == 0x1B05E6
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1B37F6 || refId == 0x1B5287 || refId == 0x1B52F7 || refId == 0x1B5312
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1B56BD
+    If refId < 0x1B556E
+     If refId == 0x1B5360 || (refId >= 0x1B5366 && refId <= 0x1B5367) || refId == 0x1B53D8 || (refId >= 0x1B53EE && refId <= 0x1B53EF)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1B556E && refId <= 0x1B5570) || refId == 0x1B55BC || refId == 0x1B5643 || refId == 0x1B5645
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1B58AE
+    If refId == 0x1B56BD || refId == 0x1B56C0 || refId == 0x1B570D || refId == 0x1B57A1
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1B58AE || refId == 0x1B59BD || refId == 0x1B59C8 || refId == 0x1B5A03
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1BBB72
+   If refId < 0x1BB7F1
+    If refId < 0x1BB632
+     If refId == 0x1B5A0B || refId == 0x1BB4B0 || (refId >= 0x1BB4B2 && refId <= 0x1BB4B3) || refId == 0x1BB62A
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1BB632 || refId == 0x1BB671 || refId == 0x1BB677 || refId == 0x1BB6F2
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1BB9B9
+    If refId == 0x1BB7F1 || refId == 0x1BB83D || refId == 0x1BB892 || refId == 0x1BB974
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1BB9B9 || refId == 0x1BBA8D || refId == 0x1BBB2B || refId == 0x1BBB2E
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1BE0FB
+   If refId < 0x1BDF0C
+    If refId == 0x1BBB72 || refId == 0x1BBB7E || refId == 0x1BBBE3 || refId == 0x1BDED9
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1BDF0C || refId == 0x1BDF20 || refId == 0x1BE041 || refId == 0x1BE049
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1C4B77
+   If refId == 0x1BE0FB || refId == 0x1BE138 || (refId >= 0x1BEEBE && refId <= 0x1BEEC0) || refId == 0x1BEF08
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1C6CC9
+   If refId == 0x1C4B77 || refId == 0x1C5964
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1C6CC9 || refId == 0x1CAAE9 || (refId >= 0x1CAB73 && refId <= 0x1CAB78)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1E9F2A
+  If refId < 0x1D3218
+   If refId < 0x1D06DB
+    If refId < 0x1CF9DD
+     If refId == 0x1CABD1 || (refId >= 0x1CD490 && refId <= 0x1CD496) || refId == 0x1CD4A8 || refId == 0x1CD5B1
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x1CF9DD || refId == 0x1D04D3 || refId == 0x1D04D5 || refId == 0x1D06D5
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1D2E0C
+    If refId == 0x1D06DB || refId == 0x1D06E8 || refId == 0x1D07B3 || refId == 0x1D2DAC
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1D2E0C && refId <= 0x1D2E0D) || refId == 0x1D2F99 || refId == 0x1D2FA1 || refId == 0x1D3216
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1E0CCC
+   If refId < 0x1DEDC4
+    If refId == 0x1D3218 || (refId >= 0x1D32CC && refId <= 0x1D32CD) || (refId >= 0x1D6E6C && refId <= 0x1D6E6D) || refId == 0x1D83BB
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1DEDC4 && refId <= 0x1DEDC9) || refId == 0x1DEDCB || refId == 0x1DEDCE || (refId >= 0x1DEE82 && refId <= 0x1DEE88)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1E69E7
+   If refId == 0x1E0CCC || refId == 0x1E4099 || refId == 0x1E4182 || (refId >= 0x1E6696 && refId <= 0x1E6699)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1E69E7 || refId == 0x1E7EDC || refId == 0x1E81F5 || refId == 0x1E98DE
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x212198
+  If refId < 0x1F2B14
+   If refId < 0x1EB8D2
+    If (refId >= 0x1E9F2A && refId <= 0x1E9F2C) || (refId >= 0x1EAE39 && refId <= 0x1EAE3A) || refId == 0x1EB4DD || refId == 0x1EB4EB
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1EB8D2 || (refId >= 0x1EEBAE && refId <= 0x1EEBAF) || refId == 0x1F1F12 || refId == 0x1F2AF5
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x2053D9
+   If refId == 0x1F2B14 || (refId >= 0x1F3FEC && refId <= 0x1F3FED) || refId == 0x1F70B4 || refId == 0x1FF41E
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x2053D9 || refId == 0x209F4F || refId == 0x209F7F || refId == 0x20F3BD
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x21920D
+  If refId < 0x2126F6
+   If refId == 0x212198 || refId == 0x21238C || refId == 0x212499 || refId == 0x21268B
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x2126F6 || refId == 0x21276D || (refId >= 0x212CB2 && refId <= 0x212CB4) || refId == 0x212D79
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x21B2B2
+  If refId == 0x21920D || (refId >= 0x21B1B9 && refId <= 0x21B1BA) || refId == 0x21B1CA || refId == 0x21B1CC
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x23A6CA
+  If refId == 0x21B2B2 || (refId >= 0x21B32C && refId <= 0x21B32D)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x23A6CA || refId == 0x23AEE6 || refId == 0x245E69
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs0625CA(Int refId) Global
+ If refId < 0x09BC2F
+  If refId < 0x059D2F
+   If refId < 0x04C5B6
+    If refId < 0x034839
+     If refId < 0x029B55
+      If refId == 0x018A08 || refId == 0x018A0F
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x029B55 || refId == 0x02B826 || refId == 0x02C2B3
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x04832B
+     If refId == 0x034839 || refId == 0x03A3D2 || refId == 0x046B40
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x04832B || refId == 0x049806 || (refId >= 0x049CEC && refId <= 0x049CED)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x056B59
+    If refId < 0x04F4F7
+     If (refId >= 0x04C5B6 && refId <= 0x04C5B7) || refId == 0x04C5BD
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x04F4F7 || refId == 0x056301 || refId == 0x056B3E
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x059C24
+    If refId == 0x056B59 || refId == 0x059727 || refId == 0x059C21
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x059C24 && refId <= 0x059C25) || refId == 0x059CBF || refId == 0x059D02
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0893DA
+   If refId < 0x081AA7
+    If refId < 0x06451C
+     If refId == 0x059D2F || refId == 0x059D6D
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x06451C || refId == 0x075C0C || refId == 0x08198D
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x084374
+    If (refId >= 0x081AA7 && refId <= 0x081AA8) || refId == 0x0825E6 || refId == 0x082806
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x084374 || refId == 0x088A4C || refId == 0x089193
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0915BE
+   If refId < 0x08AFFC
+    If refId == 0x0893DA || refId == 0x0893EB || refId == 0x0893ED
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x08AFFC || refId == 0x08AFFE || refId == 0x090FF3
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0960E6
+   If refId == 0x0915BE || refId == 0x0942E8 || refId == 0x094A36
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x0960E6 || refId == 0x096AA9 || refId == 0x09BC20
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1976C9
+  If refId < 0x153E63
+   If refId < 0x0A26E3
+    If refId < 0x09DDE3
+     If refId == 0x09BC2F || refId == 0x09D177
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x09DDE3 || refId == 0x0A26DB || refId == 0x0A26DD
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0FEDBB
+    If refId == 0x0A26E3 || refId == 0x0EC942 || refId == 0x0EC945
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0FEDBB || refId == 0x13AFF8 || refId == 0x15235C
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1643FA
+   If refId < 0x153F4A
+    If refId == 0x153E63 || refId == 0x153F37
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x153F4A || refId == 0x163538 || refId == 0x16353A
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1897CB
+   If refId == 0x1643FA || refId == 0x1643FC || refId == 0x1897C9
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1897CB || refId == 0x193587 || refId == 0x195317
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1C63FE
+  If refId < 0x1B5978
+   If refId < 0x1976D0
+    If (refId >= 0x1976C9 && refId <= 0x1976CA) || refId == 0x1976CC
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1976D0 && refId <= 0x1976D1) || refId == 0x1B0623 || refId == 0x1B5764
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1C1D7C
+   If (refId >= 0x1B5978 && refId <= 0x1B597A) || refId == 0x1BBB55 || refId == 0x1C1D43
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If (refId >= 0x1C1D7C && refId <= 0x1C1D7D) || refId == 0x1C1DA6 || refId == 0x1C1DB3
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1F3FEB
+  If refId < 0x1E3EFD
+   If refId == 0x1C63FE || (refId >= 0x1CD24B && refId <= 0x1CD24C) || (refId >= 0x1D304D && refId <= 0x1D304E)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If (refId >= 0x1E3EFD && refId <= 0x1E3EFE) || refId == 0x1EB3FC || refId == 0x1EE06F
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x215DC3
+  If refId == 0x1F3FEB || refId == 0x211E41 || refId == 0x211E85
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x215DC3 || refId == 0x2456B5 || refId == 0x248126
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs0625CC(Int refId) Global
+ If refId < 0x08AFFD
+  If refId < 0x057DC9
+   If refId < 0x04C5BB
+    If refId < 0x03B66C
+     If refId == 0x029B4C || refId == 0x02C491 || refId == 0x02C493 || refId == 0x03B66A
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x03B66C || refId == 0x046B3D || refId == 0x046CC8 || refId == 0x049807
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0562FF
+    If refId == 0x04C5BB || refId == 0x04F4F6 || refId == 0x04F4F9 || refId == 0x053325
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0562FF || refId == 0x056303 || refId == 0x056FB4 || refId == 0x057DC5
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x08197D
+   If refId < 0x059D80
+    If refId == 0x057DC9 || refId == 0x057DD5 || refId == 0x059728 || refId == 0x059D4A
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x059D80 || refId == 0x061D5C || refId == 0x075C4B || refId == 0x08024F
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0893D8
+   If refId == 0x08197D || refId == 0x08218B || refId == 0x082501 || (refId >= 0x0827CD && refId <= 0x0827CE)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If (refId >= 0x0893D8 && refId <= 0x0893D9) || refId == 0x0893EC || refId == 0x0897A0 || refId == 0x089D3B
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x0A26D6
+  If refId < 0x094A27
+   If refId < 0x08B5BC
+    If refId == 0x08AFFD || refId == 0x08B08D || (refId >= 0x08B08F && refId <= 0x08B091) || (refId >= 0x08B094 && refId <= 0x08B098)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x08B5BC || refId == 0x08EBE3 || refId == 0x0915B6 || refId == 0x0942E6
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x096BF1
+   If refId == 0x094A27 || refId == 0x096AAB || refId == 0x096AAF || refId == 0x096AB2
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x096BF1 || refId == 0x098ED6 || refId == 0x09BC2D || refId == 0x09D135
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x163537
+  If refId < 0x0FEDBF
+   If refId == 0x0A26D6 || refId == 0x0A26DC || (refId >= 0x0A26E0 && refId <= 0x0A26E1) || refId == 0x0A26E4
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x0FEDBF || refId == 0x13AFF7 || refId == 0x15235D || refId == 0x153F49
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x197739
+  If refId == 0x163537 || refId == 0x1643F9 || refId == 0x1897CA || refId == 0x197731
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x211E86
+  If refId == 0x197739 || refId == 0x210FFF
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x211E86 || refId == 0x2456B6 || refId == 0x2486B6
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs0625E4(Int refId) Global
+ If refId < 0x1596EC
+  If refId < 0x0EF566
+   If refId < 0x0CAE40
+    If refId < 0x0B43C3
+     If refId < 0x096EF6
+      If refId == 0x0523CF || refId == 0x0523D2 || refId == 0x055795
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x096EF6 || refId == 0x0A2D1A || refId == 0x0A9EC8
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0C8457
+     If refId == 0x0B43C3 || (refId >= 0x0B73E0 && refId <= 0x0B73E1) || refId == 0x0C83E4
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0C8457 || refId == 0x0CAE0C || refId == 0x0CAE23
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0D34AE
+    If refId < 0x0CAFA4
+     If refId == 0x0CAE40 || refId == 0x0CAE4A || refId == 0x0CAFA1
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0CAFA4 || refId == 0x0D193C || refId == 0x0D1E72
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0D75DA
+    If refId == 0x0D34AE || refId == 0x0D34B6 || refId == 0x0D34BA
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0D75DA || refId == 0x0E8CED || (refId >= 0x0EA5A5 && refId <= 0x0EA5A6)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x109019
+   If refId < 0x0FEDE1
+    If refId < 0x0FDBAA
+     If refId == 0x0EF566 || refId == 0x0FD507 || refId == 0x0FD6B9
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0FDBAA || refId == 0x0FEDB8 || refId == 0x0FEDDF
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x100E57
+    If (refId >= 0x0FEDE1 && refId <= 0x0FEDE4) || refId == 0x0FF914 || refId == 0x0FF916
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x100E57 || refId == 0x100E86 || refId == 0x108764
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x14AF66
+   If refId < 0x13F7CB
+    If refId == 0x109019 || refId == 0x13BC2E || refId == 0x13F7A6
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x13F7CB || refId == 0x1457AA || refId == 0x1457F3
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x159086
+   If refId == 0x14AF66 || refId == 0x1516BD || refId == 0x157F03
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x159086 || refId == 0x1594EF || refId == 0x15954A || refId == 0x1596EA
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1A685F
+  If refId < 0x166255
+   If refId < 0x159A5E
+    If refId < 0x159991
+     If refId == 0x1596EC || refId == 0x15971E || refId == 0x159758
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x159991 || refId == 0x15999C || refId == 0x1599BF
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x161868
+    If refId == 0x159A5E || refId == 0x159A61 || (refId >= 0x16164F && refId <= 0x161650)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x161868 || refId == 0x1643FE || refId == 0x1644B8
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x16EBDF
+   If refId < 0x16E353
+    If refId == 0x166255 || refId == 0x1693D2 || refId == 0x16E332
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x16E353 || refId == 0x16E357 || refId == 0x16E35A
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x189737
+   If (refId >= 0x16EBDF && refId <= 0x16EBE0) || refId == 0x16FEED || refId == 0x170275
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x189737 || (refId >= 0x193FD4 && refId <= 0x193FD5) || refId == 0x198231 || refId == 0x19F213
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1DF9E1
+  If refId < 0x1C1607
+   If refId < 0x1ACA9F
+    If (refId >= 0x1A685F && refId <= 0x1A6861) || refId == 0x1A8FA2 || refId == 0x1AC96C
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1ACA9F || refId == 0x1AD152 || refId == 0x1BE1AC
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1C2956
+   If refId == 0x1C1607 || refId == 0x1C169A || refId == 0x1C2953
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1C2956 || refId == 0x1CA9F4 || (refId >= 0x1D3C22 && refId <= 0x1D3C25)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1F37FD
+  If refId < 0x1E3176
+   If (refId >= 0x1DF9E1 && refId <= 0x1DF9E2) || refId == 0x1E3171 || refId == 0x1E3174
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1E3176 || refId == 0x1E39CA || refId == 0x1E3C93
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x238747
+  If refId == 0x1F37FD || refId == 0x22F96B || refId == 0x232629
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x238747 || refId == 0x245DC5 || refId == 0x245E5E || refId == 0x248450
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs189160(Int refId) Global
+ If refId < 0x1B5666
+  If refId < 0x13F6FE
+   If refId < 0x0B1EB0
+    If refId < 0x0968E6
+     If refId < 0x056F06
+      If refId == 0x0464D7 || refId == 0x0464D9 || refId == 0x0523E7
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x056F06 && refId <= 0x056F07) || refId == 0x071525 || refId == 0x078F5D || (refId >= 0x0968E1 && refId <= 0x0968E3)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0AC76B
+     If (refId >= 0x0968E6 && refId <= 0x0968E7) || refId == 0x096C18 || (refId >= 0x0A0ED7 && refId <= 0x0A0ED8)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0AC76B || refId == 0x0AFB97 || (refId >= 0x0AFB9A && refId <= 0x0AFB9B) || (refId >= 0x0B1E6C && refId <= 0x0B1E6E)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0C09C0
+    If refId < 0x0B73E6
+     If (refId >= 0x0B1EB0 && refId <= 0x0B1EB1) || refId == 0x0B1EB5 || refId == 0x0B1F25
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x0B73E6 && refId <= 0x0B73EC) || refId == 0x0BF28A || refId == 0x0BF302 || refId == 0x0BF306
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0D0930
+    If (refId >= 0x0C09C0 && refId <= 0x0C09C1) || refId == 0x0D0759 || refId == 0x0D07E0 || refId == 0x0D089A
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0D0930 || (refId >= 0x0D7DC5 && refId <= 0x0D7DC6) || refId == 0x13BC2F || refId == 0x13F6FC
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x193D96
+   If refId < 0x16A53F
+    If refId < 0x1523C6
+     If refId == 0x13F6FE || refId == 0x13F824 || refId == 0x1521DB
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1523C6 && refId <= 0x1523C8) || refId == 0x1528BB || refId == 0x1572E2 || refId == 0x169F76
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x191B90
+    If refId == 0x16A53F || refId == 0x17A7BD || refId == 0x18F741
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x191B90 || refId == 0x191C00 || refId == 0x191C10 || refId == 0x191CE2
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1A6594
+   If refId < 0x197573
+    If refId == 0x193D96 || (refId >= 0x193F60 && refId <= 0x193F62) || refId == 0x196389
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x197573 || refId == 0x1A5ADB || refId == 0x1A5CD8 || refId == 0x1A5CDA
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1AE08D
+   If refId == 0x1A6594 || refId == 0x1A65C1 || refId == 0x1A84A6 || (refId >= 0x1AC95C && refId <= 0x1AC95D)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If (refId >= 0x1AE08D && refId <= 0x1AE08E) || (refId >= 0x1AE7C2 && refId <= 0x1AE7C3) || refId == 0x1B3909 || (refId >= 0x1B504E && refId <= 0x1B504F)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1E6B50
+  If refId < 0x1D9468
+   If refId < 0x1CA177
+    If refId < 0x1BE26D
+     If (refId >= 0x1B5666 && refId <= 0x1B5668) || (refId >= 0x1B60DF && refId <= 0x1B60E0) || refId == 0x1BBF42
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1BE26D && refId <= 0x1BE26E) || refId == 0x1BE270 || (refId >= 0x1C6F7B && refId <= 0x1C6F7C) || refId == 0x1C9C21
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x1D0ED0
+    If refId == 0x1CA177 || refId == 0x1CAB8C || refId == 0x1CBCFD
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1D0ED0 || refId == 0x1D3FD9 || (refId >= 0x1D507D && refId <= 0x1D507F) || refId == 0x1D83B9
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1DF992
+   If refId < 0x1D966D
+    If (refId >= 0x1D9468 && refId <= 0x1D946B) || (refId >= 0x1D946D && refId <= 0x1D946E) || refId == 0x1D9488
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1D966D && refId <= 0x1D966E) || (refId >= 0x1D9770 && refId <= 0x1D9771) || refId == 0x1D9774 || (refId >= 0x1D9777 && refId <= 0x1D9778)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1E4C9D
+   If refId == 0x1DF992 || refId == 0x1DFE4B || refId == 0x1DFE9B || refId == 0x1DFF45
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1E4C9D || refId == 0x1E4C9F || refId == 0x1E6878 || refId == 0x1E6925
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x204723
+  If refId < 0x1F7774
+   If refId < 0x1F039D
+    If (refId >= 0x1E6B50 && refId <= 0x1E6B51) || refId == 0x1E6D38 || (refId >= 0x1E8926 && refId <= 0x1E8927)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1F039D || (refId >= 0x1F3079 && refId <= 0x1F307A) || refId == 0x1F37F6 || (refId >= 0x1F505F && refId <= 0x1F5060)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1FF7FA
+   If refId == 0x1F7774 || refId == 0x1F7B24 || refId == 0x1F7E4C
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1FF7FA || refId == 0x1FFFA5 || (refId >= 0x2046B9 && refId <= 0x2046BA) || refId == 0x2046F5
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x23163F
+  If refId < 0x20DAC1
+   If refId == 0x204723 || (refId >= 0x205900 && refId <= 0x205902) || refId == 0x20590B
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x20DAC1 || refId == 0x223C69 || refId == 0x22FA4D || refId == 0x230771
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x23A313
+  If refId == 0x23163F || (refId >= 0x239AF1 && refId <= 0x239AF2) || (refId >= 0x239E72 && refId <= 0x239E73) || refId == 0x239E94
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If (refId >= 0x23A313 && refId <= 0x23A314) || refId == 0x23FAC6 || refId == 0x245E6B || (refId >= 0x245E86 && refId <= 0x245E87)
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs18B21D(Int refId) Global
+ If refId < 0x123408
+  If refId < 0x08EB13
+   If refId < 0x08A3DD
+    If refId < 0x04D381
+     If refId < 0x01D08E
+      If refId == 0x0193FC || refId == 0x01D087
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If (refId >= 0x01D08E && refId <= 0x01D08F) || refId == 0x03DE5F || refId == 0x046467
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x0864AF
+     If refId == 0x04D381 || refId == 0x050D1B
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0864AF || refId == 0x08A279 || refId == 0x08A293
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x08EAE2
+    If refId < 0x08EAD9
+     If refId == 0x08A3DD || refId == 0x08EAD3
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x08EAD9 || refId == 0x08EADC || refId == 0x08EADE
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x08EB08
+    If refId == 0x08EAE2 || refId == 0x08EB06
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x08EB08 || (refId >= 0x08EB0B && refId <= 0x08EB0C) || refId == 0x08EB10
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0EF357
+   If refId < 0x08F6DC
+    If refId < 0x08EB1A
+     If (refId >= 0x08EB13 && refId <= 0x08EB14) || (refId >= 0x08EB16 && refId <= 0x08EB18)
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x08EB1A && refId <= 0x08EB1D) || (refId >= 0x08EB51 && refId <= 0x08EB53) || refId == 0x08F6DA
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0C5403
+    If refId == 0x08F6DC || refId == 0x0BEDE0
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0C5403 || refId == 0x0C542F || refId == 0x0C5439
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x0EFA4A
+   If refId < 0x0EF35C
+    If refId == 0x0EF357 || refId == 0x0EF359
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x0EF35C && refId <= 0x0EF35F) || refId == 0x0EF592 || refId == 0x0EF5EE
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x11554D
+   If refId == 0x0EFA4A || refId == 0x10892D
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If (refId >= 0x11554D && refId <= 0x11554E) || refId == 0x11D795 || refId == 0x1233AE
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1BBAF8
+  If refId < 0x1A7ECA
+   If refId < 0x19CB2A
+    If refId < 0x13BF0B
+     If refId == 0x123408 || refId == 0x12340A
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x13BF0B || refId == 0x13C1DE || refId == 0x18FF9B
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x19FF2E
+    If refId == 0x19CB2A || refId == 0x19E03E
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x19FF2E || refId == 0x1A4C44 || (refId >= 0x1A7EC5 && refId <= 0x1A7EC6)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1A8589
+   If refId < 0x1A7ED1
+    If refId == 0x1A7ECA || (refId >= 0x1A7ECE && refId <= 0x1A7ECF)
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1A7ED1 || refId == 0x1A7EF3 || refId == 0x1A8412
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1B3190
+   If refId == 0x1A8589 || (refId >= 0x1A858B && refId <= 0x1A858D)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1B3190 || (refId >= 0x1B31E1 && refId <= 0x1B31E3) || refId == 0x1B8D10
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1E1FFE
+  If refId < 0x1D33A1
+   If refId < 0x1CAB7A
+    If refId == 0x1BBAF8 || refId == 0x1C74AA
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If (refId >= 0x1CAB7A && refId <= 0x1CAB7D) || refId == 0x1CCC29 || refId == 0x1D0CEF
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1D83E9
+   If refId == 0x1D33A1 || (refId >= 0x1D83D9 && refId <= 0x1D83DB)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1D83E9 || refId == 0x1D849A || (refId >= 0x1E1FFB && refId <= 0x1E1FFC)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1F7AF3
+  If refId < 0x1F7AE9
+   If refId == 0x1E1FFE || refId == 0x1E2001
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If (refId >= 0x1F7AE9 && refId <= 0x1F7AEC) || refId == 0x1F7AEE || (refId >= 0x1F7AF0 && refId <= 0x1F7AF1)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x20418D
+  If refId == 0x1F7AF3 || (refId >= 0x1F97EF && refId <= 0x1F97F0) || refId == 0x1F97F9
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If (refId >= 0x20418D && refId <= 0x20418E) || refId == 0x2094F7 || refId == 0x245E84
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs1A594B(Int refId) Global
+ If refId < 0x13C0F9
+  If refId < 0x0AEDBD
+   If refId < 0x06A1A0
+    If refId < 0x03DF21
+     If refId < 0x03B938
+      If refId == 0x03179F || refId == 0x034871
+       Return 1
+      EndIf
+      Return 0
+     EndIf
+     If refId == 0x03B938 || refId == 0x03B9A4 || refId == 0x03C34C
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId < 0x052450
+     If refId == 0x03DF21 || refId == 0x052415 || refId == 0x05244E
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x052450 || refId == 0x052466 || refId == 0x0651E4
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x089815
+    If refId < 0x075BF0
+     If refId == 0x06A1A0 || refId == 0x06ADF1
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x075BF0 || refId == 0x0849D0 || refId == 0x089761
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x093EF5
+    If refId == 0x089815 || refId == 0x08EACA || refId == 0x092F7E
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x093EF5 || refId == 0x0AE0DC || refId == 0x0AED49
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x100FEE
+   If refId < 0x0B0C8E
+    If refId < 0x0AEE23
+     If refId == 0x0AEDBD || refId == 0x0AEDF6
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x0AEE23 || refId == 0x0AEE80 || refId == 0x0AEEA3
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x0EFA2E
+    If refId == 0x0B0C8E || (refId >= 0x0E07D9 && refId <= 0x0E07DA) || refId == 0x0EDEF3
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x0EFA2E || refId == 0x0FD4F2 || refId == 0x100EAA
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x130610
+   If refId < 0x115535
+    If refId == 0x100FEE || refId == 0x10891B || refId == 0x1138F1
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x115535 || refId == 0x1155B1 || refId == 0x11D7BB
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x130621
+   If refId == 0x130610 || refId == 0x13061B || (refId >= 0x13061D && refId <= 0x13061F)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x130621 || refId == 0x130623 || refId == 0x13062A
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x1E3C5B
+  If refId < 0x1A5514
+   If refId < 0x184F44
+    If refId < 0x1842F2
+     If refId == 0x13C0F9 || refId == 0x1841EA
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If (refId >= 0x1842F2 && refId <= 0x1842F3) || refId == 0x184F25 || refId == 0x184F3C
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x19F22D
+    If refId == 0x184F44 || refId == 0x19E586 || refId == 0x19E5AA
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x19F22D || refId == 0x19F2E4 || refId == 0x19F454
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1BECFB
+   If refId < 0x1A9130
+    If refId == 0x1A5514 || refId == 0x1A7F67
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1A9130 || refId == 0x1BBF12 || refId == 0x1BCEC5
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1CAD99
+   If refId == 0x1BECFB || (refId >= 0x1BED5C && refId <= 0x1BED5D) || refId == 0x1CAC3C
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1CAD99 || refId == 0x1CAE8A || refId == 0x1D71AD
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x22BE8E
+  If refId < 0x1F54C0
+   If refId < 0x1E457D
+    If refId == 0x1E3C5B || refId == 0x1E3C72
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1E457D || refId == 0x1F37F7 || refId == 0x1F54AF
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x210FD9
+   If refId == 0x1F54C0 || refId == 0x1F92DC || refId == 0x2053D3
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x210FD9 || refId == 0x2251B6 || refId == 0x22B4E3
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x231517
+  If refId < 0x230192
+   If (refId >= 0x22BE8E && refId <= 0x22BE8F) || refId == 0x22D0D9 || refId == 0x22F6FA
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x230192 || (refId >= 0x2314BF && refId <= 0x2314C0) || refId == 0x2314E9
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x23BEE4
+  If (refId >= 0x231517 && refId <= 0x231518) || refId == 0x2315E4 || (refId >= 0x23975F && refId <= 0x239760)
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x23BEE4 || refId == 0x245EA9 || refId == 0x248A26
+  Return 1
+ EndIf
+ Return 0
+EndFunction
+
+Int Function StreetRefs1A594C(Int refId) Global
+ If refId < 0x1CAB82
+  If refId < 0x196424
+   If refId < 0x13C492
+    If refId < 0x13C258
+     If refId == 0x050CFD || refId == 0x0A9E8A || refId == 0x0C967F || refId == 0x13BC38
+      Return 1
+     EndIf
+     Return 0
+    EndIf
+    If refId == 0x13C258 || refId == 0x13C2C7 || refId == 0x13C399 || refId == 0x13C405
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId < 0x165406
+    If (refId >= 0x13C492 && refId <= 0x13C493) || refId == 0x13C495 || refId == 0x13C49A || refId == 0x164F99
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x165406 || (refId >= 0x17C7DE && refId <= 0x17C7DF) || refId == 0x185D9F || refId == 0x190307
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1A5C76
+   If refId < 0x19B898
+    If refId == 0x196424 || refId == 0x196474 || (refId >= 0x1964E1 && refId <= 0x1964E2) || refId == 0x198232
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x19B898 || refId == 0x19C143 || refId == 0x19C97B || refId == 0x19F6A9
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1A9239
+   If refId == 0x1A5C76 || refId == 0x1A7F6D || refId == 0x1A85B2 || refId == 0x1A913B
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1BB45D
+   If refId == 0x1A9239 || (refId >= 0x1B3765 && refId <= 0x1B3766)
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1BB45D || (refId >= 0x1BE1AA && refId <= 0x1BE1AB) || refId == 0x1BFDBD
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x2096E5
+  If refId < 0x1E201E
+   If refId < 0x1CD4C0
+    If refId == 0x1CAB82 || refId == 0x1CACD0 || refId == 0x1CAD84 || refId == 0x1CADA4
+     Return 1
+    EndIf
+    Return 0
+   EndIf
+   If refId == 0x1CD4C0 || (refId >= 0x1D7140 && refId <= 0x1D7144) || refId == 0x1D83BF || refId == 0x1D841B
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId < 0x1F0330
+   If refId == 0x1E201E || refId == 0x1E202C || refId == 0x1E3323 || refId == 0x1E63A4
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x1F0330 || refId == 0x1F97D7 || refId == 0x1FB8D2 || refId == 0x2062C1
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x22FA22
+  If refId < 0x221AE2
+   If refId == 0x2096E5 || refId == 0x211E28 || refId == 0x212304 || refId == 0x212636
+    Return 1
+   EndIf
+   Return 0
+  EndIf
+  If refId == 0x221AE2 || refId == 0x22C404 || (refId >= 0x22F6DD && refId <= 0x22F6DE) || refId == 0x22F961
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x2397DC
+  If (refId >= 0x22FA22 && refId <= 0x22FA24) || refId == 0x22FCFD || (refId >= 0x232512 && refId <= 0x232515) || refId == 0x237787
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId < 0x23B35A
+  If (refId >= 0x2397DC && refId <= 0x2397DD) || refId == 0x23AEDE
+   Return 1
+  EndIf
+  Return 0
+ EndIf
+ If refId == 0x23B35A || refId == 0x2405F4 || (refId >= 0x245E4B && refId <= 0x245E4D)
+  Return 1
+ EndIf
+ Return 0
+EndFunction

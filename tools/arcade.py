@@ -1,5 +1,6 @@
 """Build the game data and the Papyrus vehicle controller."""
 from objects import info,emit
+import street_props
 from contact import SKINS,pins
 import pile
 from pap import ROOT,OUT,compile_all,DATA
@@ -168,14 +169,16 @@ def build(catalog):
         0x6B4F2,0x636DE,0x21AD0,0x2CB97,0x2CB71,0x2CB70,0x294BC,0x317AA])
     group_of(0x864,"ActorLedger",[])
     group_of(0x865,"ExtraActorBases",[])
+    group_of(0x866,"LooseLedger",[])
+    group_of(0x867,"StreetBases",street_props.bases())
     group_of(0x862,"DisplayEffects",[0x1000d00+j for j in range(len(catalog))])
     group_of(0x861,"DisplayModels",[0x1000000+r['model'] for r in catalog])
     msg(0x830,"ChooseMode","SCRAP ROLL      1 / 3\n\nChoose a mode.\nTime Attack lasts 3 minutes. Scavenge transfers loose junk to your inventory.",
         ["Free Play","Time Attack","Scavenge","Main Menu"])
     msg(0x831,"ChooseSize","SCRAP ROLL      2 / 3\n\nChoose your starting diameter.\nAt 2.90 m you can pick up people.",
         ["0.18 m   Tiny","0.50 m   Desktop","0.92 m   Crawlers","1.48 m   Long tools","1.72 m   Burrowers","2.40 m   Street","2.90 m   People","Back"])
-    msg(0x833,"ChooseStart","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nHere starts where you are in the world.",
-        ["Scrap Yard","Here","Sanctuary Hills","Red Rocket","Starlight Drive-In","Diamond City","Goodneighbor","More places","Back"])
+    msg(0x833,"ChooseStart","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nHere starts in your current location. Scrap Yard is for practice.",
+        ["Here","Scrap Yard","Sanctuary Hills","Red Rocket","Starlight Drive-In","Diamond City","Goodneighbor","More places","Back"])
     msg(0x834,"MoreStarts","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nDLC locations need the matching expansion.",
         ["Concord","Boston Common","The Institute","DC Security Office","Far Harbor","Nuka-Town USA","Nuka-Town Market","Back"])
     import regions

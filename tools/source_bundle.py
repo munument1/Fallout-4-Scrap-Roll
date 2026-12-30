@@ -33,6 +33,7 @@ SOURCE = {
     *release.GUIDES, *release.BUILDER, "docs/BUILD.md", "build_all.py", "art/PROVENANCE.md", "art/boston-land.json", "art/earth-land.json",
     *(f"audio/{name}.{ext}" for name,_ in release.TRACKS for ext in ("mp3","wav")), "extensions/test_extensions.py",
     "wear/costume.py", "wear/fit_live.py", "pose/build_pose.py", "pose/pack.py", "pose/verify_pose.py",
+    "tools/street_props.py", "tools/street_ids.json",
     "travel/arcade_targets.json", "travel/regions.json", "travel/regions.example.json", "travel/ScrapRollTravel.psc", "travel/ScrapRollArcade.psc.in",
     "travel/ScrapRollRoutes.psc.in", "travel/ScrapRollRoutes.psc", "travel/yard/build_yard.py",
     "travel/yard/inspect_yard.py", "travel/yard/scale_cells.py", "art/bark_s.png",

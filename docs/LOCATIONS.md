@@ -1,6 +1,6 @@
 # Travel in Scrap Roll
 
-Launch Scrap Roll in its [dedicated MO2 profile](../travel/SAFETY.md) with its own character, saves and INI files. Keep autosaves and other mods off. To start outside Vault 111, choose **Free Play → 0.18 m Tiny → Here**. For an open course, choose **Scrap Yard**.
+Launch Scrap Roll in its [dedicated MO2 profile](../travel/SAFETY.md) with its own character, saves and INI files. Keep autosaves and other mods off. To start outside Vault 111, choose **Free Play → 0.18 m Tiny → Here**. Up to eight small Fallout 4 items can appear around you outdoors. They clear with distance and stop at **0.92 m**. Rooms keep their usual contents. For continuous practice targets, choose **Scrap Yard**.
 
 ## Starting a run
 
@@ -12,7 +12,7 @@ Choose a starting diameter of **0.18, 0.50, 0.92, 1.48, 1.72, 2.40 or 2.90 m**. 
 
 | Starting area | Where to find it | Diameter |
 | --- | --- | --- |
-| Scrap Yard, Here | First page | Up to 2.90 m |
+| Here, Scrap Yard | First page | Up to 2.90 m |
 | Sanctuary Hills, Red Rocket, Starlight Drive-In | First page | Up to 2.90 m |
 | Diamond City, Goodneighbor | First page | Up to 2.90 m |
 | Concord, Boston Common | More places | Up to 2.90 m |
