@@ -14,7 +14,7 @@ from survey import STARTS, records, key, readrows, REC, DATA
 
 NAME = "ScrapRollRoutes"
 STARLIGHT_SHIFT = (-94.0, -85.0, 8.0, 338.0)
-TOWN_LIMIT = 650  # Exclusive diameter in metres, shared by the picker, F2 and notifications.
+TOWN_LIMIT = 650  # Exclusive diameter in metres, shared by the picker, doors and notifications.
 PSC = HERE / (NAME + ".psc")
 PEX = OUT / "Scripts" / (NAME + ".pex")
 ADDON = {"Fallout4":0, "DLCCoast":1, "DLCNukaWorld":2}
@@ -23,7 +23,7 @@ APIS = {**EXTRA_API, "ObjectReference":EXTRA_API["ObjectReference"]+
         "Cell":"IsInterior IsAttached","WorldSpace":"", "Utility":"Wait","Debug":"Notification"}
 FUNCTIONS = {"Count","Slot","Label","Lookup","Anchor","PairOpen","RangeSquared","Landed","MovePlayer",
              "Allowed","Jump","Go","GoAtSize","Escape","Emergency","Candidate","Nearest","NameForRoute","RouteLabel","Door",
-             "Route","FollowRoute","RouteChoice","Yard","InYard","MapCell","InMap","ToMap",
+             "Route","FollowRoute","RouteChoice","Contact","FindRoute","AtEntrance","FollowContact","UseRoute","Yard","InYard","MapCell","InMap","ToMap",
              "RegionName","RegionalLanding","Region","ExtraCount"}
 
 def fid(n):
@@ -79,13 +79,85 @@ def market_exit():
     assert int(heading["fl"],16)&0xC20 == 0x400 and not set(heading)&{"XESP","VMAD","XLOC","XOWN"}
     assert outside["XTEL"] == inside["id"] and inside["XTEL"] == outside["id"]
     assert math.dist(inside["to"][:3],(2002.3896,-18717.9746,472.0185)) < .02
-    # Step out of the doorway. Keep the return within the market's F2 radius.
+    # Step out of the doorway. Keep the return within the east market door's contact radius.
     landing = [inside["to"][0]+192.,inside["to"][1],inside["to"][2]+6.]
     assert math.dist(landing[:2],(478.,-18702.))<1800.
     assert all(math.floor(landing[i]/4096)==math.floor(heading["p"][i]/4096) for i in (0,1))
     delta = [landing[k]-heading["p"][k] for k in range(3)]
     return (f'MovePlayer({fid(heading["id"])}, 0x34, {fid(heading["w"])}, 0x000000, 2, true, '
             f'{delta[0]:.4f}, {delta[1]:.4f}, {delta[2]:.4f}, 110.0)')
+
+def within(point, radius, height):
+    """One contact disk around a gate, travel marker or an exterior landing."""
+    x, y, z = point[:3]
+    span = radius if isinstance(radius, str) else f"{radius*radius:.1f}"
+    return (f'(z >= {z-height:.4f} && z <= {z+height:.4f} && '
+            f'RangeSquared({delta("x",x)}, {delta("y",y)}) <= {span})')
+
+def door_contact(number, cap, pair, outer, landing):
+    # The Mole Rat Den, in particular, places the player away from the door
+    # mesh. Test the two distinct points instead of widening every doorway.
+    tests = []
+    for x,y,z in (outer[:3],landing[:3]):
+        tests.append(f"""If z >= {z-170.:.4f} && z <= {z+170.:.4f}
+    dist = RangeSquared({delta("x",x)}, {delta("y",y)})
+    If dist <= reach && dist < closest
+        closest = dist
+        best = {number}
+    EndIf
+EndIf""")
+    # First identify the closest shape. Never select a second, more distant
+    # door because the first one is locked, missing or below the required size.
+    check = (f"best == {number}",
+             f"If (reportBlocked || diameter <= {cap:.2f}) && {pair}\n"
+             f"    Return {number}\nEndIf\nReturn 0")
+    return tests,check
+
+def contacts(doors):
+    locations = {}
+    for file, name, ref, world, cell, *_ in STARTS:
+        if name in ("Goodneighbor","Diamond City","Far Harbor","Nuka-Town USA"):
+            locations[(world,ADDON[file])] = records(file)[key(ref)]["p"]
+    groups=[]
+    for (world,addon), (tests,checks) in doors.items():
+        area=[f"If diameter < 9.0\n" +
+              "\n".join("    "+line for line in "\n".join(tests).splitlines()) +
+              "\n"+choose(checks)+"\nEndIf"]
+        if world == 0x3C:
+            # Include the stadium's physical entrance as well as the gate
+            # approach on the other side of the large moving door.
+            stadium = [within((-15145.0674,-30057.5859,1344.),760.,570.),
+                       within((-14317.,-28399.,1650.),760.,1030.),
+                       within((-15145.0674,-30057.5859,1344.),"gate",570.)]
+            group = " || ".join(stadium)
+            area.append(f"""If {group}
+    Return 104
+ElseIf {within((20410.,-11928.,615.),"gate",280.)}
+    Return 105
+EndIf""")
+            for file,code in (("DLCCoast",110),("DLCNukaWorld",113)):
+                near = " || ".join(within(p,840.,p[4])+" || "+within(p,"gate",p[4])
+                                   for p in departure_points(file))
+                area.append(f'If ({near}) && Game.IsPluginInstalled("{file}.esm")\n    Return {code}\nEndIf')
+        else:
+            if world == 0x0100290F:
+                # Both east and west market doors, including the east return
+                # that is outside the ordinary door radius of the west gate.
+                near = " || ".join(within(pt,410.,210.) for pt in
+                                   ((478.,-18702.,472.),(2002.3896,-18717.9746,472.)))
+                area.append(f"""If diameter < 9.0 && ({near})
+    If reportBlocked || Allowed(12,diameter)
+        Return 112
+    EndIf
+    Return 0
+EndIf""")
+            landing=locations[(world,addon)]
+            area.append(f'If {within(landing,"gate",280.)}\n    Return 100\nEndIf')
+        groups.append((f"currentWorld == (Lookup({fid(world)}, {addon}) as WorldSpace)",
+                       "\n".join(area)))
+    groups.append(("currentWorld == (Lookup(0x53C58, 2) as WorldSpace)","Return 111"))
+    assert locations.keys()==doors.keys()-{(0x3C,0)}
+    return choose(groups)
 
 def produce():
     assert len(list(generate())) == len(ENTRIES) == 13
@@ -113,6 +185,7 @@ def produce():
         jump.append((f"number == {slot}",f"Return MovePlayer({fid(ref)}, 0x34, {fid(world)}, {fid(cell)}, {ADDON[file]}, leaving, {dx:.1f}, {dy:.1f}, {dz:.1f}, {facing:.1f})"))
     interior = []
     exterior = {}
+    focused = {}
     names = []
     doors = []
     for i,(file,title,cap,outer,inner,cell) in enumerate(ENTRIES,1):
@@ -128,6 +201,10 @@ def produce():
         x,y,z=a["p"][:3]
         area = (world,addon)
         exterior.setdefault(area,[])
+        tests,check = door_contact(i,cap,pair,a["p"],b["to"])
+        disks,limits = focused.setdefault(area,([],[]))
+        disks.extend(tests)
+        limits.append(check)
         exterior[area].append(f"""If z >= {z-280.:.4f} && z <= {z+280.:.4f}
     dist = RangeSquared({delta("x",x)}, {delta("y",y)})
     If dist <= 3240000.0 && dist < closest
@@ -194,7 +271,7 @@ EndIf""")
            "STAR_X":str(STARLIGHT_SHIFT[0]),"STAR_Y":str(STARLIGHT_SHIFT[1]),
            "STAR_Z":str(STARLIGHT_SHIFT[2]),
            "LABELS":choose(label),"JUMPS":choose(jump),"INTERIORS":choose(interior,8),"EXTERIORS":choose(areas),
-           "ROUTENAMES":choose(names),"DOORS":choose(doors)}
+           "ROUTENAMES":choose(names),"DOORS":choose(doors),"CONTACTS":contacts(focused)}
     import regions
     parts.update(regions.blocks(regions.read()))
     for k,s in parts.items():

@@ -332,7 +332,6 @@ Function Bind()
     RegisterForKey(117)
     RegisterForKey(118)
     RegisterForKey(119)
-    RegisterForKey(113)
     RegisterForKey(114)
     RegisterForKey(115)
     RegisterForKey(69)
@@ -442,8 +441,12 @@ Event OnKeyDown(Int code)
             EndIf
         ElseIf code == 119
             RegionMenu()
-        ElseIf code == 113
-            Transit(false)
+        ElseIf code == 69
+            ; Keep vanilla activation suppressed. E selects only the supported
+            ; entrance at the ball, never a conversation or a quest trigger.
+            If !abort && !closing && !workView && !finishQueued && !Utility.IsInMenuMode()
+                Transit(false)
+            EndIf
         ElseIf code == 114
             audioOn = !audioOn
             Music(audioOn)
@@ -4732,7 +4735,7 @@ Function UpdateClock(Int id)
         EndIf
         If finishQueued && phase == 6 && generation == id && !confirmExit
             Finish()
-            ; A rejected F2 request can briefly own busy at the time limit.
+            ; A rejected door request can briefly own busy at the time limit.
             ; Keep ticking until the end screen or a new generation takes over.
             If phase != 6 || generation != id
                 Return
@@ -4967,7 +4970,7 @@ Function Transit(Bool escape, Bool manual = false)
     Int before = generation
     Int selected = 0
     If !escape
-        selected = ScrapRollRoutes.Nearest(diameter)
+        selected = ScrapRollRoutes.Contact(diameter,false)
         String link = ScrapRollRoutes.NameForRoute(selected)
         If link == ""
             If diameter >= 650.0
@@ -4975,11 +4978,11 @@ Function Transit(Bool escape, Bool manual = false)
             ElseIf diameter >= 9.0
                 Hint("Towns only. Hold F7 to escape.")
             Else
-                Int denied = ScrapRollRoutes.Candidate(diameter,true)
-                If denied > 0 && denied < 100
+                Int denied = ScrapRollRoutes.Contact(diameter,true)
+                If (denied > 0 && denied < 100) || denied == 112
                     Hint("Too big. " + ScrapRollRoutes.NameForRoute(denied))
                 Else
-                    Hint("No route nearby. Hold F7.")
+                    Hint("No door nearby. Hold F7 to escape.")
                 EndIf
             EndIf
             busy = false
@@ -5007,7 +5010,7 @@ Function Transit(Bool escape, Bool manual = false)
             ok = ScrapRollRoutes.Escape()
         EndIf
     Else
-        ok = ScrapRollRoutes.FollowRoute(selected,diameter)
+        ok = ScrapRollRoutes.FollowContact(selected,diameter)
     EndIf
     If !abort && ReadyField(ok)
         If ok
@@ -5072,7 +5075,7 @@ Function Supervise(Int id)
                         EndIf
                         Return
                     EndIf
-                    ; A concurrent F2 can be rejected without starting a new
+                    ; A concurrent door request can be rejected without starting a new
                     ; worker. Keep watching until a transfer actually starts.
                 Else
                     activeCell = here

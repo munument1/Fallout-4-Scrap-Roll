@@ -367,7 +367,7 @@ Bool Function RegionalLanding(Int refId, Int worldId, Int addon, Float dx, Float
     Return MovePlayer(refId,0x34,worldId,0,addon,true,dx,dy,dz,heading)
 EndFunction
 
-; F8 always uses exterior landings. It is independent of the F2 door caps.
+; F8 always uses exterior landings. It is independent of local door limits.
 Bool Function Region(Int number, Float diameter) Global
     If !(diameter > 0.0)
         Return false
@@ -383,12 +383,24 @@ Bool Function Region(Int number, Float diameter) Global
 EndFunction
 
 ; Positive room numbers enter. Negative numbers exit. The 100 range crosses worlds.
-; Nearest never advertises a denied entry, so F2 can keep the live course intact.
+; Keep the broad route query for existing scripts. Gameplay uses Contact,
+; which resolves exactly one nearby door before checking its size limit.
 Int Function Nearest(Float diameter) Global
     Return Candidate(diameter, false)
 EndFunction
 
 Int Function Candidate(Float diameter, Bool reportBlocked) Global
+    Return FindRoute(diameter,reportBlocked,false)
+EndFunction
+
+Int Function Contact(Float diameter, Bool reportBlocked) Global
+    If !(diameter > 0.0)
+        Return 0
+    EndIf
+    Return FindRoute(diameter,reportBlocked,true)
+EndFunction
+
+Int Function FindRoute(Float diameter, Bool reportBlocked, Bool touching) Global
     Actor playerRef = Game.GetPlayer()
     If !playerRef
         Return 0
@@ -444,6 +456,9 @@ Int Function Candidate(Float diameter, Bool reportBlocked) Global
     Float x = playerRef.GetPositionX()
     Float y = playerRef.GetPositionY()
     Float z = playerRef.GetPositionZ()
+    If touching
+        Return AtEntrance(currentWorld,x,y,z,diameter,reportBlocked)
+    EndIf
     Float dist = 0.0
     Float closest = 3240001.0
     Float closestLocked = 3240001.0
@@ -687,6 +702,328 @@ Int Function Candidate(Float diameter, Bool reportBlocked) Global
     Return 0
 EndFunction
 
+; Match either the frame or its exterior teleport landing. At 70 units per
+; metre the approach allowance covers the pilot, ball and a short reach.
+; Close rooms never silently turn into an unrelated town exit.
+Int Function AtEntrance(WorldSpace currentWorld, Float x, Float y, Float z, Float diameter, Bool reportBlocked) Global
+    Float reach = 160.0 + 70.0 * diameter
+    Float gate = 440.0
+    If reach > gate
+        gate = reach
+        If gate > 1800.0
+            gate = 1800.0
+        EndIf
+    EndIf
+    If reach > 360.0
+        reach = 360.0
+    EndIf
+    reach *= reach
+    gate *= gate
+    Float closest = 3240001.0
+    Float dist = 0.0
+    Int best = 0
+    If currentWorld == (Lookup(0x00003C, 0) as WorldSpace)
+        If diameter < 9.0
+            If z >= 7576.8374 && z <= 7916.8374
+                dist = RangeSquared(x + 76283.4688, y - 93413.2812)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 1
+                EndIf
+            EndIf
+            If z >= 7587.2808 && z <= 7927.2808
+                dist = RangeSquared(x + 76215.7578, y - 93517.3828)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 1
+                EndIf
+            EndIf
+            If z >= 6737.9048 && z <= 7077.9048
+                dist = RangeSquared(x + 69646.3672, y - 77664.3047)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 2
+                EndIf
+            EndIf
+            If z >= 6814.0000 && z <= 7154.0000
+                dist = RangeSquared(x + 69687.1172, y - 77290.0000)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 2
+                EndIf
+            EndIf
+            If z >= 6028.2725 && z <= 6368.2725
+                dist = RangeSquared(x + 58080.7188, y - 73248.1641)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 3
+                EndIf
+            EndIf
+            If z >= 6024.5679 && z <= 6364.5679
+                dist = RangeSquared(x + 58047.8789, y - 73284.0938)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 3
+                EndIf
+            EndIf
+            If z >= 6013.1924 && z <= 6353.1924
+                dist = RangeSquared(x + 60655.2266, y - 71363.5781)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 4
+                EndIf
+            EndIf
+            If z >= 6012.5645 && z <= 6352.5645
+                dist = RangeSquared(x + 60722.6758, y - 71447.3984)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 4
+                EndIf
+            EndIf
+            If z >= 6022.3760 && z <= 6362.3760
+                dist = RangeSquared(x + 58199.0820, y - 75556.1484)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 5
+                EndIf
+            EndIf
+            If z >= 6024.5190 && z <= 6364.5190
+                dist = RangeSquared(x + 58145.4375, y - 75563.6953)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 5
+                EndIf
+            EndIf
+            If z >= 458.7773 && z <= 798.7773
+                dist = RangeSquared(x - 11599.4951, y + 21001.6484)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 6
+                EndIf
+            EndIf
+            If z >= 442.5302 && z <= 782.5302
+                dist = RangeSquared(x - 11608.9775, y + 20957.6211)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 6
+                EndIf
+            EndIf
+            If z >= 702.0000 && z <= 1042.0000
+                dist = RangeSquared(x - 16320.0010, y + 21664.0059)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 7
+                EndIf
+            EndIf
+            If z >= 700.9435 && z <= 1040.9435
+                dist = RangeSquared(x - 16352.9590, y + 21669.2969)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 7
+                EndIf
+            EndIf
+            If best == 1
+                If (reportBlocked || diameter <= 0.80) && PairOpen(0x0A36EB, 0x01F65A, 0x0A3701, 0x01D2F9, 0)
+                    Return 1
+                EndIf
+                Return 0
+            ElseIf best == 2
+                If (reportBlocked || diameter <= 1.10) && PairOpen(0x08EB65, 0x01ED77, 0x05E844, 0x01ED77, 0)
+                    Return 2
+                EndIf
+                Return 0
+            ElseIf best == 3
+                If (reportBlocked || diameter <= 1.15) && PairOpen(0x07895D, 0x1A665F, 0x0788F6, 0x1BED86, 0)
+                    Return 3
+                EndIf
+                Return 0
+            ElseIf best == 4
+                If (reportBlocked || diameter <= 1.35) && PairOpen(0x04C3E0, 0x01F65A, 0x04C38B, 0x0787C5, 0)
+                    Return 4
+                EndIf
+                Return 0
+            ElseIf best == 5
+                If (reportBlocked || diameter <= 1.60) && PairOpen(0x0E3DA1, 0x018C8B, 0x0E3D94, 0x018C8B, 0)
+                    Return 5
+                EndIf
+                Return 0
+            ElseIf best == 6
+                If (reportBlocked || diameter <= 1.10) && PairOpen(0x19D1E3, 0x1A6662, 0x1AD6B3, 0x1BED86, 0)
+                    Return 6
+                EndIf
+                Return 0
+            ElseIf best == 7
+                If (reportBlocked || diameter <= 1.25) && PairOpen(0x095449, 0x1A6663, 0x095879, 0x1BED86, 0)
+                    Return 7
+                EndIf
+                Return 0
+            EndIf
+        EndIf
+        If (z >= 774.0000 && z <= 1914.0000 && RangeSquared(x + 15145.0674, y + 30057.5859) <= 577600.0) || (z >= 620.0000 && z <= 2680.0000 && RangeSquared(x + 14317.0000, y + 28399.0000) <= 577600.0) || (z >= 774.0000 && z <= 1914.0000 && RangeSquared(x + 15145.0674, y + 30057.5859) <= gate)
+            Return 104
+        ElseIf (z >= 335.0000 && z <= 895.0000 && RangeSquared(x - 20410.0000, y + 11928.0000) <= gate)
+            Return 105
+        EndIf
+        If ((z >= 13.7300 && z <= 1053.7300 && RangeSquared(x - 82346.4766, y - 120449.4922) <= 705600.0) || (z >= 13.7300 && z <= 1053.7300 && RangeSquared(x - 82346.4766, y - 120449.4922) <= gate)) && Game.IsPluginInstalled("DLCCoast.esm")
+            Return 110
+        EndIf
+        If ((z >= 6356.0000 && z <= 7356.0000 && RangeSquared(x + 111604.2578, y - 20804.8730) <= 705600.0) || (z >= 6356.0000 && z <= 7356.0000 && RangeSquared(x + 111604.2578, y - 20804.8730) <= gate) || (z >= 6385.0630 && z <= 7385.0630 && RangeSquared(x + 108387.8672, y - 23160.3281) <= 705600.0) || (z >= 6385.0630 && z <= 7385.0630 && RangeSquared(x + 108387.8672, y - 23160.3281) <= gate)) && Game.IsPluginInstalled("DLCNukaWorld.esm")
+            Return 113
+        EndIf
+    ElseIf currentWorld == (Lookup(0x000F94, 0) as WorldSpace)
+        If diameter < 9.0
+            If z >= -1700.1223 && z <= -1360.1223
+                dist = RangeSquared(x - 824.0113, y - 2440.7983)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 8
+                EndIf
+            EndIf
+            If z >= -1700.1223 && z <= -1360.1223
+                dist = RangeSquared(x - 878.2827, y - 2428.6533)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 8
+                EndIf
+            EndIf
+            If z >= -1733.9062 && z <= -1393.9062
+                dist = RangeSquared(x + 322.5362, y - 1939.2959)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 9
+                EndIf
+            EndIf
+            If z >= -1741.1421 && z <= -1401.1421
+                dist = RangeSquared(x + 281.6227, y - 1932.7145)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 9
+                EndIf
+            EndIf
+            If best == 8
+                If (reportBlocked || diameter <= 1.05) && PairOpen(0x001402, 0x000FFE, 0x001F63, 0x000FFE, 0)
+                    Return 8
+                EndIf
+                Return 0
+            ElseIf best == 9
+                If (reportBlocked || diameter <= 1.30) && PairOpen(0x001642, 0x000FFD, 0x001EDC, 0x022785, 0)
+                    Return 9
+                EndIf
+                Return 0
+            EndIf
+        EndIf
+        If (z >= -1822.7493 && z <= -1262.7493 && RangeSquared(x - 1307.0994, y - 390.6129) <= gate)
+            Return 100
+        EndIf
+    ElseIf currentWorld == (Lookup(0x054BD5, 0) as WorldSpace)
+        If diameter < 9.0
+            If z >= 479.6362 && z <= 819.6362
+                dist = RangeSquared(x - 22410.0000, y + 11096.0000)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 10
+                EndIf
+            EndIf
+            If z >= 490.7231 && z <= 830.7231
+                dist = RangeSquared(x - 22462.7754, y + 11091.6816)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 10
+                EndIf
+            EndIf
+            If z >= 479.4750 && z <= 819.4750
+                dist = RangeSquared(x - 21482.1387, y + 9464.7041)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 11
+                EndIf
+            EndIf
+            If z >= 480.9750 && z <= 820.9750
+                dist = RangeSquared(x - 21473.2891, y + 9514.2539)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 11
+                EndIf
+            EndIf
+            If best == 10
+                If (reportBlocked || diameter <= 1.45) && PairOpen(0x02296A, 0x11684E, 0x022661, 0x11684E, 0)
+                    Return 10
+                EndIf
+                Return 0
+            ElseIf best == 11
+                If (reportBlocked || diameter <= 1.20) && PairOpen(0x022970, 0x01D931, 0x0226B9, 0x01D931, 0)
+                    Return 11
+                EndIf
+                Return 0
+            EndIf
+        EndIf
+        If (z >= 332.0822 && z <= 892.0822 && RangeSquared(x - 20528.0098, y + 11923.2363) <= gate)
+            Return 100
+        EndIf
+    ElseIf currentWorld == (Lookup(0x000B0F, 1) as WorldSpace)
+        If diameter < 9.0
+            If z >= 630.0000 && z <= 970.0000
+                dist = RangeSquared(x - 55844.5820, y - 34841.8125)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 12
+                EndIf
+            EndIf
+            If z >= 630.0000 && z <= 970.0000
+                dist = RangeSquared(x - 55810.6406, y - 34807.8711)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 12
+                EndIf
+            EndIf
+            If best == 12
+                If (reportBlocked || diameter <= 1.10) && PairOpen(0x0033B0, 0x1A6663, 0x003449, 0x1A6663, 1)
+                    Return 12
+                EndIf
+                Return 0
+            EndIf
+        EndIf
+        If (z >= 519.8936 && z <= 1079.8936 && RangeSquared(x - 54405.6484, y - 33237.6445) <= gate)
+            Return 100
+        EndIf
+    ElseIf currentWorld == (Lookup(0x00290F, 2) as WorldSpace)
+        If diameter < 9.0
+            If z >= 302.0000 && z <= 642.0000
+                dist = RangeSquared(x + 356.1229, y + 15309.1494)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 13
+                EndIf
+            EndIf
+            If z >= 302.5312 && z <= 642.5312
+                dist = RangeSquared(x + 278.6142, y + 15308.9258)
+                If dist <= reach && dist < closest
+                    closest = dist
+                    best = 13
+                EndIf
+            EndIf
+            If best == 13
+                If (reportBlocked || diameter <= 1.10) && PairOpen(0x00C3D7, 0x077CFC, 0x018A06, 0x018C8C, 2)
+                    Return 13
+                EndIf
+                Return 0
+            EndIf
+        EndIf
+        If diameter < 9.0 && ((z >= 262.0000 && z <= 682.0000 && RangeSquared(x - 478.0000, y + 18702.0000) <= 168100.0) || (z >= 262.0000 && z <= 682.0000 && RangeSquared(x - 2002.3896, y + 18717.9746) <= 168100.0))
+            If reportBlocked || Allowed(12,diameter)
+                Return 112
+            EndIf
+            Return 0
+        EndIf
+        If (z >= 205.0500 && z <= 765.0500 && RangeSquared(x - 588.3964, y + 22403.3750) <= gate)
+            Return 100
+        EndIf
+    ElseIf currentWorld == (Lookup(0x53C58, 2) as WorldSpace)
+        Return 111
+    EndIf
+    Return 0
+EndFunction
+
 String Function NameForRoute(Int number) Global
     If number == 1
         Return "Root Cellar  /  0.80 m"
@@ -916,11 +1253,18 @@ Bool Function Route(Float diameter) Global
 EndFunction
 
 Bool Function FollowRoute(Int expected, Float diameter) Global
-    ; F2 must have advertised a route before preparing the move.
+    ; The caller must have selected a destination before preparing the move.
     If expected == 0
         Return false
     EndIf
     Return RouteChoice(expected, diameter)
+EndFunction
+
+Bool Function FollowContact(Int expected, Float diameter) Global
+    If expected == 0 || Contact(diameter,false) != expected
+        Return false
+    EndIf
+    Return UseRoute(expected,diameter)
 EndFunction
 
 Bool Function RouteChoice(Int expected, Float diameter) Global
@@ -930,6 +1274,10 @@ Bool Function RouteChoice(Int expected, Float diameter) Global
     If expected != 0 && number != expected
         Return false
     EndIf
+    Return UseRoute(number,diameter)
+EndFunction
+
+Bool Function UseRoute(Int number, Float diameter) Global
     If number == 0
         If diameter >= 650.0
             Debug.Notification("Entrances closed at 650 m. Hold F7 to escape.")

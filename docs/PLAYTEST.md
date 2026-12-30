@@ -7,7 +7,7 @@ The following checks describe expected behavior for the seven miniature maps and
 ## Quick checks in the game
 
 1. Confirm Nate or Nora at the mirror. Wait for the cryopod to open in Vault 111. Check that the two locked passage doors open, the radroaches are gone and F6 cannot start a round inside.
-2. Take the Pip-Boy from the skeleton. Close the status screen with **Tab**, then use the **Vault Door Controls**. Cross the extended bridge. After the gear door opens, look for the party hat to the left of the lift gate. Press **E** nearby to wear it or leave it there.
+2. Use **E** as usual to take the Pip-Boy from the skeleton. Close the status screen with **Tab**, then press **E** at the **Vault Door Controls**. Cross the extended bridge. Look for the optional party hat to the left of the lift gate. Press **E** or **Enter** nearby to wear it or leave it there.
 3. Ride the lift to the surface. Wait by the orange ball. Setup should open only when you press **E** or **Enter** nearby. If the starting ball is missing, stand in open space outside power armor and press **F6** while idle.
 4. Choose **Free Play → 0.18 m Tiny → Scrap Yard**. Wait for **Go!**. Drive through the first line of props and check that the diameter and count increase. Choose **Here** instead to try the Commonwealth outside Vault 111.
 
@@ -18,7 +18,7 @@ The following checks describe expected behavior for the seven miniature maps and
 | **Space** | Jump on clear ground. Check that the ball rises and settles with the pilot. |
 | **F3** | Toggle the four-track instrumental playlist off and on. |
 | **F4** | Toggle the green party hat while the pilot is visible. |
-| **F2** | Request a supported local route. On a miniature map, expect a reminder to use F8. |
+| **E** | Use a supported local route while ordinary interaction stays disabled. On a miniature map, expect a reminder to use F8. |
 | **Tap F7** | Reset the camera. The view returns to third person, the pilot stays put and the clock keeps running. |
 | **Hold F7 for at least one second, then release** | On a map, return to its landing with the same size and score. Elsewhere, use the escape checks below. |
 | **F8** | Open region travel. **Keep rolling** closes the menu without moving. |
@@ -47,7 +47,8 @@ Choose **Free Play → 2.90 m People → Scrap Yard**. This is the largest start
 ## Travel, timing and replay
 
 - **Regional travel.** Try **F8 → Commonwealth**, **F8 → Far Harbor** and **F8 → Nuka-World** on consecutive trips. Look for the tumbling objects to cover and reveal each transition. A plain fade can appear if the custom menu is unavailable. Check size, score and control on arrival. Below 24 m, F8 offers **Scrap Yard**. From 24 m, each region has its own course.
-- **Local travel.** Start at **0.18 m Tiny → Goodneighbor**. Approach the Third Rail and press **F2**. Press F2 inside to leave. At 9 m, check **Towns only** outside a town. On a miniature map, confirm that F2 points to F8. Check the [route list](LOCATIONS.md) for limits and exits.
+- **Local travel.** Start at **0.18 m Tiny → Goodneighbor**. Press **E** at The Third Rail door or its landing. Press **E** anywhere inside to leave. Back in town, return to the arrival point or a supported gate and press **E** to reach Starlight Drive-In.
+- **Door limits.** Repeat at **2.90 m**. Press **E** at The Third Rail. Expect a size warning and no trip out of town. Check that pressing **E** away from a gate, landing or door keeps you in town. At 9 m, check **Towns only** outside a town. See the [route list](LOCATIONS.md) for limits and exits.
 - **Escape away from a map.** Hold **F7** for at least one second and release it. From Scrap Yard or below 9 m, expect Starlight Drive-In. Stay near its landing and repeat to reach the open yard. From 9 m outside the yard, the long release takes you directly to Scrap Yard. A long release while on a map stays on that map.
 - **Time Attack.** Leave the F6 question open for a few seconds, then decline. Repeat with F8 and **Keep rolling**. Check that the clock excludes time spent choosing and transferring. Finish 180 seconds of active play, dismiss the result and repeat at the same starting size. The session best should survive the restart. An early exit through F6 shows the result without setting a new best.
 - **Scavenge.** Outside the yard and miniature maps, try an eligible loose item in the Commonwealth. Check the inventory after the round. Owned, quest or unsupported items can be skipped. On the miniature maps, the original Commonwealth buildings stay in place.

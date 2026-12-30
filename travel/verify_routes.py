@@ -1,4 +1,4 @@
-"""Exercise the compiled travel scripts and the quest's F8 flow with mock engine calls."""
+"""Exercise compiled travel, door contact and the quest's F8 flow with mock engine calls."""
 import json
 import math
 import operator
@@ -299,15 +299,18 @@ def test_sized_starts():
     return denials
 
 
-def test_town_routes():
+def town_entries():
     # World transitions originate at actual map coordinates. 111 only leaves a market.
-    entries = [
+    return [
         (104, "Diamond City", "Fallout4", CITY, [(-14317.,-28399.,1000.)]),
         (105, "Goodneighbor", "Fallout4", 0x22627, [(20410.,-11928.,615.)]),
         (110, "Far Harbor", "DLCCoast", 0x01005C7C, [p[:3] for p in departure_points("DLCCoast")]),
         (113, "Nuka-Town USA", "DLCNukaWorld", 0x01049117,
          [p[:3] for p in departure_points("DLCNukaWorld")]),
     ]
+
+def test_town_routes():
+    entries = town_entries()
     arrivals = exits = blocked = absent = 0
     for coast,nuka in ((0,0),(10,0),(0,6),(9,13)):
         s = Sim(coast,nuka)
@@ -416,8 +419,8 @@ def test_follow_route():
         s.states.clear()
         reject_changed_route(s,out,cap)
 
-    # Walk between two nearby Diamond City doors. Growing past the room tier
-    # at the second door selects a town exit, which needs its own F2 press.
+    # The general route API offers a town exit above the room tier. It must
+    # still require a new selection when the earlier door choice expires.
     s.place(0x1402)
     school = s.invoke("Nearest",.45)
     s.place(0x1642)
@@ -440,6 +443,236 @@ def test_follow_route():
     reject_changed_route(s,gate,650.)
     return {"room_roundtrips":len(ENTRIES),"changed_door":"passed","door_to_exit":"passed",
             "locked_or_oversized":"passed","town_at_9m":"passed","town_closed_at_650m":"passed"}
+
+def contact_state(s):
+    return (s.world, s.cell, tuple(s.pos), s.yaw, s.preflights, len(s.moves),
+            len(s.actions), len(s.messages), s.waits)
+
+
+def check_contact(s, size, expected, blocked=None):
+    """Probe both E queries independently. Neither may prepare or start travel."""
+    before = contact_state(s)
+    actual = (s.invoke("Contact",size,False),s.invoke("Contact",size,True))
+    wanted = (expected, expected if blocked is None else blocked)
+    assert actual == wanted, (s.world,s.cell,s.pos,size,actual,wanted)
+    assert contact_state(s) == before
+
+
+def reject_contact(s, expected, size):
+    before = contact_state(s)
+    deny(s,"FollowContact",expected,size)
+    assert contact_state(s) == before, (expected,size,before,contact_state(s))
+
+
+def follow_contact(s, expected, size, destination):
+    start = len(s.moves)
+    assert s.invoke("FollowContact",expected,size), (expected,size,s.pos)
+    assert s.moves[start:] == [destination], (expected,size,s.moves[start:],destination)
+
+
+def test_contact_doors():
+    """Check E directly at both exterior positions of every supported pair."""
+    s = Sim()
+    trips = oversized = unavailable = 0
+    for number,(file,title,cap,ext,inside,cell) in enumerate(ENTRIES,1):
+        db = records(file)
+        outer,inner = s.remap(file,ext),s.remap(file,inside)
+        landing = db[key(inside)]["to"][:3]
+        for point in (db[key(ext)]["p"][:3],landing):
+            s.place(outer)
+            s.pos[:] = point
+            check_contact(s,cap,number)
+            reject_contact(s,0,cap)
+            for size in (cap+.001,8.99):
+                check_contact(s,size,0,number)
+                reject_contact(s,number,size)
+                reject_contact(s,100,size)
+                oversized += 1
+            # Larger gate reach can include a real town exit. A saved room
+            # choice can never turn into that exit, even at the same position.
+            for size in (9.,649.99,650.):
+                for report in (False,True):
+                    assert s.invoke("Contact",size,report) in (0,100), (title,size,s.pos)
+                reject_contact(s,number,size)
+            for group in (s.locked,s.disabled,s.deleted,s.missing):
+                for ref in (outer,inner):
+                    group.add(ref)
+                    check_contact(s,cap,0)
+                    reject_contact(s,number,cap)
+                    group.remove(ref)
+                    unavailable += 1
+            check_contact(s,cap,number)
+            follow_contact(s,number,cap,inner)
+            assert s.cell == s.remap(file,cell)
+            assert math.dist(s.pos,db[key(ext)]["to"][:3]) < .05
+            check_contact(s,cap,-number)
+            check_contact(s,650.,-number)
+            reject_contact(s,number,cap)
+            s.states["IsInCombat"] = True
+            follow_contact(s,-number,650.,0x247309 if title=="Workhouse" else outer)
+            s.states.clear()
+            if title != "Workhouse":
+                assert math.dist(s.pos,landing) < .05
+            reject_contact(s,-number,cap)
+            trips += 1
+    assert trips == 2*len(ENTRIES) == 26
+    return {"pairs":len(ENTRIES),"roundtrips":trips,"oversize_denials":oversized,
+            "unavailable_denials":unavailable}
+
+
+def test_contact_focus():
+    # Probe the outward side of each disk so the other disk cannot cover a
+    # miss. The general proximity query still finds this isolated doorway.
+    s = Sim()
+    file,title,cap,outer,inner,_ = ENTRIES[0]
+    assert title == "Root Cellar" and cap == .80
+    db = records(file)
+    frame,landing = db[key(outer)]["p"][:3],db[key(inner)]["to"][:3]
+    s.place(outer)
+    for size in (-1.,0.):
+        check_contact(s,size,0)
+        reject_contact(s,1,size)
+    for point,other in ((frame,landing),(landing,frame)):
+        x,y,z = point
+        dx,dy,dz = (1 if a > b else -1 for a,b in zip(point,other))
+        for size,radius,allowed in ((.80,216.,1),(2.,300.,0),(8.99,360.,0)):
+            s.pos[:] = [x+dx*radius,y,z]
+            check_contact(s,size,allowed,1)
+            s.pos[:] = [x+dx*(radius+.25),y,z]
+            check_contact(s,size,0)
+            reject_contact(s,1,size)
+            s.pos[:] = [x+dx*.8*radius,y+dy*.8*radius,z]
+            check_contact(s,size,0)
+        s.pos[:] = [x,y,z+dz*169.9]
+        check_contact(s,cap,1)
+        s.pos[:] = [x,y,z+dz*170.1]
+        assert s.invoke("Nearest",cap) == 1
+        check_contact(s,cap,0)
+        reject_contact(s,1,cap)
+
+    # Let focus expire by movement, a new target, or a detached source cell.
+    s.place(0x1402)
+    school = s.invoke("Contact",.45,False)
+    assert school == 8
+    s.pos[0] += 700.
+    assert s.invoke("Nearest",.45) == school
+    check_contact(s,.45,0)
+    reject_contact(s,school,.45)
+    s.place(0x1642)
+    check_contact(s,.45,9)
+    reject_contact(s,school,.45)
+    s.states["IsAttached"] = False
+    check_contact(s,.45,0)
+    reject_contact(s,9,.45)
+    s.states.clear()
+    follow_contact(s,9,.45,OFFICE)
+
+
+def test_contact_towns():
+    entries = town_entries()
+    trips = absent = 0
+    for coast,nuka in ((0,0),(10,0),(0,6),(9,13)):
+        s = Sim(coast,nuka)
+        for code,title,file,ref,points in entries:
+            for point in points:
+                s.place(STARS)
+                s.pos[:] = point
+                if file not in s.index:
+                    check_contact(s,9.,0)
+                    reject_contact(s,code,9.)
+                    absent += 1
+                    continue
+                for size in TOWN_CLOSED:
+                    check_contact(s,size,0)
+                    reject_contact(s,code,size)
+                for size in (.45,9.,649.99):
+                    s.place(STARS)
+                    s.pos[:] = point
+                    check_contact(s,size,code)
+                    follow_contact(s,code,size,s.remap(file,ref))
+                    check_contact(s,size,100)
+                    reject_contact(s,code,size)
+                    arrival = s.pos[:]
+                    s.pos[:] = [90000.,91000.,arrival[2]]
+                    assert s.invoke("Nearest",size) == 100, (title,size)
+                    check_contact(s,size,0)
+                    reject_contact(s,100,size)
+                    s.pos[:] = arrival
+                    follow_contact(s,100,size,STARS)
+                    trips += 1
+
+    # At Goodneighbor a small ball must touch the gate, even when the
+    # broader query can offer this destination from much farther away.
+    s = Sim()
+    for ref,number in ((STARS,105),(0x22627,100)):
+        s.place(ref)
+        if number == 105:
+            s.pos[:] = [20410.,-11928.,615.]
+        x,y,z = s.pos
+        # Probe west, away from the Third Rail's broader approach to the east.
+        for sign in (-1,1):
+            s.pos[:] = [x-440.,y,z+sign*279.9]
+            check_contact(s,.45,number)
+            s.pos[:] = [x-440.25,y,z]
+            assert s.invoke("Nearest",.45) == number
+            check_contact(s,.45,0)
+            reject_contact(s,number,.45)
+            s.pos[:] = [x,y,z+sign*280.1]
+            check_contact(s,.45,0)
+            reject_contact(s,number,.45)
+        s.pos[:] = [x,y,z]
+        check_contact(s,649.99,number)
+        if number == 105:
+            reject_contact(s,number,650.)
+        else:
+            check_contact(s,650.,100)
+    # Emergency is the compiled destination routine called by holding F7.
+    # It stays available in combat even where E has no nearby town exit.
+    s.pos[0] += 6000.
+    s.states["IsInCombat"] = True
+    check_contact(s,.45,0)
+    reject_contact(s,100,.45)
+    start = len(s.moves)
+    assert s.invoke("Emergency",.45) and s.moves[start:] == [STARS]
+    return {"town_roundtrips":trips,"missing_dlc":absent,"remote_f7_return":"passed"}
+
+
+def test_contact_market():
+    s = Sim()
+    town,market,east = (s.remap("DLCNukaWorld",r) for r in (0x01049117,0x010557FE,0x01049116))
+    west = (478.,-18702.,472.)
+    landing = (2194.3896,-18717.9746,478.0185)
+    for point in (west,landing):
+        s.place(town)
+        s.pos[:] = point
+        for size in (1.601,8.99):
+            assert s.invoke("Nearest",size) == 100
+            check_contact(s,size,0,112)
+            reject_contact(s,112,size)
+            reject_contact(s,100,size)
+        check_contact(s,9.,0)
+        reject_contact(s,112,9.)
+        for size in (.18,1.60):
+            s.pos[:] = point
+            check_contact(s,size,112)
+            follow_contact(s,112,size,market)
+            check_contact(s,size,111)
+            follow_contact(s,111,size,east)
+            assert math.dist(s.pos,landing) < .05
+            check_contact(s,size,112)
+    for x,y,z in (west,(2002.3896,-18717.9746,472.)):
+        s.pos[:] = [x,y+409.9,z+210.]
+        check_contact(s,1.60,112)
+        for dy,dz in ((410.1,0.),(0.,-210.1)):
+            s.pos[:] = [x,y+dy,z+dz]
+            check_contact(s,1.60,0)
+            reject_contact(s,112,1.60)
+    s.pos[:] = west
+    follow_contact(s,112,1.60,market)
+    check_contact(s,650.,111)
+    follow_contact(s,111,650.,town)
+    check_contact(s,650.,100)
+
 
 def test_route_priority():
     # There is real overlap between the cafe's search disk and the market approach.
@@ -604,7 +837,7 @@ def test_guards():
     assert s.invoke("Route",300.) and s.moves[-1]==STARS
 
 def test_emergency(s, point):
-    """Run the manual exit from a verified yard fixture, leaving F2 unchanged."""
+    """Run the manual F7 exit from a verified yard fixture."""
     def expect(destination, diameter=.18):
         start = len(s.moves)
         assert s.invoke("Emergency",diameter)
@@ -638,7 +871,7 @@ def test_emergency(s, point):
     deny(s,"Route",12.)
 
     # Large balls bypass the outdoor parking area and its obstructed view.
-    # The yard's own exit and F2 destinations remain unchanged.
+    # The yard's own exit and ordinary travel destinations remain unchanged.
     for origin in (0x6623E, CITY, OFFICE):
         s.place(origin)
         expect(STARS, 8.999)
@@ -1308,6 +1541,11 @@ def main():
     result["blocked_picker_entries_before_prepare"]=test_sized_starts()
     result["town_routes"]=test_town_routes()
     result["route_recheck"]=test_follow_route()
+    result["contact"]=test_contact_doors()
+    result["contact"].update(test_contact_towns())
+    test_contact_focus()
+    test_contact_market()
+    result["contact"].update(focus_recheck="passed",market_approaches=2)
     test_route_priority()
     result["route_priority"]={"cafe_market_overlap":"passed", "synthetic_door_town_overlap":"passed",
                               "here_at_12m_no_move":"passed"}
@@ -1321,12 +1559,13 @@ def main():
     quest=(staged/"Scripts/ScrapRollRun.pex").read_bytes()
     result["hashes"]["ScrapRollRun.pex"]=sha(quest)
     result["f8"]=test_f8(quest,RAW["ScrapRollRoutes"],staged/"ScrapRoll.esp",regions.read())
-    result["yard_entry_recovery_f2_f7"]="passed"
+    result["yard_entry_recovery_f7"]="passed"
     result["manual_emergency"]={"direct_yard_at_m":9,"starlight_radius":350,"vertical_limit":180,
                                 "combat_return":True,"world_cell_and_landing_guards":"passed"}
     (ROOT/"qa/locations-papyrus.json").write_text(json.dumps(result,indent=2)+"\n","utf-8")
     print("PASS",counts,n,"rooms, profile checks, city blockers, emergency travel and missing references.")
     print("Picker denials",result["blocked_picker_entries_before_prepare"],result["town_routes"])
+    print("Door contact",result["contact"])
     print("F8",result["f8"],"Map entries",result["boards"])
 if __name__=="__main__":
     main()

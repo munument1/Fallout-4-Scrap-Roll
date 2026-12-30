@@ -312,7 +312,7 @@ Bool Function RegionalLanding(Int refId, Int worldId, Int addon, Float dx, Float
     Return MovePlayer(refId,0x34,worldId,0,addon,true,dx,dy,dz,heading)
 EndFunction
 
-; F8 always uses exterior landings. It is independent of the F2 door caps.
+; F8 always uses exterior landings. It is independent of local door limits.
 Bool Function Region(Int number, Float diameter) Global
     If !(diameter > 0.0)
         Return false
@@ -323,12 +323,24 @@ Bool Function Region(Int number, Float diameter) Global
 EndFunction
 
 ; Positive room numbers enter. Negative numbers exit. The 100 range crosses worlds.
-; Nearest never advertises a denied entry, so F2 can keep the live course intact.
+; Keep the broad route query for existing scripts. Gameplay uses Contact,
+; which resolves exactly one nearby door before checking its size limit.
 Int Function Nearest(Float diameter) Global
     Return Candidate(diameter, false)
 EndFunction
 
 Int Function Candidate(Float diameter, Bool reportBlocked) Global
+    Return FindRoute(diameter,reportBlocked,false)
+EndFunction
+
+Int Function Contact(Float diameter, Bool reportBlocked) Global
+    If !(diameter > 0.0)
+        Return 0
+    EndIf
+    Return FindRoute(diameter,reportBlocked,true)
+EndFunction
+
+Int Function FindRoute(Float diameter, Bool reportBlocked, Bool touching) Global
     Actor playerRef = Game.GetPlayer()
     If !playerRef
         Return 0
@@ -356,6 +368,9 @@ Int Function Candidate(Float diameter, Bool reportBlocked) Global
     Float x = playerRef.GetPositionX()
     Float y = playerRef.GetPositionY()
     Float z = playerRef.GetPositionZ()
+    If touching
+        Return AtEntrance(currentWorld,x,y,z,diameter,reportBlocked)
+    EndIf
     Float dist = 0.0
     Float closest = 3240001.0
     Float closestLocked = 3240001.0
@@ -371,6 +386,30 @@ Int Function Candidate(Float diameter, Bool reportBlocked) Global
     ElseIf reportBlocked
         Return oversize
     EndIf
+    Return 0
+EndFunction
+
+; Match either the frame or its exterior teleport landing. At 70 units per
+; metre the approach allowance covers the pilot, ball and a short reach.
+; Close rooms never silently turn into an unrelated town exit.
+Int Function AtEntrance(WorldSpace currentWorld, Float x, Float y, Float z, Float diameter, Bool reportBlocked) Global
+    Float reach = 160.0 + 70.0 * diameter
+    Float gate = 440.0
+    If reach > gate
+        gate = reach
+        If gate > 1800.0
+            gate = 1800.0
+        EndIf
+    EndIf
+    If reach > 360.0
+        reach = 360.0
+    EndIf
+    reach *= reach
+    gate *= gate
+    Float closest = 3240001.0
+    Float dist = 0.0
+    Int best = 0
+@CONTACTS@
     Return 0
 EndFunction
 
@@ -394,11 +433,18 @@ Bool Function Route(Float diameter) Global
 EndFunction
 
 Bool Function FollowRoute(Int expected, Float diameter) Global
-    ; F2 must have advertised a route before preparing the move.
+    ; The caller must have selected a destination before preparing the move.
     If expected == 0
         Return false
     EndIf
     Return RouteChoice(expected, diameter)
+EndFunction
+
+Bool Function FollowContact(Int expected, Float diameter) Global
+    If expected == 0 || Contact(diameter,false) != expected
+        Return false
+    EndIf
+    Return UseRoute(expected,diameter)
 EndFunction
 
 Bool Function RouteChoice(Int expected, Float diameter) Global
@@ -408,6 +454,10 @@ Bool Function RouteChoice(Int expected, Float diameter) Global
     If expected != 0 && number != expected
         Return false
     EndIf
+    Return UseRoute(number,diameter)
+EndFunction
+
+Bool Function UseRoute(Int number, Float diameter) Global
     If number == 0
         If diameter >= @TOWN_LIMIT@.0
             Debug.Notification("Entrances closed at @TOWN_LIMIT@ m. Hold F7 to escape.")

@@ -2,7 +2,7 @@
 
 **[Build from source](docs/BUILD.md) · [Add a region](docs/REGIONS.md) · [Development log](WORKLOG.md) · [GPL-3.0-only](LICENSE.txt)**
 
-This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The starting size now stops at 2.90 m. Each of the three worlds has a building course and a terrain course. A compiled-script run with simulated movement cleared every group, finished Earth and restored all the maps. The live test has reached Far Harbor's miniature course. A complete live run is still in progress.
+This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The largest starting ball is 2.90 m. While rolling, press **E** at a supported entrance. A door that is too small leaves you where you are. Hold **F7** and release it to escape if you get stuck. Each region has a building course and a terrain course. The compiled scripts cleared all 1,714 groups with simulated movement. Live course testing continues.
 
 **A dedicated game for Mod Organizer 2 · Fallout 4 · Windows · Keyboard and mouse**
 
@@ -56,20 +56,21 @@ Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17
 
 | Key | Action |
 | --- | --- |
-| E | Take the Pip-Boy, use vault controls, take the party hat or open setup beside the orange ball |
+| E in Vault 111 | Use the usual game controls for doors, the Pip-Boy and the vault exit |
+| E or Enter before a round | Take the optional hat beside the lift or open setup beside the orange ball on the surface |
 | W | Accelerate forward. Release to coast to a stop |
 | S | Release W and hold S to brake, then reverse. Hold W and S together to brake without reversing |
 | A / D | Steer left or right, even when stopped |
 | Mouse | Orbit the third-person camera independently of steering |
 | Space | Jump. Height grows with the ball outdoors and drops in small rooms |
-| F2 | Use a supported local entrance or exit. On a miniature map, use F8 |
+| E while rolling | Use a supported local entrance or exit. On a miniature map, E points you to F8 |
 | F3 | Toggle the original soundtrack |
 | F4 | Toggle the green party hat while rolling. You keep your character's face and clothes |
 | F6 | Ask to end the round and return to the main menu. While idle outside the vault, summon a missing ball |
 | Tap F7 | Recenter the camera and clear steering input while the clock keeps running |
 | Hold F7 for at least one second, then release | Return to the map landing or escape to open ground |
 | F8 | Travel between regions, return to Scrap Yard or resume the map for your size |
-| Enter | Take the hat, open setup, finish Free Play or Scavenge early, or set up another round after dismissing the result |
+| Enter | Finish Free Play or Scavenge early, or set up another round after dismissing the result |
 | Esc → Quit | Quit from normal gameplay. Close any open result first |
 
 Large balls take longer to turn. Brake before a sharp corner. If a menu interrupts your movement, release the keys and press them again when the round resumes.
@@ -95,7 +96,7 @@ Above **12 m**, the **MAP** ratio shows how much distance one course meter repre
 
 Each lot scores once per round, even if its buildings change detail as you approach. A miniature of the lot can ride on your ball. The next round restores every map. See the [map scale guide](docs/SCALE.md) for the Boston measurement and how the regions fit together.
 
-## Travel with F2 and F8
+## Local travel with E and region travel with F8
 
 **F8** opens the region menu. Below 24 m, visit Starlight Drive-In, Far Harbor, Nuka-Town USA or the Scrap Yard. From 24 m, each world has its own pair of collection maps. Choose **Resume map** to return to your current world. Choose **Keep rolling** to close the menu without moving.
 
@@ -107,7 +108,9 @@ Each lot scores once per round, even if its buildings change detail as you appro
 
 Cleared targets stay gone when you switch worlds. You keep your diameter, score and each world's progress. A large ball must still clear the buildings in a new world. The two DLC trips are optional. Return to **Commonwealth** to finish the route to Earth.
 
-**F2** handles local trips. Normal door activation and fast travel are disabled while rolling. Room limits range from 0.80 to 1.60 m. Nuka-Town Market accepts balls up to 1.60 m. At 9 m the HUD shows **Towns only**. At 650 m F2 entrances close, but exits and F8 travel stay available. Use **F8** on miniature maps.
+**Press E** at a supported room door, town entrance or nearby landing. While rolling, E uses Scrap Roll routes. Normal interaction and fast travel are disabled. If the ball is too large for the door, you stay in place. Room limits range from 0.80 to 1.60 m. At 9 m the HUD shows **Towns only**. At 650 m new local entrances close.
+
+To leave a town, press **E** at its arrival point or a supported gate. Inside a listed room, Scrap Yard, the Institute or Nuka-Town Market, press **E** anywhere to leave. Exits have no size limit. On miniature maps, use **F8**.
 
 The [travel guide](docs/LOCATIONS.md) lists every start, supported door and size limit. Custom builds can add [more regions](docs/REGIONS.md) to F8.
 

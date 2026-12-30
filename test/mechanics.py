@@ -2836,6 +2836,79 @@ def test_home_return():
             "scene_limit":25,"brief_scene_returned":True}
 
 
+def test_door_key():
+    """Execute the rolling input and route handling. Only world changes are stubbed."""
+    class Near(FieldSim):
+        paused=False
+        denied=0
+        allowed=0
+        def __init__(self):
+            self.bound=[]
+            self.visits=[]
+            self.probes=[]
+            super().__init__()
+            self.state.update(phase=6,diameter=f32(1.),generation=8,collected=12)
+        def static(self,cls,fn,args):
+            if cls.lower()=="utility" and fn=="IsInMenuMode":return self.paused
+            if cls.lower()=="scraprollroutes":
+                if fn=="Contact":
+                    assert self.state["busy"] and self.state["phase"]==6
+                    self.probes.append(tuple(args))
+                    return self.denied if args[1] else self.allowed
+                if fn=="FollowContact":
+                    assert args==[self.allowed,self.state["diameter"]]
+                    assert self.state["phase"]==4 and self.state["busy"]
+                    self.visits.append(args[0])
+                    return True
+                assert fn=="NameForRoute",fn
+            return super().static(cls,fn,args)
+        def method(self,obj,fn,args):
+            if obj is self:
+                if fn=="RegisterForKey":
+                    self.bound.append(args[0])
+                    return
+                if fn in ("PauseWorkers","HideDisplay","LoadDisplay","ClearField"):
+                    assert self.state["phase"]==4 and self.allowed!=0
+                    return
+                if fn=="ReadyField":return args[0]
+                if fn=="StartRolling":
+                    self.state.update(phase=6,busy=False)
+                    return
+            assert fn not in ("Activate","StartConversation","EnableActivate"),fn
+            return super().method(obj,fn,args)
+    s=Near()
+    assert s.bound.count(69)==1 and 113 not in s.bound
+    for flag in ("busy","confirmExit","abort","closing","workView","finishQueued","returningToMenu"):
+        s.state[flag]=True
+        s.run("OnKeyDown",69)
+        s.state[flag]=False
+    s.paused=True
+    s.run("OnKeyDown",69)
+    s.paused=False
+    s.run("OnKeyDown",113)
+    assert not s.probes and not s.visits
+    for size,reported,text in ((1.,0,"No door nearby."),(2.9,10,"Too big. The Third Rail"),
+                               (1.72,112,"Too big. Nuka-Town Market"),(9.,0,"Towns only.")):
+        s.state.update(diameter=f32(size),info="")
+        s.denied=reported
+        s.run("OnKeyDown",69)
+        assert s.state["info"].startswith(text),s.state["info"]
+        assert not s.state["busy"] and s.state["phase"]==6
+        assert s.state["collected"]==12 and s.state["generation"]==8 and not s.visits
+    s.state.update(diameter=f32(.18))
+    for target in (10,-10,100):
+        s.allowed=target
+        s.run("OnKeyDown",69)
+        assert s.state["key"]==69 and s.state["phase"]==6 and not s.state["busy"]
+    assert s.visits==[10,-10,100]
+    last=len(s.probes)
+    s.state.update(mapLevel=1,info="")
+    s.run("OnKeyDown",69)
+    assert len(s.probes)==last and s.state["info"].startswith("F8")
+    return {"key":"E","interior":True,"town_exit":True,"size_feedback":True,
+            "off_route_stays_put":True,"modal_guard":True,"miniature_hint":"F8"}
+
+
 def test_missing_choice():
     """A missing menu never travels or quits. A real menu may stay open."""
     class Missing(FieldSim):
@@ -3032,7 +3105,7 @@ def test_dedicated():
             if fn=="Show" and obj in (0x836,0x837):
                 assert self.state["busy"] and self.state["confirmExit"]
                 # Extra key events cannot close, restart or travel through the modal.
-                for code in (13,117,118,113,32):
+                for code in (13,117,118,69,113,32):
                     self.run("OnKeyDown",code)
                 assert not self.run("AcceptingContacts")
                 self.now+=13.6
@@ -3181,7 +3254,7 @@ def main():
     for fn in (test_data, test_projection, test_shells, test_growth, test_map_scale, test_skin_layers, test_city_approach, test_map_contacts,
                test_retention, test_district_retention, test_same_model_batches, test_large_run,
                test_trees, test_anchor, test_sweep,
-               test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_vault_hat, test_missing_choice, test_dedicated):
+               test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):
         checks[fn.__name__[5:]] = fn()
     assert all(path.read_bytes() == RAW[k] for k, path in FILES.items()), "Build changed mid-test. Rerun."
     report = {

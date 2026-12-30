@@ -6,7 +6,7 @@
 
 1. Follow the [installation steps](../README.md). Enable only the Full package and its requirements, including all six expansions and the matching F4SE scripts. Use the default camera and HUD settings. Leave combined meshes and precomputed visibility enabled.
 2. Turn off autosaves. Fallout 4 can still save at the mirror or in Vault 111. Leave those saves in this profile. Avoid saving or loading during setup, a round, a transfer or a result screen.
-3. Confirm Nate or Nora at the mirror. Wake in the cryopod, take the Pip-Boy and use the door controls. The optional party hat is left of the lift gate. Press **E** or **Enter** beside it to wear it. Ride the lift and press **E** or **Enter** by the orange ball on the surface.
+3. Confirm Nate or Nora at the mirror. In Vault 111, use **E** as usual to take the Pip-Boy and operate the door controls. The optional party hat is left of the lift gate. Press **E** or **Enter** beside it to wear it. Ride the lift and press **E** or **Enter** by the orange ball on the surface.
 
 Start in open space outside power armor. Scrap Roll checks ghost protection, combat and ordinary NPC detection during play. Enemies can still attack if protection lapses. Scripted encounters can start without a detection check.
 
@@ -32,9 +32,11 @@ The event checks cover selected scenes in and around Diamond City, Goodneighbor,
 
 Wait for the game world and HUD to reappear after a transfer. Avoid repeated key presses during loading. If you arrive but the screen stays dark, Scrap Roll can request one fade-in once the destination has loaded and the loading screen has closed. This recovery skips active scenes. It cannot recover a frozen game.
 
+While rolling, **E** uses Scrap Roll routes. Normal interaction stays disabled. Stand by a supported door, town entrance or its landing. A ball too large for the door stays in place. To leave town, press **E** at the town arrival point or a supported gate. Inside a supported room, Scrap Yard, the Institute or Nuka-Town Market, **E** works anywhere to leave. On a miniature map, E points you to **F8**.
+
 - **Missing starting ball.** On the surface, stand in open space and press **F6** while idle.
 - **Blocked view.** Tap **F7** to recenter the camera without moving. The Time Attack clock keeps running.
 - **Stuck on a miniature map.** Hold **F7 for at least one second and release it** to return to the map landing. Choose **F8** to visit a region or **F8 → Resume map** to return from a detour.
-- **Stuck elsewhere.** Hold **F7 for at least one second and release it**. A ball of 9 m or more goes to Scrap Yard. From the yard or below 9 m, the usual landing is Starlight Drive-In. Repeat the hold near that landing to reach the yard. **F2** can still take you out of a supported room after you grow too large to enter it.
+- **Stuck elsewhere.** Hold **F7 for at least one second and release it**. A ball of 9 m or more goes to Scrap Yard. From the yard or below 9 m, the usual landing is Starlight Drive-In. Repeat the hold near that landing to reach the yard. You can still leave a supported room with **E** after you grow too large to enter it.
 
 If the game misses an F7 release, wait until movement controls respond and try again. If a destination is unavailable, open **F8** and choose another. If the screen stays dark or controls never return, quit without saving and choose **New Game** for a fresh session. See [Travel in Scrap Roll](../docs/LOCATIONS.md) for routes and size limits.
