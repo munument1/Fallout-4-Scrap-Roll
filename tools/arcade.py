@@ -59,7 +59,8 @@ def stage():
     spheres=ROOT/"build/Spheres"
     if any(not (spheres/(k+".nif")).exists() or (ROOT/("tools/"+t+".py")).stat().st_mtime_ns>(spheres/(k+".nif")).stat().st_mtime_ns for t in ("plain","polar") for k in SKINS):make()
     # Unskinned prototypes and discarded wardrobe options must never ship.
-    excluded={"Helmet","Pack","PushLow","PushMid","PushHigh","PushGO"}
+    excluded={"Helmet","Pack","PushLow","PushMid","PushHigh","PushGO",
+              "Worker","WorkerB","Mole","Roach","Walker"}
     # A collected lot can have a more legible model. Only omit its baseline
     # proxy when an independent floor also exists for the stationary scene.
     board=json.loads((ROOT/"qa/boards.json").read_text(encoding="utf8"))
@@ -139,8 +140,10 @@ def build(catalog):
         add("MESG",i,data)
     add("QUST",0x800,fields(EDID=Z("ScrapRollMain"),VMAD=addscript("ScrapRollRun"),
                     DNAM=bytes.fromhex("110100000000000000000000"),NEXT=b"",ANAM=U(0)))
-    for i,name in enumerate(("Core","Roach","Mole","Salvage","Furniture","District","Worker","WorkerB","Road","Rubble","Walker","Lift","Skyline")):
-        actor(0x810+i,name,"ScrapRoll\\"+name+".nif")
+    # Keep the original form IDs. Slots 811, 812, 816, 817 and 81A are retired.
+    for i,name in ((0x810,"Core"),(0x813,"Salvage"),(0x814,"Furniture"),(0x815,"District"),
+                   (0x818,"Road"),(0x819,"Rubble"),(0x81b,"Lift"),(0x81c,"Skyline")):
+        actor(i,name,"ScrapRoll\\"+name+".nif")
     for j in range(len(pile.GATES)):
         key=pile.label(j)
         actor(pile.FIRST+j,key,"ScrapRoll\\"+key+".nif",(-82,-82,-82,82,82,82))
@@ -157,6 +160,14 @@ def build(catalog):
     def group_of(i,name,ids):
         add("FLST",i,fields(EDID=Z("SR"+name))+b"".join(K("LNAM",U(local)) for local in ids))
     group_of(0x860,"SafeJunk",[r['name'] for r in catalog if r["kind"]=="MISC"])
+    # Race and NPC keywords from the base game. Use a single area query,
+    # then sample untagged actors separately. This is not a race allow-list.
+    group_of(0x863,"ActorTypes",[0x13794,0x13795,0x13798,0x2CB72,0x2CB73,0x2866C,
+        0xB2BF3,0x179C60,0x14F6A5,0x136253,0x1157E8,0x10D529,0x10C3CE,0x108178,
+        0xF9899,0xEAFB7,0xE58C7,0xB3D83,0x90E55,0x64C63,0x76A08,0x6E5A5,0x6D7B6,
+        0x6B4F2,0x636DE,0x21AD0,0x2CB97,0x2CB71,0x2CB70,0x294BC,0x317AA])
+    group_of(0x864,"ActorLedger",[])
+    group_of(0x865,"ExtraActorBases",[])
     group_of(0x862,"DisplayEffects",[0x1000d00+j for j in range(len(catalog))])
     group_of(0x861,"DisplayModels",[0x1000000+r['model'] for r in catalog])
     msg(0x830,"ChooseMode","SCRAP ROLL      1 / 3\n\nChoose a mode.\nTime Attack lasts 3 minutes. Scavenge transfers loose junk to your inventory.",

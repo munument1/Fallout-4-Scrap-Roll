@@ -238,6 +238,11 @@ Bool Function GoAtSize(Int index, Float diameter) Global
         ScrapRollArcade.Prepare()
         Return true
     EndIf
+    ; The rear gate clips the scaled third-person camera against the wall.
+    ; Use the open street only for menu starts. E still uses the real gate.
+    If number == 5 && diameter >= 1.40 && Allowed(number,diameter)
+        Return MovePlayer(0x022627, 0x34, 0x054BD5, 0, 0, false, 632.0, -122.0, 24.0, 91.67)
+    EndIf
     Return Jump(number, false, diameter)
 EndFunction
 

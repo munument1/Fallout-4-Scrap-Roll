@@ -194,6 +194,8 @@ class Sim:
 
     def static(self, cls, fn, args):
         cls = cls.lower()
+        if cls == "ui" and fn == "IsMenuOpen" and args == ["FaderMenu"]:
+            return False
         if cls == "scraprollhud":
             return self.execute(HUD_SCRIPT, fn, args)
         if cls == "scraprolllabels" and fn == "Resolve":
@@ -214,8 +216,11 @@ class Sim:
             if fn == "IsPluginInstalled": return args[0] in self.plugins
         if cls == "scraprollmotion":
             return self.execute(MOTION_SCRIPT, fn, args)
+        if cls == "scraprolldrive" and fn in ("ReadBody","CanRide","BodyPivot","FitBody"):
+            return self.execute(DRIVE, fn, args)
         if cls == "math" and fn.lower() in ("asin", "atan"):
             return f32(math.degrees(getattr(math,fn.lower())(*args)))
+        if cls == "math" and fn.lower() == "floor": return math.floor(args[0])
         if cls == "math" and fn.lower() == "abs":
             return abs(args[0])
         if cls == "math" and fn.lower() in ("sqrt", "pow"):
@@ -586,7 +591,7 @@ def test_data():
     assert all(row["kind"] == "ART" for row in CAT if row["name"] < 0)
     assert [row["edid"] for row in CAT if row["tier"] == FINAL] == ["BostonLand"]
     assert CAT[INDEX["BostonLand"]]["name"] == -13
-    for key, tier in (("Walker",17), ("Tower",21), ("Ballpark",21), ("Lift",22),
+    for key, tier in (("Truck_Cheap01",17), ("Tower",21), ("Ballpark",21), ("Lift",22),
                       ("HarborPier",22), ("Skyline",28)):
         assert CAT[INDEX[key]]["tier"] == tier, key
     assert MODELS == [0x01000000 | row["model"] for row in CAT]
@@ -618,7 +623,7 @@ def test_data():
         assert len(first) == 128 and len(second) == len(CAT)-128
         for row, value in zip(CAT, first+second, strict=True):
             assert value == f32(row[key]), (row["edid"], key, value, row[key])
-    focus = {8: "Broom01", 11: "Lamp", 13: "Tree", 15: "Snag", 17: "Walker", 21: "Tower", 22: "Lift"}
+    focus = {8: "Broom01", 11: "Lamp", 13: "Tree", 15: "Snag", 17: "Truck_Cheap01", 21: "Tower", 22: "Lift"}
     assert sim.execute(DATA, "Highlights", []) == [INDEX[focus[t]] if t in focus else -1 for t in range(len(GATES))]
     sim.reset(FINAL)
     for i, row in enumerate(CAT):
@@ -1211,7 +1216,7 @@ def test_map_scale():
         sim.run("ScoreItem", boston)
         assert not v["won"] and v["wrong"] == 1 and not v["collected"] and v["diameter"] == f32(d)
         if grade == 17:
-            sim.run("ScoreItem", INDEX["Walker"])
+            sim.run("ScoreItem", INDEX["Truck_Cheap01"])
             assert v["collected"] == 1 and v["diameter"] > d and not v["won"]
     sim.reset(28, orb=True)
     consume(sim, INDEX["Skyline"])
@@ -1523,7 +1528,7 @@ def test_same_model_batches():
                 assert marks.count(3)==step,(tier,iid,step,marks)
                 assert first+span*.55 < 1.18*c
             distinct[CAT[iid]["edid"]]=11
-    ids = (INDEX["Walker"],INDEX["RowHouses"],INDEX["CityBlock"])
+    ids = (INDEX["Truck_Cheap01"],INDEX["RowHouses"],INDEX["CityBlock"])
     for tier,iid in enumerate(ids,17):
         sim.reset(tier,orb=True)
         v["diameter"]=f32(GATES[tier+1]+.65*(GATES[tier+2]-GATES[tier+1]))
@@ -1572,7 +1577,7 @@ def test_retention():
     scales = v["original"][:]
     for _ in range(5):
         previous_diameter = v["diameter"]
-        consume(sim, INDEX["Worker"])
+        consume(sim, INDEX["FloorJackGarage01"])
         assert previous_diameter < v["diameter"] < previous_diameter + .05
         if v["diameter"] >= 3.50:
             break
@@ -1588,13 +1593,13 @@ def test_retention():
         consume(sim, wrench)
     assert not sim.run("Retired", tray) and sim.run("PickSlot", tray) == -1
 
-    # A lower-tier offer with a higher raw span and importance still cannot displace a mole.
+    # A lower-tier offer with a higher raw span and importance still cannot displace a stepladder.
     sim.reset(9, orb=True)
-    mole, rod = INDEX["Mole"], INDEX["FishingRod"]
+    ladder, rod = INDEX["StepLadderClosedSmall"], INDEX["FishingRod"]
     for _ in range(20):
-        consume(sim, mole)
-    assert sim.run("SpanOf", rod) > sim.run("SpanOf", mole)
-    assert sim.run("Importance", rod) > sim.run("Importance", mole)
+        consume(sim, ladder)
+    assert sim.run("SpanOf", rod) > sim.run("SpanOf", ladder)
+    assert sim.run("Importance", rod) > sim.run("Importance", ladder)
     assert not sim.run("Retired", rod) and sim.run("PickSlot", rod) == -1
 
     # Same span and tier isolate shape as the reason for a longer lifetime.
@@ -1793,7 +1798,7 @@ def test_scavenge():
     sim.invalid = {"PilotRay", "GetActorOwner"}
     assert sim.run("LooseIndex",close) == -1
     sim.invalid.clear()
-    sim.nearby = [Ref(CAT[INDEX["Mole"]]["name"]), distant, close]
+    sim.nearby = [Ref(CAT[INDEX["StepLadderClosedSmall"]]["name"]), distant, close]
     sim.stop_wait = .23
 
     def sweep():
@@ -2257,7 +2262,30 @@ def test_wait_view():
     v.state["abort"]=True
     assert not v.run("WaitForView",True,False) and not v.calls and not v.ticks
     assert v.run("WaitForView",True,True) and v.calls==[31]
-    return {"deferred_fade":True,"no_change_during_loading_or_scene":True,
+    # A street fade that starts after arrival has the same safety checks.
+    for flags,expected in (({},1), ({"busy":True},0), ({"confirmExit":True},0),
+                           ({"coverOpen":True},0), ({"activeCell":0xEB},0),
+                           ({"finishQueued":True},0), ({"yard":True},0)):
+        v=View(0,400)
+        v.ticks=32
+        v.state.update(phase=6,activeCell=0xDD5F,yard=False,busy=False,abort=False)
+        v.state.update(flags)
+        g=v.state["generation"]
+        for now in (100.,101.,102.99):
+            v.run("CoveredStreet",g,now)
+            assert not v.calls
+        for now in (103.,104.,110.):v.run("CoveredStreet",g,now)
+        assert len(v.calls)==expected,(flags,v.calls)
+        v.ticks=500
+        if expected:
+            assert v.run("CoveredStreet",g,111.)
+            assert not v.run("CoveredStreet",g,112.)
+    for v in (View(60,400),View(0,400,True),View(0,400,False,False)):
+        v.ticks=32
+        v.state.update(phase=6,activeCell=0xDD5F,yard=False,busy=False,abort=False)
+        for now in (100.,105.):v.run("CoveredStreet",v.state["generation"],now)
+        assert not v.calls
+    return {"street_fade":True,"deferred_fade":True,"no_change_during_loading_or_scene":True,
             "request_limit":1,"confirmation_timeout":True,"return_while_stopping":True}
 
 
@@ -2630,6 +2658,24 @@ def test_score_cutoff():
 
 
 def test_clock():
+    class ShortFade(Sim):
+        dark=False
+        def static(self, cls, fn, args):
+            if cls.lower()=="ui" and fn=="IsMenuOpen" and args==["FaderMenu"]:
+                return self.dark
+            return super().static(cls,fn,args)
+    trial=ShortFade()
+    trial.stop_wait=.08
+    trial.reset(0,timed=True)
+    trial.run("StartRolling")
+    state=trial.state
+    state["yard"]=False
+    pivot=trial.now
+    for delta,dark,credited in ((1.,False,1.),(28.,True,1.),(29.,True,1.),(30.,False,1.),(31.,False,2.)):
+        trial.now=pivot+delta
+        trial.dark=dark
+        trial.run("UpdateClock",state["generation"])
+        assert state["elapsed"]==credited and state["clock"]==180-int(credited)
     sim = Sim()
     v = sim.state
     for size, notice in [(.18,""), (8.999,""), (9.,"Towns only"), (11.999,"Towns only"),
@@ -3249,9 +3295,405 @@ def test_selection():
             "dlc_combinations": 4, "cases": total, "blocked_and_reprompted": refused, "back_cancel": True}
 
 
+def check_actor_trace(scene_type, template):
+    """Compare late actor queries to the individual legs recorded on the drive."""
+    sim = scene_type()
+    sim.reset(12, orb=True)
+    s = sim.state
+    identity = (1., 0., 0., 0.)
+    quarter = (.5, .5, .5, .5)
+    r = s["radius"] + 18.
+
+    def trace(points):
+        s.update(traceHead=0, traceStart=0, traceEnd=0)
+        for x, y, z, q in points:
+            s.update(rx=x, ry=y, rz=z)
+            s["pathSample"][:3] = (x, y, z)
+            s["pathSample"][18:22] = q
+            sim.run("TraceRoll")
+        s["traceEnd"] = s["traceHead"]
+        return (*points[0][:3], *points[-1][:3])
+
+    def frame(x, y):
+        return sim.run("BodyFrame", x, y, 0., 18., 128., *chord)
+
+    def entry(hit, a, b, contact):
+        # Seven bisections find the first intersecting endpoint within 1/128
+        # of a leg. Test the stored quaternion at the returned position.
+        assert hit and len(hit) == 7
+        length = math.dist(a[:3], b[:3])
+        t = math.dist(a[:3], hit[:3])/length
+        assert 0 <= t <= 1 and contact-1.e-5 <= t <= contact+1./128.+1.e-5, hit
+        assert math.dist(hit[:3], [x+(y-x)*t for x,y in zip(a[:3], b[:3])]) < 1.e-4
+        sign = -1 if sum(x*y for x,y in zip(a[3], b[3])) < 0 else 1
+        q = [(1.-t)*x + sign*t*y for x,y in zip(a[3], b[3])]
+        assert abs(math.hypot(*hit[3:])-1.) < 1.e-6
+        assert math.dist(hit[3:], [x/math.hypot(*q) for x in q]) < 1.e-6
+        return (t-contact)*length
+
+    a, b, c = (-320., 0., 64., identity), (320., 0., 64., quarter), (320., 640., 64., (0.,0.,1.,0.))
+    chord = trace([a, b, c])
+    assert sim.run("BodyHit", *chord, 0., 320., 0., 18., 128., s["radius"])
+    assert frame(0., 320.) is None
+    hit = frame(60., 31.)
+    first = entry(hit, a, b, (380.-math.sqrt(r*r-31.*31.))/640.)
+    second = entry(frame(320., 420.), b, c, (420.-r)/640.)
+    # A receipt found after the bend still stores the first contact's pose.
+    body = Ref(template["GetLeveledActorBase"])
+    sim.sources[body] = dict(template, GetPositionX=60., GetPositionY=31.)
+    sim.run("TestBody", body, s["generation"], *chord)
+    assert s["actorSources"][0] is body and s["actorSeen"] == 1
+    assert [s["pose"+k][0] for k in "WXYZ"] == [hit[3], -hit[4], -hit[5], -hit[6]]
+    # Once a search consumes the trace, an idle pass sees only the last point.
+    s["traceStart"] = s["traceEnd"]
+    assert frame(60., 31.) is None and frame(320., 640.) == [*c[:3], *c[3]]
+    chord = trace([a, (0., 0., 420., quarter), b])
+    assert sim.run("BodyHit", *chord, 0., 0., 0., 18., 128., s["radius"])
+    assert frame(0., 0.) is None
+    top = (0., 0., 320., quarter)
+    ground = (0., 0., 64., identity)
+    chord = trace([top, ground])
+    entry(frame(0., 0.), top, ground, (320.-128.-s["radius"])/256.)
+    # A snap between cells must ignore everything along the old chord.
+    # Contact at the new position still uses the destination rotation.
+    destination = (3000., 0., 64., quarter)
+    trace([(-3000., 0., 64., identity), destination])
+    chord = (*destination[:3], *destination[:3])
+    assert frame(0., 0.) is None and frame(-3000., 0.) is None
+    assert frame(3000., 0.) == [*destination[:3], *quarter]
+    chord = trace([ground]*65)
+    assert s["traceHead"] == 1 and frame(0., 0.) == [*ground[:3], *identity]
+    assert frame(r+1., 0.) is None
+    # At t = 1/2 the two signed copies of this nonidentity orientation
+    # cancel unless the interpolator follows the short quaternion arc.
+    p = (-240., 0., 64., quarter)
+    q = (240., 0., 64., tuple(-v for v in quarter))
+    chord = trace([p, q])
+    antipodal = frame(r-.001, 0.)
+    entry(antipodal, p, q, (240.-.001)/480.)
+    assert antipodal == [0., 0., 64., *quarter]
+
+    # Slot 63 to slot 0 is a continuous segment across the circular buffer.
+    points = [((i-63)*320., 0., 64., identity if i < 64 else quarter) for i in range(68)]
+    chord = trace(points)
+    assert s["traceHead"] == 68 and len(s["tracePosX"]) == 64
+    assert frame(points[2][0], 0.) is None
+    assert frame(points[15][0], 0.) is not None
+    s["traceStart"] = 64
+    assert frame(points[62][0], 0.) is None
+    entry(frame(130., 0.), points[63], points[64], (130.-r)/320.)
+    assert frame(points[-1][0], 0.) is not None
+    return dict(bend_chord_rejected=True, first_contact_error_units=[round(first,4), round(second,4)],
+                delayed_pose=True, jump_cleared=True, discontinuity_skipped=True,
+                stationary_samples=1, antipodal=True, wrapped_frames=68)
+
+
+def check_actor_grace(scene_type, template):
+    """An early roach follows tier wear. A later one uses its pickup diameter."""
+    limits = []
+    for grade, limit in ((5, .92*(1.79+1.55*.55)), (12, 2.9*1.45), (14, .92*4.9)):
+        sim = scene_type()
+        sim.reset(grade, orb=True)
+        s = sim.state
+        at = s["diameter"]
+        center = (0., 0., 32.)
+        s.update(rx=0., ry=0., rz=32.)
+        s["pathSample"][:3] = center
+        sim.run("TraceRoll")
+        s["traceEnd"] = s["traceHead"]
+        body = Ref(0x475DF)
+        sim.sources[body] = dict(template, GetRace=0x4716C, GetLeveledActorBase=body.form,
+                                 GetWidth=32., GetLength=64., GetHeight=35.)
+        sim.run("TestBody", body, s["generation"], *center, *center)
+        assert s["actorFirstSize"][0] == at == f32(GATES[grade])
+        assert s["actorGrades"][0] == 5 and sim.run("PickSlot", 384) == 0
+        s["diameter"] = f32(at+.001)
+        sim.run("ScanActors", s["generation"])
+        assert s["inbox"][0] == 384 and s["actorFirstSize"][0] == at
+        for step, cut in enumerate((.81, .93, 1.)):
+            if limit*cut <= at:
+                continue
+            for delta, expected in ((-.001, step), (.001, step+1)):
+                s["diameter"] = f32(limit*cut+delta)
+                assert sim.run("WearStep", 384, 1) == expected, (grade, cut, delta)
+                assert sim.run("Retired", 384) == (expected == 3)
+        assert s["actorFirstSize"][0] == at and sim.run("PickSlot", 384) == -1
+        limits.append(round(limit, 5))
+    return dict(roach_limits_m=limits, preserved_while_queued=True)
+
+
+def check_actor_spacing(scene_type, template):
+    """Rotate a contact onto the same patch of ball for two or three actors."""
+    class Holder(Ref):
+        pass
+
+    class BodyScene(scene_type):
+        # Exercise DisplayBody's live, created actor path. Only the temporary
+        # attachment holder can receive position, rotation and scale writes.
+        def method(self, obj, fn, args):
+            if obj == 0x14 and fn == "GetParentCell":
+                return 42
+            if obj in self.sources:
+                if fn == "SetRestrained":
+                    assert obj.restrained != args[0]
+                    obj.restrained = args[0]
+                    return True
+                if fn == "PlaceAtMe":
+                    assert args == [PIVOT, 1, False, True, True] and obj.restrained
+                    holder = Holder(PIVOT)
+                    holder.disabled, holder.source = True, obj
+                    self.scene.add(holder)
+                    return holder
+                if fn == "AttachTo":
+                    holder, = args
+                    assert holder.source is obj and holder.ready and obj.parent is None
+                    assert holder.origin == tuple(self.sources[obj]["GetPosition"+k] for k in "XYZ")
+                    assert holder.angle == (0., 0., 0.)
+                    obj.parent = holder
+                    return
+            if obj is self.state.get("pivotRoot") and fn in ("GetPositionX", "GetPositionY", "GetPositionZ"):
+                return obj.origin["XYZ".index(fn[-1])]
+            if isinstance(obj, Holder):
+                assert obj in self.scene and not obj.deleted
+                if fn in ("SetPosition", "SetAngle"):
+                    assert obj.parent is None and all(map(math.isfinite, args))
+                    setattr(obj, "origin" if fn == "SetPosition" else "angle", tuple(args))
+                    return
+                if fn == "EnableNoWait":
+                    assert obj.disabled and args == [False]
+                    obj.disabled = False
+                    return
+                if fn == "SetScale":
+                    assert not obj.scales and args[0] > 0 and not obj.parent
+                    obj.scales.append(args[0])
+                    return
+                if fn == "AttachTo":
+                    assert obj.source.parent is obj and not obj.parent and args == [self.state["orb"]]
+                    obj.parent = args[0]
+                    return
+                if fn == "Delete":
+                    assert obj.source.parent is obj and not obj.source.restrained
+                    obj.source.parent = None
+            return super().method(obj, fn, args)
+
+    def unit(v):
+        length = math.hypot(*v)
+        return tuple(x/length for x in v)
+
+    def dot(a, b):
+        return sum(x*y for x, y in zip(a, b, strict=True))
+
+    def cross(a, b):
+        return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+
+    def rotate(q, v):
+        t = tuple(2*x for x in cross(q[1:], v))
+        return tuple(a+q[0]*b+c for a, b, c in zip(v, t, cross(q[1:], t)))
+
+    def placed(angle, v):
+        # Native Euler convention Rx(-x) Ry(-y) Rz(-z).
+        p = list(v)
+        for i, j, a in ((0, 1, angle[2]), (2, 0, angle[1]), (1, 2, angle[0])):
+            c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+            p[i], p[j] = c*p[i]+s*p[j], c*p[j]-s*p[i]
+        return p
+
+    identity = (1., 0., 0., 0.)
+    cases = [((1., 0., 0.), [identity]*2),
+             ((0., 0., 1.), [(0., 1., 0., 0.)]*3),
+             ((0., 0., -1.), [unit((1., 0., 1., 0.))]*3),
+             (unit((3., -2., 1.)), [identity, unit((1., 1., 0., 0.)), unit((3., 1., -2., 4.))])]
+    angles, alignments, errors = [], [], []
+    for target, frames in cases:
+        sim = BodyScene()
+        sim.reset(12, orb=True)
+        s = sim.state
+        center = tuple(s["r"+k] for k in "xyz")
+        radius = s["radius"]
+        stock = list(zip(*(s["stock"+k] for k in "XYZ"), strict=True))
+        normals = []
+        def support(direction):
+            # Rotate this local direction to world down and sample the live arms.
+            x, y, z = unit(direction)
+            q = unit((1.-z, -y, x, 0.)) if z < .99999999 else (0., 1., 0., 0.)
+            sample = s["pathSample"][:]
+            sample[18:22] = map(f32, q)
+            return sim.execute(MOTION_SCRIPT, "Support", [sample, radius, s["lever"], s["radOffset"],
+                                                        s["socketsX"], s["socketsY"], s["socketsZ"]])
+        for ix, q in enumerate(frames):
+            s["pathSample"][18:22] = map(f32, q)
+            world = rotate(q, target)
+            # The third contact is a low crawler. Its feet sit closer to its center.
+            high, thick, span = (35., 24., 64.) if ix == 2 else (128., 18., 128.)
+            middle = high*(.32 if ix == 2 else .5)
+            x, y, z = (f32(a+90.*b) for a, b in zip(center, world))
+            body = Ref(0x1D966 if ix == 2 else template["GetLeveledActorBase"])
+            body.restrained = False
+            row = sim.sources[body] = dict(template, GetFormID=0x10100+ix, GetLeveledActorBase=body.form,
+                IsCreated=True, IsAIEnabled=True, GetParentCell=42, GetAngleZ=37.+ix*53.,
+                GetPositionX=x, GetPositionY=y, GetPositionZ=f32(z-middle))
+            if ix == 2:
+                row.update(GetRace=0x1D810, GetWidth=32., GetLength=64., GetHeight=high)
+            sim.run("TestBody", body, s["generation"], *center, *center)
+            sim.run("ScanActors", s["generation"])
+            item = s["inbox"][ix]
+            assert item == 384+ix and s["actorSources"][ix] is body
+            sim.run("AttachItem", item)
+            slot = s["kept"].index(item)
+            holder = s["pieces"][slot]
+            assert body.parent is holder and holder.parent is s["orb"]
+            normal = tuple(s["normal"+k][ix] for k in "UVH")
+            errors.append(abs(math.hypot(*normal)-1.))
+            assert errors[-1] < 2.e-6
+            if not normals:
+                assert math.dist(normal, target) < 2.e-6
+            for prev in normals:
+                cosine = dot(unit(prev), unit(normal))
+                assert cosine < .82, (prev, normal)
+                angles.append(math.degrees(math.acos(cosine)))
+            normals.append(normal)
+            assert tuple(s["sockets"+k][slot] for k in "XYZ") == normal
+            assert math.dist(normal, stock[slot]) > .05 and s["radOffset"][slot] == 1.
+            assert .039999 <= s["lever"][slot] == s["bodyRise"][ix] <= .460001
+            assert math.isclose(support(normal), radius*s["lever"][slot], abs_tol=.0003)
+            assert abs(support(tuple(-v for v in normal))) < .0003
+            # Both the stored inverse quaternion and actual holder angles must
+            # preserve the source's right, forward and up axes at pickup time.
+            pose = tuple(s["pose"+k][ix] for k in "WXYZ")
+            assert abs(math.hypot(*pose)-1.) < 2.e-6 and s["bodyYaw"][ix] == row["GetAngleZ"]
+            for axis in ((1.,0.,0.), (0.,1.,0.), (0.,0.,1.)):
+                v = placed((0., 0., row["GetAngleZ"]), axis)
+                for local in (rotate(pose, v), placed(holder.angle, v)):
+                    alignments.append(dot(v, rotate(q, local)))
+                    assert abs(1.-alignments[-1]) < 2.e-6
+            fit = min(1., 1.04*radius/span)
+            assert math.isclose((holder.scales or [1.])[0], fit, rel_tol=2.e-6)
+            up = placed(holder.angle, (0.,0.,1.))
+            exposure = 0. if ix == 2 else .52*thick*fit
+            midpoint = [(a-b+middle*fit*u)/radius for a,b,u in zip(holder.origin, center, up)]
+            assert math.dist(midpoint, [t*(1.+exposure/radius) for t in normal]) < 5.e-6
+        assert s["actorMounts"] == s["actorLive"] == len(frames)
+        sim.run("ClearField", True)
+        assert list(zip(*(s["sockets"+k] for k in "XYZ"), strict=True)) == stock
+        assert not any(s["lever"]) and all(abs(support(n)) < .0003 for n in normals)
+        assert s["actorReleases"] == len(frames) and not sim.ledger and not sim.hidden and not sim.scene
+        assert all(not (r.parent or r.restrained or r.deleted or r.disabled) for r in sim.sources)
+    return dict(groups=len(cases), mounts=sum(len(group) for _, group in cases),
+                pairs=len(angles), min_separation_deg=round(min(angles), 4),
+                max_normal_error=round(max(errors), 9), min_pose_dot=round(min(alignments), 8),
+                directional_support=True, sockets_restored=True)
+
+
+def test_actor_contacts():
+    """Exercise live receipt IDs, body gates and transfer on real compiled calls."""
+    class Scene(Sim):
+        def __init__(self):
+            self.ledger=[]
+            self.sources={}
+            self.hidden=set()
+            super().__init__()
+        def method(self,obj,fn,args):
+            if obj==0x864:
+                if fn=="HasForm":return args[0] in self.ledger
+                if fn=="AddForm":
+                    assert args[0] not in self.ledger
+                    self.ledger.append(args[0])
+                    return
+                if fn=="GetSize":return len(self.ledger)
+                if fn=="GetAt":return self.ledger[args[0]]
+                if fn=="Revert":
+                    self.ledger.clear()
+                    return
+            if isinstance(obj, Ref) and obj in self.sources:
+                row=self.sources[obj]
+                if fn=="SetAlpha":
+                    if args[0]==0:self.hidden.add(obj)
+                    else:self.hidden.discard(obj)
+                    return
+                if fn in row:return row[fn]
+                raise AssertionError(("Unexpected original actor modification",fn,args))
+            return super().method(obj,fn,args)
+    sim=Scene()
+    sim.reset(12,orb=True)
+    s=sim.state
+    assert s["actorBridge"]==1 and len(LISTS[0x863])==31
+    assert not LISTS[0x864] and not LISTS[0x865]
+    assert not {"Walker","Worker","WorkerB","Roach","Mole"} & set(INDEX)
+    assert {0x811,0x812,0x816,0x817,0x81a}.isdisjoint(m&0xffffff for m in MODELS)
+    for race,span,gate in [(0x4716c,64,.92),(0x1d810,64,1.72),(0x13746,128,2.9),
+                           (0xABCD,192,4.35),(0x2ABC12,24,.54375)]:
+        for scale in (.4,1.,1.5,3.):
+            assert math.isclose(sim.run("BodyGate",race,float(span),scale),gate*scale,rel_tol=1e-6)
+    for race,gate,low,high in [(0x4716c,.92,.50,1.15),(0x1d810,1.72,.90,1.20),(0x13746,2.90,.90,1.10)]:
+        for size in (low,(low+high)/2,high):
+            assert math.isclose(sim.run("BodyGate",race,64.,size),gate,rel_tol=1e-6)
+        for size in (low-.01,high+.01):
+            assert math.isclose(sim.run("BodyGate",race,64.,size),gate*size,rel_tol=1e-6)
+    for height in (2.,65.,180.):
+        assert sim.run("BodyHit",-220.,0.,height,220.,0.,height,0.,19.,0.,6.,190.,14.)
+        assert not sim.run("BodyHit",-220.,0.,height,220.,0.,height,0.,25.,0.,6.,190.,14.)
+    assert not sim.run("BodyHit",-220.,0.,30.,220.,0.,30.,0.,0.,80.,6.,190.,14.)
+    assert sim.run("BodyHit",0.,0.,-110.,0.,0.,300.,0.,0.,80.,6.,90.,14.)
+    # The closest XY approach misses both caps. Oblique travel still makes contact.
+    for a,b in [(270.,198.),(-142.,-70.)]:
+        for first,last in [(a,b),(b,a)]:
+            assert sim.run("BodyHit",-65.,0.,first,65.,0.,last,0.,0.,0.,18.,128.,101.5)
+            assert not sim.run("BodyHit",-65.,55.,first,65.,55.,last,0.,0.,0.,18.,128.,101.5)
+    s.update(rx=0.,ry=0.,rz=101.,stepX=0.,stepY=1.,pathSample=[0.]*26)
+    s["pathSample"][18]=1.
+    ref=Ref(0x1C88A5)
+    sim.sources[ref]=dict(IsDisabled=False,IsDeleted=False,Is3DLoaded=True,GetValue=0.,
+        GetScale=1.,GetWidth=44.,GetLength=28.,GetHeight=128.,GetRace=0x13746,IsDead=False,
+        GetPositionX=0.,GetPositionY=0.,GetPositionZ=0.,GetDisplayName="정착민",GetFormID=0x0012BCDE,
+        GetLeveledActorBase=0x1C88A5,GetAngleZ=82.,IsSneaking=True,IsWeaponDrawn=False)
+    def touch():
+        sim.run("TestBody",ref,s["generation"],-180.,0.,101.,180.,0.,101.)
+    for key,value in (("IsDisabled",True),("IsDeleted",True),("Is3DLoaded",False),("GetValue",1.),("GetScale",1.5)):
+        prev=sim.sources[ref][key]
+        sim.sources[ref][key]=value
+        touch()
+        sim.sources[ref][key]=prev
+    assert not s["actorSeen"]
+    touch()
+    touch()
+    assert s["actorSeen"]==1 and s["actorSources"].count(ref)==1
+    sim.run("ScanActors",s["generation"])
+    idx=s["inbox"][0]
+    assert idx==384 and sim.run("TierOf",idx)==12 and sim.run("SpanOf",idx)==128.
+    assert s["actorHits"]==s["acceptedHits"]==1 and s["inboxTitles"][0]=="정착민"
+    assert s["actorCrouch"][0] and math.isclose(s["bodyYaw"][0],82.)
+    sim.run("ClearActors",False)
+    assert s["actorSources"][0] is ref and s["inbox"][0]==idx and s["actorGrades"][0]==12
+    s["actorBodies"][0]=ref
+    sim.run("ConfirmBody",idx)
+    sim.run("ReleaseBody",idx,False)
+    assert s["actorSources"][0] is ref and sim.ledger==[ref] and ref in sim.hidden
+    sim.run("ReleaseBody",idx,True)
+    assert not any(s["actorSources"]) and not any(s["actorBases"])
+    touch()
+    assert s["actorSeen"]==1 and s["actorHits"]==1
+    sim.run("ClearActors",True)
+    assert not sim.hidden and not sim.ledger and not ref.deleted and not ref.disabled
+    template=sim.sources[ref]
+    assert sim.run("CellActorKey",0)==0x1000 and sim.run("CellActorKey",385)==0x1181
+    assert sim.run("CellActorKey",-1)==sim.run("CellActorKey",0xf000)==0
+    for k in (-1,254):assert sim.run("WorldActorKey",k,0.,0.)==0
+    for x in (-524289.,524288.):
+        assert sim.run("WorldActorKey",3,x,0.)==sim.run("WorldActorKey",3,0.,x)==0
+    positions=[-524288.,-4096.5,-4096.,-.5,0.,4095.5,4096.,524287.]
+    for world in (0,2,9,253):
+        for x in positions:
+            for y in positions:
+                expected=(world+1)*65536+(math.floor(x/4096)+128)*256+math.floor(y/4096)+128
+                assert sim.run("WorldActorKey",world,x,y)==expected
+    return {"zone_keys":266,"gates":35,"collision_cases":16,"duplicate_filter":True,"transfer_retained":True,
+            "original_restored":True,"spacing":check_actor_spacing(Scene,template),
+            "trace":check_actor_trace(Scene,template),"growth_grace":check_actor_grace(Scene,template)}
+
+
 def main():
     checks = {}
-    for fn in (test_data, test_projection, test_shells, test_growth, test_map_scale, test_skin_layers, test_city_approach, test_map_contacts,
+    for fn in (test_data, test_actor_contacts, test_projection, test_shells, test_growth, test_map_scale, test_skin_layers, test_city_approach, test_map_contacts,
                test_retention, test_district_retention, test_same_model_batches, test_large_run,
                test_trees, test_anchor, test_sweep,
                test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):

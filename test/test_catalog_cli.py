@@ -15,7 +15,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build" / "catalog-cli"
 REAL_DATA = None
-KIT = ("BuildCatalog.py", "extensions/__init__.py", "extensions/catalog.py",
+KIT = ("BuildCatalog.py", "extensions/__init__.py", "extensions/catalog.py", "extensions/actor_zones.py",
        "extensions/screen.py", "extensions/make_extras.py", "extensions/core_ids.json",
        "extensions/README.md", "tools/atlas.py", "tools/contact.py")
 STOCK = ("Fallout4.esm", "DLCRobot.esm", "DLCworkshop01.esm", "DLCCoast.esm",
@@ -136,10 +136,39 @@ class CatalogCLI(unittest.TestCase):
         masters2, companion = read_plugin(self, atlas, [b"KYWD", b"FLST", b"RFCT", b"ARTO"])
         self.assertEqual(masters2, [STOCK[0], NAMES[0]])
         entry, visual = form_lists(base), form_lists(companion)
-        self.assertEqual(set(entry), set(range(0x800, 0x805)))
+        self.assertTrue(set(range(0x800, 0x809)) <= set(entry))
+        self.assertEqual(list(entry), sorted(entry))
         self.assertEqual(set(visual), {0x810, 0x811, 0x812, *range(0x820, 0x831)})
         rows = [(lst, item) for lst in (0x800, 0x802, 0x803, 0x804) for item in entry[lst]]
         self.assertEqual(len(rows), len({item for _, item in rows}))
+        occupied = {item for _, item in rows} | set(entry[0x801])
+        for lst in (0x805, 0x806, 0x807, 0x808):
+            ids = entry[lst]
+            self.assertEqual(ids, sorted(set(ids)))
+            self.assertTrue(all((i >> 24) < len(masters) and i & 0xFFFFFF for i in ids))
+            self.assertNotIn(7, ids)
+            self.assertTrue(occupied.isdisjoint(ids))
+            occupied.update(ids)
+        names = {fid & 0xFFFFFF: dict(parts)[b"EDID"][:-1].decode()
+                 for fid, (_, parts) in base.items()}
+        self.assertEqual((names[0x807], names[0x808]), ("ActorWorlds", "ActorCells"))
+        sources = set(entry[0x805] + entry[0x806])
+        self.assertLessEqual(len(entry[0x807]), 254)
+        self.assertLessEqual(len(entry[0x808]), 0xF000)
+        worlds = set()
+        for number, ids in entry.items():
+            if number <= 0x808:
+                continue
+            self.assertTrue(ids and ids == sorted(set(ids)) and sources.issuperset(ids))
+            if number < 0x10000:
+                self.assertTrue(0x1000 <= number < 0x1000 + len(entry[0x808]))
+                self.assertEqual(names[number], f"ActiveCell{number-0x1000}")
+            else:
+                w, x, y = (number >> 16)-1, ((number >> 8) & 255)-128, (number & 255)-128
+                self.assertEqual(names[number], f"ActiveWorld{w}X{x}Y{y}".replace("-", "M"))
+                worlds.add(w)
+        self.assertEqual(worlds, set(range(len(entry[0x807]))))
+        self.assertTrue(all(0x1000+i in entry for i in range(len(entry[0x808]))))
         for lst in (0x810, 0x811, 0x812):
             self.assertEqual(len(visual[lst]), len(rows))
         mapped = {}
@@ -216,10 +245,42 @@ class CatalogCLI(unittest.TestCase):
         # Resolve every active model against the local source records again.
         sys.path.insert(0, str(ROOT))
         try:
-            from extensions.catalog import iter_records
+            from extensions.catalog import iter_records, sources
+            from extensions.actor_zones import placements
             from extensions.screen import WEAPON_MODELS
         finally:
             del sys.path[0]
+        with ZipFile(target) as archive:
+            _, base_lists = read_plugin(self, archive.read(NAMES[0]), [b"FLST"])
+        actual = form_lists(base_lists)
+        actors = list(iter_records(REAL_DATA, STOCK, groups={"NPC_", "LVLN"}))
+        for lst, group in ((0x805, "NPC_"), (0x806, "LVLN")):
+            expected = sorted(STOCK.index(a.plugin) << 24 | a.form_id for a in actors
+                              if a.group == group and (a.plugin, a.form_id) != (STOCK[0], 7))
+            self.assertTrue(expected, group)
+            self.assertEqual(actual[lst], expected, group)
+        # Rebuild each queried neighborhood from source placements, including
+        # persistent references that live outside their parent cell's grid.
+        def disk(form):
+            return STOCK.index(form[0]) << 24 | form[1]
+        placed = placements(sources(REAL_DATA, STOCK))
+        expected_zones = {}
+        for p in placed:
+            if p.world is None:
+                key = 0x1000 + actual[0x808].index(disk(p.cell))
+                expected_zones.setdefault(key, set()).add(disk(p.base))
+                continue
+            w = actual[0x807].index(disk(p.world)) + 1
+            for i in range(-1, 2):
+                for j in range(-1, 2):
+                    x, y = int(p.x//4096)+i, int(p.y//4096)+j
+                    key = (w << 16) | ((x+128) << 8) | (y+128)
+                    expected_zones.setdefault(key, set()).add(disk(p.base))
+        self.assertEqual(len(placed), 10391)
+        self.assertEqual(sum(p.persistent for p in placed), 1155)
+        self.assertEqual((len(actual[0x807]), len(actual[0x808]), len(expected_zones)), (10, 386, 4421))
+        self.assertEqual({k: v for k,v in actual.items() if k > 0x808},
+                         {k: sorted(v) for k,v in expected_zones.items()})
         records = {(r.plugin, r.form_id): r for r in iter_records(REAL_DATA, STOCK)}
         for i, (category, fid) in enumerate(rows):
             key = (STOCK[fid >> 24], fid & 0xFFFFFF)

@@ -25,6 +25,89 @@ import release as r
 PREVIEW = ROOT / "build/release-preview"
 
 
+class ExtrasIndexChecks(unittest.TestCase):
+    """Exercise the stock plugin in memory without building the game archives."""
+    @classmethod
+    def setUpClass(cls):
+        cls.raw = r.read(ROOT / "build/Expanded" / r.EXTRA[0])
+        cls.side = json.loads(r.read(ROOT / "extensions/display/ScrapRollExtras.json"))
+        cls.records = r.plugin(r.EXTRA[0], cls.raw)
+
+    def test_stock_index(self):
+        self.assertEqual(sha256(self.raw).hexdigest(), self.side["esp_sha256"])
+        r.check_extra_lists(self.records, self.side)
+        self.assertEqual(len(self.records), 9 + 386 + 4035)
+        self.assertEqual(list(self.records)[:9], list(range(0x800, 0x809)))
+        self.assertEqual(struct.unpack_from("<fII", self.raw, 30), (1., 4431, max(self.records) + 1))
+        self.assertIn("extensions/actor_zones.py", r.BUILDER)
+
+    def test_strict_extras_header(self):
+        group = 24 + struct.unpack_from("<I", self.raw, 4)[0]
+        for offset, bad in ((34, len(self.records)), (38, max(self.records) + 2), (group + 8, 0),
+                            (group + 12, 1), (group + 16, 1), (group + 24 + 20, 0)):
+            changed = bytearray(self.raw)
+            struct.pack_into("<I", changed, offset, bad)
+            with self.subTest(offset=offset), self.assertRaises(r.InvalidBuild):
+                r.plugin(r.EXTRA[0], bytes(changed))
+
+    def test_each_root_matches_disk(self):
+        for key in r.EXTRA_LISTS:
+            rows = self.side[key].copy()
+            rows[0] = dict(rows[0], form_id=rows[0]["form_id"] + 1)
+            with self.subTest(key=key), self.assertRaises(r.InvalidBuild):
+                r.check_extra_lists(self.records, {**self.side, key: rows})
+        with self.assertRaises(r.InvalidBuild):
+            r.check_extra_lists(self.records, {**self.side, "schema": 2})
+
+    def test_changed_disk_and_manifest(self):
+        # Equal JSON and LNAM rows alone cannot guarantee a valid Find index.
+        for key in ("actors", "leveled", "worlds", "cells"):
+            fid = r.EXTRA_LISTS[key]
+            rows = self.side[key].copy()
+            fields = self.records[fid][1].copy()
+            rows[0], rows[1] = rows[1], rows[0]
+            fields[1], fields[2] = fields[2], fields[1]
+            with self.subTest(key=key), self.assertRaises(r.InvalidBuild):
+                r.check_extra_lists({**self.records, fid: ("FLST", fields)}, {**self.side, key: rows})
+        # The player and a base already assigned to LVLN must both be rejected.
+        for form in (7, r.formlist(self.records, 0x806)[0]):
+            rows = self.side["actors"].copy()
+            rows[0] = dict(plugin="Fallout4.esm", form_id=form)
+            fields = self.records[0x805][1].copy()
+            fields[1] = ("LNAM", struct.pack("<I", form))
+            with self.subTest(form=form), self.assertRaises(r.InvalidBuild):
+                r.check_extra_lists({**self.records, 0x805: ("FLST", fields)}, {**self.side, "actors": rows})
+
+    def test_zone_addresses_and_indices(self):
+        zones = self.side["zones"]
+        rooms, outside = zones["interiors"], zones["exteriors"]
+        w, x, y, members = outside[0]
+        # These out-of-range coordinates alias the original linear address.
+        alias = [w, x + 1, y - 256, members]
+        for changed in (dict(step=2048), dict(interiors=rooms[:-1]),
+                        dict(interiors=[[-1], *rooms[1:]]), dict(interiors=[[True], *rooms[1:]]),
+                        dict(exteriors=[alias, *outside[1:]]), dict(exteriors=[outside[1], *outside[1:]]),
+                        dict(exteriors=[outside[1], outside[0], *outside[2:]])):
+            with self.subTest(field=next(iter(changed))), self.assertRaises(r.InvalidBuild):
+                r.check_extra_lists(self.records, {**self.side, "zones": {**zones, **changed}})
+
+    def test_zone_members_and_extra_records(self):
+        first_outside = list(self.records)[9 + 386]
+        non_actor = self.records[0x800][1][1]
+        for fid in (0x1000, first_outside):
+            parts = self.records[fid][1]
+            for bad in ([parts[0], non_actor, *parts[2:]], [*parts, parts[1]],
+                        [("EDID", b"OtherZone\0"), *parts[1:]]):
+                with self.subTest(fid=fid), self.assertRaises(r.InvalidBuild):
+                    r.check_extra_lists({**self.records, fid: ("FLST", bad)}, self.side)
+        missing = self.records.copy()
+        missing.pop(first_outside)
+        with self.assertRaises(r.InvalidBuild):
+            r.check_extra_lists(missing, self.side)
+        with self.assertRaises(r.InvalidBuild):
+            r.check_extra_lists({**self.records, max(self.records) + 1: self.records[first_outside]}, self.side)
+
+
 class ReleaseChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -43,7 +126,7 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(set(self.full) - set(self.core), set(r.EXTRA))
         self.assertTrue(all(self.full[name] == data for name, data in self.core.items()))
         self.assertEqual(set(self.kit), set(r.BUILDER))
-        self.assertEqual(len(self.kit), 9)
+        self.assertEqual(len(self.kit), 10)
         for archive, plugins in [(self.core, r.CORE), (self.full, r.CORE + r.EXTRA)]:
             self.assertEqual({key for key in archive if key.endswith((".esp", ".esl"))}, set(plugins))
             self.assertEqual({key for key in archive if key.endswith(".pex")}, set(r.PEX))

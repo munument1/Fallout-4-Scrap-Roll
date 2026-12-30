@@ -13,10 +13,8 @@ LABELS="TINY CUTLERY POCKET DESK TOOLBOX CRAWLERS KITCHEN WORKSHOP HEAVY BURROWE
 assert len(QUOTA)==len(DIA)==len(LABELS) and all(a<b for a,b in zip(DIA,DIA[1:]))
 # These use the mod's own meshes. Positive IDs only supply the translated label.
 EXTRAS=[
- (5,0x475df,0x811,"Roach",.1,1.0),(9,0x1d966,0x812,"Mole",.25,1.0),
- (12,0x14cea8,0x816,"Worker",.35,1.0),(12,0x14cea9,0x817,"WorkerB",.35,1.0),
  (13,0x106d99,0x818,"Road",.12,1.0),(13,0xbafb0,0x819,"Rubble",0.,1.0),
- (17,0x1337f2,0x81a,"Walker",.15,.79),(14,0x54cb0,0x81d,"Car",.35,1.0),
+ (14,0x54cb0,0x81d,"Car",.35,1.0),
  (22,0x76a38,0x81b,"Lift",.6,.81),
  (16,0x19d3f6,0x81e,"House",0.,1.12),(21,0x1daf7,0x81f,"Tower",.8,.78),
  (28,-12,0x81c,"Skyline",0.,.82),
@@ -37,8 +35,14 @@ EXTRAS=[
  (11,0x86215,0x820,"Lamp",1.,.72),
  (13,0x4a071,0x821,"Tree",.83,.63),
  (15,0x1236b6,0x822,"Snag",1.,.86)]
-# Only display paths are taken from the STAT bases. They never enter SafeJunk.
-FIXTURES=[(0x18cd4,8,.1),(0x183d03,8,.65),(0x1a75ac,10,.1),(0x49da2,10,0.),(0x222cf,11,.37),(0x21e7a,11,.14)]
+# Native fixtures use the installed display mesh and name. They never enter SafeJunk.
+FIXTURES=[
+ (0xbc249,5,.1),  # Broken terminal
+ (0x18cd4,8,.1),(0x183d03,8,.65),
+ (0xe7d9a,9,.25),  # Closed stepladder
+ (0x1a75ac,10,.1),(0x49da2,10,0.),(0x222cf,11,.37),(0x21e7a,11,.14),
+ (0x4d20a,12,.35),(0x1ae0cd,12,.35),  # Floor jack and garage diagnostic cart
+ (0x21dbc1,17,.15)]  # Truck
 def info():
     loose=json.loads((ROOT/"qa/catalog.json").read_text("utf8"))['items']
     requests={int(r["form"],16):(r["tier"],r["long"]) for r in loose}
@@ -112,7 +116,7 @@ def emit(rows):
     array("Limits","Float",(a[2] for a in MOUNTS))
     array("Mounts","Int",(r["mount"] for r in rows))
     array("Tips","Float",(r["end"] for r in rows))
-    focus={8:"Broom01",11:"Lamp",13:"Tree",15:"Snag",17:"Walker",21:"Tower",22:"Lift"}
+    focus={8:"Broom01",11:"Lamp",13:"Tree",15:"Snag",17:"Truck_Cheap01",21:"Tower",22:"Lift"}
     array("Highlights","Int",(next((i for i,r in enumerate(rows) if r["edid"]==focus.get(g)),-1) for g in range(len(DIA))))
     (S/"ScrapRollData.psc").write_text("\n".join(lines),"utf8")
     (ROOT/"qa/arcade-catalog.json").write_text(json.dumps(rows,indent=1),"utf8")

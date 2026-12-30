@@ -48,12 +48,26 @@ TYPES = dict(zip(CORE + EXTRA, (
     "FLST", "KYWD FLST RFCT ARTO")))
 SCRIPTS = ("Arcade", "Data", "Drive", "Hud", "Labels", "Lod", "Lots", "Motion", "Routes", "Run", "Travel")
 PEX = tuple(f"Scripts/ScrapRoll{kind}.pex" for kind in SCRIPTS)
+RETIRED_ACTORS = {0x811: "Roach", 0x812: "Mole", 0x816: "Worker", 0x817: "WorkerB", 0x81A: "Walker"}
+RETIRED_MESHES = {f"Meshes/ScrapRoll/{name}.nif".casefold() for name in RETIRED_ACTORS.values()}
+# The runtime cycles through the leading keywords by index. Keep their order.
+ACTOR_TYPES = (
+    0x13794, 0x13795, 0x13798, 0x2CB72, 0x2CB73, 0x2866C, 0xB2BF3, 0x179C60,
+    0x14F6A5, 0x136253, 0x1157E8, 0x10D529, 0x10C3CE, 0x108178, 0xF9899, 0xEAFB7,
+    0xE58C7, 0xB3D83, 0x90E55, 0x64C63, 0x76A08, 0x6E5A5, 0x6D7B6, 0x6B4F2,
+    0x636DE, 0x21AD0, 0x2CB97, 0x2CB71, 0x2CB70, 0x294BC, 0x317AA,
+)
+EXTRA_LISTS = {"junk": 0x800, "blocked": 0x801, "items": 0x802, "scenery": 0x803,
+               "display": 0x804, "actors": 0x805, "leveled": 0x806, "worlds": 0x807, "cells": 0x808}
+# Only the stock seven-master build ships. Custom catalogs use the standalone builder.
+EXTRA_COUNTS = dict(junk=70, blocked=14, items=538, scenery=28654, display=404,
+                    actors=4362, leveled=375, worlds=10, cells=386)
 TRACKS = (("Rollout",64),("CapParade",80),("HarborHop",84),("OrbitSoda",96))
 MUSIC = tuple(f"Music/ScrapRoll/{name}.wav" for name,_ in TRACKS)
 POSES = tuple(f"Meshes/Actors/Character/Animations/MT/{path}/PoseA_Idle1.hkx" for path in
               ("Neutral/HoldingBaby", "Confident/Female/HoldingBaby", "Confident/Female/HoldingBaby/Scared"))
 BUILDER = ("BuildCatalog.py", "extensions/__init__.py", "extensions/catalog.py", "extensions/screen.py",
-           "extensions/make_extras.py", "extensions/core_ids.json", "extensions/README.md",
+           "extensions/actor_zones.py", "extensions/make_extras.py", "extensions/core_ids.json", "extensions/README.md",
            "tools/atlas.py", "tools/contact.py")
 GUIDES = ("README.md", "LICENSE.txt", "docs/REGIONS.md", "docs/LOCATIONS.md", "docs/PLAYTEST.md", "docs/SCALE.md", "travel/SAFETY.md")
 LOOSE = re.compile(r"(?:Meshes/ScrapRoll/(?:Wear/)?[A-Za-z0-9_]+\.nif|Materials/ScrapRoll/[A-Za-z0-9_]+\.bgsm"
@@ -109,7 +123,7 @@ def inventory(root, *, expanded=False):
                 visit(path)
                 continue
             approved = key in EXTRA or (not expanded and (key in REQUIRED or LOOSE.fullmatch(key)))
-            require(approved, f"Unapproved staged file {key}")
+            require(approved and key.casefold() not in RETIRED_MESHES, f"Unapproved staged file {key}")
             files[key] = path
 
     visit(root)
@@ -136,6 +150,11 @@ def plugin(name, blob):
     light = name.endswith(".esl")
     require(tag == b"TES4" and not fid and flags == (0x201 if light else 0), f"Invalid header in {name}")
     header = list(fields(blob[24:24+size]))
+    stock = name == EXTRA[0]
+    if stock:
+        require([k for k, _ in header] == ["HEDR", "CNAM", "SNAM"] + ["MAST", "DATA"] * len(MASTERS[name])
+                and len(header[0][1]) == 12 and all(v == bytes(8) for k, v in header if k == "DATA")
+                and struct.unpack_from("<IHH", blob, 16) == (0, 131, 0), "Invalid Extras TES4 layout")
     masters = tuple(v.decode("ascii") for k, v in header if k == "MAST")
     require(masters == tuple(x + "\0" for x in MASTERS[name]), f"Wrong masters in {name}")
     require(dict(header)["CNAM"] == b"Party1Noodle\0", f"Unexpected author in {name}")
@@ -152,10 +171,16 @@ def plugin(name, blob):
             last = pos + n + (0 if kind == "GRUP" else 24)
             require(pos + 24 <= last <= end, f"Damaged group or record in {name}")
             if kind == "GRUP":
+                if stock:
+                    require(not depth and not groups and last == len(blob) and
+                            blob[pos+8:pos+24] == b"FLST" + bytes(12), "Expected one flat Extras FLST group")
                 groups += 1
                 visit(pos + 24, last, depth + 1)
             else:
                 local = form & 0xFFFFFF
+                if stock:
+                    require(depth == 1 and kind == "FLST" and struct.unpack_from("<IHH", blob, pos+16) == (0, 131, 0),
+                            f"Invalid Extras record header at {local:#x}")
                 require(depth and form >> 24 == len(masters) and 0x800 <= local < next_id
                         and (not light or local < 4096) and local not in records,
                         f"Override, duplicate or invalid FormID in {name} ({form:08X})")
@@ -168,6 +193,9 @@ def plugin(name, blob):
     visit(24 + size, len(blob), 0)
     require(version == 1 and groups + len(records) == count, f"Invalid record count in {name}")
     require({t for t, _ in records.values()} == set(TYPES[name].split()), f"Wrong record types in {name}")
+    if stock:
+        require(next_id == max(records) + 1 and list(records) == sorted(records),
+                "Invalid Extras next FormID or record order")
     return records
 
 
@@ -180,6 +208,19 @@ def sub(records, fid, kind):
 def formlist(records, fid):
     sub(records, fid, "FLST")
     return [struct.unpack("<I", v)[0] for k, v in records[fid][1] if k == "LNAM"]
+
+
+def named_list(records, fid, editor_id):
+    kind, fields_ = records.get(fid, (None, []))
+    require(kind == "FLST" and fields_[:1] == [("EDID", (editor_id + "\0").encode("ascii"))] and
+            all(k == "LNAM" and len(v) == 4 for k, v in fields_[1:]), f"Invalid {editor_id} at {fid:#x}")
+    return formlist(records, fid)
+
+
+def check_actor_lists(main):
+    require(tuple(named_list(main, 0x863, "SRActorTypes")) == ACTOR_TYPES, "Wrong actor search keywords")
+    for fid, name in ((0x864, "SRActorLedger"), (0x865, "SRExtraActorBases")):
+        require(not named_list(main, fid, name), f"Session list {name} must start empty")
 
 
 def check_yard_maps(yard, board):
@@ -308,6 +349,8 @@ def check_yard_maps(yard, board):
 def models(plugins, kit):
     """Resolve custom model paths, while leaving installed-game assets as references."""
     quiet, costume, arcade, yard, main = (plugins[name] for name in CORE)
+    require(RETIRED_ACTORS.keys().isdisjoint(main), "Retired actor form in ScrapRoll.esp")
+    check_actor_lists(main)
     require(sub(quiet, 0x800, "PERK")["EDID"] == b"ScrapRollQuietRound\0" and
             len(formlist(arcade, 0x800)) == 8 and
             sub(yard, 0x800, "CELL")["EDID"] == b"ScrapRollYard01\0", "Invalid arcade support forms")
@@ -330,6 +373,7 @@ def models(plugins, kit):
     require(len(refs) == len(effects) >= len(junk) > 0, "Wrong display table lengths")
     for model, effect in zip(refs, effects):
         require(model >> 24 == effect >> 24 == 1, "External display reference")
+        require((model & 0xFFFFFF) not in RETIRED_ACTORS, "Retired actor display in model list")
         actor = sub(main, model & 0xFFFFFF, "ACTI")
         art, shader, flags = struct.unpack("<3I", sub(main, effect & 0xFFFFFF, "RFCT")["DATA"])
         require(art >> 24 == 1 and not shader and flags == 4 and
@@ -356,9 +400,10 @@ def models(plugins, kit):
         for key, value in entries:
             if key not in ("MOD2", "MOD3", "MODL") or kind == "ARMO" and key == "MODL":
                 continue
-            if value.lower().startswith(b"scraproll\\"):
+            if value.lower().replace(b"/", b"\\").startswith(b"scraproll\\"):
                 require(value.endswith(b".nif\0"), "Invalid Scrap Roll model path")
                 path = canonical("Meshes/" + value[:-1].decode("ascii").replace("\\", "/"))
+                require(path.casefold() not in RETIRED_MESHES, f"Retired actor display in plugin {path}")
                 if Path(path).stem in SKINS and kind == "ACTI":
                     require(b"ScrapRollDrive" in dict(entries).get("VMAD", b""), f"No driver for {path}")
                 paths.add(path)
@@ -366,11 +411,78 @@ def models(plugins, kit):
     return paths
 
 
+def check_extra_lists(extras, side):
+    """Verify all stock Find indices and every level of the actor lookup."""
+    masters = MASTERS[EXTRA[0]]
+    require(isinstance(side, dict) and type(side.get("schema")) is int and side["schema"] == 3 and
+            side.get("masters") == side.get("selected") == list(masters) and side.get("light_masters") == [] and
+            side.get("lists") == EXTRA_LISTS and side.get("counts") == EXTRA_COUNTS and
+            all(type(i) is int for d in ("lists", "counts") for i in side[d].values()) and
+            side.get("truncated") == dict.fromkeys(("junk", "items", "scenery", "display"), 0),
+            "Mismatched stock Extras manifest")
+    roots = {}
+    used = {7}  # Never index the player base.
+    for key, fid in EXTRA_LISTS.items():
+        prefix = "Actor" if key in ("worlds", "cells") else "ScrapRollExtra"
+        ids = named_list(extras, fid, prefix + key.title())
+        rows = side.get(key)
+        require(isinstance(rows, list) and len(ids) == len(rows) == EXTRA_COUNTS[key],
+                f"Mismatched Extras count for {key}")
+        require(used.isdisjoint(ids) and ids == sorted(set(ids)), f"Invalid Extras order or overlap in {key}")
+        for form, row in zip(ids, rows):
+            index, local = form >> 24, form & 0xFFFFFF
+            require(index < len(masters) and local and isinstance(row, dict) and row.get("plugin") == masters[index]
+                    and type(row.get("form_id")) is int and row["form_id"] == local, f"Wrong {key} reference {form:08X}")
+            if key == "blocked" or fid >= 0x805:
+                require(row.keys() == {"plugin", "form_id"}, f"Unexpected fields in {key}")
+        roots[key] = ids
+        used.update(ids)
+
+    zones = side.get("zones")
+    require(isinstance(zones, dict) and zones.keys() == {"step", "interiors", "exteriors"} and
+            type(zones["step"]) is int and zones["step"] == 4096 and
+            isinstance(zones["interiors"], list) and len(zones["interiors"]) == len(roots["cells"]) and
+            isinstance(zones["exteriors"], list) and len(zones["exteriors"]) == 4035, "Invalid actor zone tables")
+    bases = roots["actors"] + roots["leveled"]
+    expected = list(EXTRA_LISTS.values())
+
+    def check_zone(fid, name, members):
+        # The indices address concatenated lists. Sort by resolved master and
+        # local ID, since LVLN and NPC_ IDs can interleave on disk.
+        require(isinstance(members, list) and 0 < len(members) <= 72 and
+                all(type(i) is int and 0 <= i < len(bases) for i in members), f"Invalid actor indices in {name}")
+        ids = [bases[i] for i in members]
+        require(ids == sorted(set(ids)) and ids == named_list(extras, fid, name), f"Wrong actor list in {name}")
+        expected.append(fid)
+        return len(ids)
+
+    interior = [check_zone(0x1000 + i, f"ActiveCell{i}", members) for i, members in enumerate(zones["interiors"])]
+    exterior, worlds = [], set()
+    for row in zones["exteriors"]:
+        require(isinstance(row, list) and len(row) == 4 and all(type(i) is int for i in row[:3]),
+                "Invalid exterior actor row")
+        w, x, y, members = row
+        require(0 <= w < len(roots["worlds"]) and -128 <= x < 128 and -128 <= y < 128,
+                "Invalid exterior actor coordinates")
+        fid = (w + 1) * 65536 + (x + 128) * 256 + y + 128
+        name = f"ActiveWorld{w}X{x}Y{y}".replace("-", "M")
+        exterior.append(check_zone(fid, name, members))
+        worlds.add(w)
+    require(worlds == set(range(len(roots["worlds"]))) and list(extras) == expected == sorted(set(expected)),
+            "Missing, duplicate, unordered or unexpected Extras list")
+    require((sum(interior), max(interior), sum(exterior), max(exterior)) == (2084, 56, 28214, 72),
+            "Wrong stock actor zone coverage")
+
+
 def expanded_checks(plugins, files, summary):
     extras, atlas = (plugins[name] for name in EXTRA)
     for name, key in zip(EXTRA, ("matching_catalog", "sha256")):
         require(sha256(files[name]).hexdigest() == summary[key], f"{name} does not match the generated pair")
-    rows = sum(len(formlist(extras, i)) for i in (0x800, 0x802, 0x803, 0x804))
+    side = json.loads(read(ROOT / "extensions/display/ScrapRollExtras.json"))
+    require(isinstance(side, dict) and side.get("esp_sha256") == summary["matching_catalog"], "Stale Extras manifest")
+    check_extra_lists(extras, side)
+    # Only the four visual categories have Atlas display rows.
+    rows = sum(side["counts"][k] for k in ("junk", "items", "scenery", "display"))
     require(rows == summary["rows"] and all(len(formlist(atlas, i)) == rows for i in (0x810, 0x811, 0x812)),
             "Incomplete atlas index")
     require([len(formlist(atlas, 0x820 + i)) for i in range(17)] == summary["choices"],

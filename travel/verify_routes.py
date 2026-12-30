@@ -294,6 +294,15 @@ def test_sized_starts():
                 deny(s,"GoAtSize",index,d)
                 denials += 1
             assert s.invoke("GoAtSize", index, largest), (slot, index, largest)
+        # Only the large menu start uses the camera lane. A door must
+        # still deliver the pilot to the original town entrance.
+        gate = 0x022627
+        for d, delta in ((.18,(0.,0.,0.)), (1.399,(0.,0.,0.)),
+                         (1.40,(632.,-122.,24.)), (2.90,(632.,-122.,24.))):
+            assert s.invoke("GoAtSize",5,d) and s.world == 0x054BD5
+            assert s.moves[-1] == gate
+            assert all(abs(a-b-c)<.01 for a,b,c in zip(s.pos,s.refs[gate][3],delta))
+        assert s.invoke("Jump",5,False,2.90) and s.pos==list(s.refs[gate][3])
         deny(s, "GoAtSize", -1, .2)
         deny(s, "GoAtSize", s.invoke("Count"), .2)
     return denials

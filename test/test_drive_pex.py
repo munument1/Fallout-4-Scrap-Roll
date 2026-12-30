@@ -316,6 +316,19 @@ class DriveTests(unittest.TestCase):
             self.assertTrue(still.driver.actor_turns)
             self.assertFalse(still.driver.actor_moves)
 
+    def test_outdoor_turn_keeps_feet_on_the_same_street_tile(self):
+        for key,sign in (("A",-1),("D",1)):
+            c = Course(1,768.)
+            c.wheel[11] = 0.
+            c.driver.state["sample"][26] = 0.
+            start = c.position
+            c.driver.drive([.08]*18,{0:key,7:key.lower()})
+            self.assertTrue(c.driver.actor_moves)
+            self.assertFalse(c.driver.actor_turns)
+            self.assertTrue(all(a[:3] == start and a[7] > 0. for a in c.driver.actor_moves))
+            self.assertEqual(c.position, start)
+            self.assertGreater(sign*((c.yaw+180.)%360.-180.), 18.)
+
     def test_held_target_accumulates_during_delayed_position_reports(self):
         normal, delayed = Course(2, 576.), Course(2, 576.)
         normal.driver.drive([.05]*20, {0: "W"})

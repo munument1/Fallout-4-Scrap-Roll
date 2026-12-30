@@ -154,7 +154,7 @@ def make(side):
 def bundle(source,out):
     source=Path(source).resolve();out=Path(out).resolve()
     side=json.loads((source/"ScrapRollExtras.json").read_text("utf8"))
-    assert side['schema'] in (1,2)
+    assert side['schema'] in (1,2,3)
     with zipfile.ZipFile(source/"ScrapRollExtras.zip") as z:base=z.read("ScrapRollExtras.esp")
     if hashlib.sha256(base).hexdigest()!=side['esp_sha256']:raise ValueError("Stale catalog. Regenerate both files together.")
     binary,report=make(side)

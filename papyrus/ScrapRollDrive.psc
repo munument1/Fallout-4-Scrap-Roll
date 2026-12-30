@@ -132,7 +132,13 @@ Event OnTimer(Int id)
             ; TranslateTo owns yaw throughout a moving turn. A second actor
             ; rotation in the same update can interrupt the previous stride.
             If moving <= 0 && Math.Abs(aim-previousAim) > 0.005 && enabled && seq == revision && k[1] > 0.0
-                p.SetAngle(p.GetAngleX(),0.0,aim)
+                If k[11] == 0.0
+                    ; SetAngle can move the small pilot below a street tile and
+                    ; start a loading fade. Keep the same foot point on turns.
+                    p.TranslateTo(px,py,foot+deck,p.GetAngleX(),0.0,aim,420.0,540.0)
+                Else
+                    p.SetAngle(p.GetAngleX(),0.0,aim)
+                EndIf
             EndIf
             ; A scaled actor can be displaced down by its pivot when a
             ; stationary turn is applied. Keep the board at street level.
@@ -254,3 +260,109 @@ Event OnTimer(Int id)
         EndIf
     EndWhile
 EndEvent
+
+; Keep actor-side native calls together. The main quest services movement,
+; travel, HUD and scoring stacks and need not re-enter between each read.
+Float[] Function ReadBody(Actor body, ActorValue concealment) Global
+    If !body || body.IsDisabled() || body.IsDeleted() || !body.Is3DLoaded() || (concealment && body.GetValue(concealment) > 0.0)
+        Return None
+    EndIf
+    Float scale = body.GetScale()
+    If scale <= 0.0
+        Return None
+    EndIf
+    Float[] a = new Float[8]
+    a[0] = scale
+    a[1] = body.GetWidth()
+    a[2] = body.GetLength()
+    a[3] = body.GetHeight()
+    a[4] = body.GetPositionX()
+    a[5] = body.GetPositionY()
+    a[6] = body.GetPositionZ()
+    If body.IsDead()
+        a[7] = 1.0
+    EndIf
+    Return a
+EndFunction
+
+Bool Function CanRide(Actor source, Actor pilot) Global
+    If source && source.IsCreated() && source.Is3DLoaded() && !source.IsDeleted() && !source.IsDisabled() && source.IsAIEnabled() && !source.IsDead()
+        Return source.GetParentCell() == pilot.GetParentCell() || (source.GetWorldSpace() && source.GetWorldSpace() == pilot.GetWorldSpace())
+    EndIf
+    Return false
+EndFunction
+
+ObjectReference Function BodyPivot(Actor model, Form art) Global
+    ObjectReference holder = model.PlaceAtMe(art,1,false,true,true)
+    If holder
+        holder.SetPosition(model.GetPositionX(),model.GetPositionY(),model.GetPositionZ())
+        holder.SetAngle(0.0,0.0,0.0)
+        holder.EnableNoWait(false)
+        Int count = 0
+        While !holder.Is3DLoaded() && count < 40
+            Utility.Wait(0.02)
+            count += 1
+        EndWhile
+    EndIf
+    Return holder
+EndFunction
+
+Function FitBody(Actor model, ObjectReference holder, ObjectReference basis, Float[] q, Float x, Float y, Float z) Global
+    model.AttachTo(holder)
+    ScrapRollMotion.WriteAngles(q)
+    holder.SetAngle(q[6],q[16],q[17])
+    holder.SetPosition(basis.GetPositionX()+x,basis.GetPositionY()+y,basis.GetPositionZ()+z)
+EndFunction
+
+; Compare worn slots without repeatedly taking the running quest lock.
+; Stop as soon as this attachment is released. Only the visual owns these items.
+Function MatchOutfit(Actor source, Actor copy, Actor pilot, Actor[] mounted, Int ix) Global
+    If !source || !copy || copy == source || copy == pilot
+        Return
+    EndIf
+    Form[] owned = copy.GetInventoryItems()
+    Int n = 0
+    While owned && n < owned.Length && mounted[ix] == copy
+        Form old = owned[n]
+        If old && (old as Armor || old as Weapon) && copy.IsEquipped(old) && !source.IsEquipped(old)
+            copy.UnequipItem(old,false,true)
+        EndIf
+        n += 1
+    EndWhile
+    Form[] worn = new Form[32]
+    n = 0
+    While n < 32 && mounted[ix] == copy
+        Actor:WornItem piece = source.GetWornItem(n,false)
+        If piece && piece.item && worn.Find(piece.item,0) < 0
+            Form part = piece.item
+            worn[n] = part
+            If !copy.GetItemCount(part)
+                copy.AddItem(part,1,true)
+            EndIf
+            ObjectMod[] mods = source.GetWornItemMods(n)
+            Int j = 0
+            While mods && j < mods.Length && mounted[ix] == copy
+                If mods[j]
+                    copy.AttachModToInventoryItem(part,mods[j])
+                EndIf
+                j += 1
+            EndWhile
+            If !copy.IsEquipped(part)
+                copy.EquipItem(part,false,true)
+            EndIf
+        EndIf
+        n += 1
+    EndWhile
+    Form[] items = source.GetInventoryItems()
+    n = 0
+    While items && n < items.Length && mounted[ix] == copy
+        Form extra = items[n]
+        If extra && (extra as Weapon || extra as Armor) && source.IsEquipped(extra) && !copy.IsEquipped(extra)
+            If !copy.GetItemCount(extra)
+                copy.AddItem(extra,1,true)
+            EndIf
+            copy.EquipItem(extra,false,true)
+        EndIf
+        n += 1
+    EndWhile
+EndFunction

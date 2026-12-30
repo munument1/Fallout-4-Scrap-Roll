@@ -5,13 +5,14 @@ installed masters and archive name tables are read locally. Use --data for
 another Fallout 4 Data directory, or --package-only for a machine without it.
 No game launch, data extraction, plugin generation or profile access.
 """
-from collections import Counter
+from collections import Counter, defaultdict
 from hashlib import sha256
 from pathlib import Path
 import argparse
 import io
 import json
 import math
+import mmap
 import os
 import struct
 import sys
@@ -38,10 +39,16 @@ PATHS = {
     "labels": core.ARCADE / "Scripts/ScrapRollLabels.pex",
     "rules": ROOT / "tools/atlas.py",
     "contact": ROOT / "tools/contact.py",
+    "zones": ROOT / "extensions/actor_zones.py",
 }
 DATA = Path(os.environ.get("FALLOUT4_DATA", r"C:\Program Files (x86)\Steam\steamapps\common\Fallout 4\Data"))
 KEYS = ("junk", "items", "scenery", "display")
-NUMBERS = dict(junk=0x800, blocked=0x801, items=0x802, scenery=0x803, display=0x804)
+NUMBERS = dict(junk=0x800, blocked=0x801, items=0x802, scenery=0x803, display=0x804,
+               actors=0x805, leveled=0x806, worlds=0x807, cells=0x808)
+STOCK = ["Fallout4.esm", "DLCRobot.esm", "DLCworkshop01.esm", "DLCCoast.esm",
+         "DLCworkshop02.esm", "DLCworkshop03.esm", "DLCNukaWorld.esm"]
+COUNTS = dict(junk=70, blocked=14, items=538, scenery=28654, display=404,
+              actors=4362, leveled=375, worlds=10, cells=386)
 CLASSES = ("Gear", "Supply", "Tree", "Street lamp", "Vehicle", "Rubble",
            "Furniture", "Barrel", "Container", "House", "Structure", "Scenery",
            "Desk lamp", "Light fixture", "Oil lamp", "Cardboard box", "Cart")
@@ -64,10 +71,14 @@ class Plugin:
         self.rows = {k: {} for k in groups}
         self.lists = {}
         used = set()
-        kind, size, flags, fid, *_ = HEADER.unpack_from(raw)
+        kind, size, flags, fid, *revision = HEADER.unpack_from(raw)
         assert (kind, flags, fid) == (b"TES4", 0, 0)
         pos = HEADER.size + size
         head = list(catalog.entries(raw[HEADER.size:pos]))
+        if groups == {"FLST"}:
+            assert revision == [0, 131, 0]
+            assert [k for k, _ in head] == [b"HEDR", b"CNAM", b"SNAM"] + [b"MAST", b"DATA"] * len(masters)
+            assert dict(head)[b"CNAM"] == z("Party1Noodle")
         assert [v for k, v in head if k == b"MAST"] == list(map(z, masters))
         assert [v for k, v in head if k == b"DATA"] == [bytes(8)] * len(masters)
         version, count, next_id = struct.unpack("<fII", dict(head)[b"HEDR"])
@@ -78,12 +89,16 @@ class Plugin:
             kind = group.decode("ascii")
             assert tag == b"GRUP" and size >= 24 and not depth
             assert kind in groups and kind not in found, kind
+            if groups == {"FLST"}:
+                assert raw[pos+16:pos+24] == bytes(8)
             found.add(kind)
             end = pos + size
             assert end <= len(raw)
             pos += 24
             while pos < end:
-                sig, size, flags, fid, *_ = HEADER.unpack_from(raw, pos)
+                sig, size, flags, fid, *revision = HEADER.unpack_from(raw, pos)
+                if groups == {"FLST"}:
+                    assert revision == [0, 131, 0]
                 assert sig == group and not flags and fid >> 24 == len(masters), (sig, hex(fid))
                 assert fid not in used and (fid & MASK) >= 0x800, hex(fid)
                 used.add(fid)
@@ -103,41 +118,202 @@ class Plugin:
         assert next_id == (max(used) & MASK) + 1
 
 
+def verify_actor_index(side, src):
+    """Decode the physical FLST addresses back into the JSON coordinates."""
+    zones = side["zones"]
+    assert zones.keys() == {"step", "interiors", "exteriors"}
+    assert type(zones["step"]) is int and zones["step"] == 4096
+    root_count, cell_count = len(NUMBERS), len(src.lists[0x808])
+    assert len(zones["interiors"]) == cell_count == 386
+    assert len(zones["exteriors"]) == 4035
+    bases = src.lists[0x805] + src.lists[0x806]
+    address = {fid: i for i, fid in enumerate(bases)}
+    ids = list(src.lists)
+    assert ids == sorted(ids) and ids[:root_count] == list(NUMBERS.values())
+    assert ids[root_count:root_count + cell_count] == list(range(0x1000, 0x1000 + cell_count))
+    assert len(ids) == root_count + cell_count + len(zones["exteriors"])
+    worlds, sizes = set(), {False: [], True: []}
+    for i, fid in enumerate(ids[root_count:]):
+        external = i >= cell_count
+        if external:
+            owner, packed = divmod(fid, 65536)
+            assert 1 <= owner <= len(src.lists[0x807])
+            x, y = divmod(packed, 256)
+            key = [owner - 1, x - 128, y - 128]
+            row = zones["exteriors"][i - cell_count]
+            assert len(row) == 4 and row[:3] == key and all(type(n) is int for n in row[:3])
+            worlds.add(owner - 1)
+            members = row[3]
+            name = "ActiveWorld{}X{}Y{}".format(*key).replace("-", "M")
+        else:
+            members = zones["interiors"][i]
+            name = f"ActiveCell{i}"
+        assert src.rows["FLST"][len(STOCK) << 24 | fid][b"EDID"] == z(name), hex(fid)
+        forms = src.lists[fid]
+        assert forms and forms == sorted(set(forms)) and all(n in address for n in forms), hex(fid)
+        assert members == [address[n] for n in forms] and all(type(n) is int for n in members), hex(fid)
+        sizes[external].append(len(forms))
+    assert worlds == set(range(10))
+    assert (max(sizes[False]), sum(sizes[False]), max(sizes[True]), sum(sizes[True])) == (56, 2084, 72, 28214)
+    return dict(worlds=len(worlds), interiors=len(sizes[False]), exteriors=len(sizes[True]),
+                interior_max=max(sizes[False]), exterior_max=max(sizes[True]),
+                interior_memberships=sum(sizes[False]), exterior_memberships=sum(sizes[True]))
+
+
 def assembled(raw):
     side = json.loads(raw["extras_catalog"])
     summary = json.loads(raw["summary"])
-    assert side["schema"] == 2 and side["lists"] == NUMBERS
+    assert type(side["schema"]) is int and side["schema"] == 3 and side["lists"] == NUMBERS
+    assert side["counts"] == COUNTS and all(type(i) is int for d in ("lists", "counts") for i in side[d].values())
     assert sha256(raw["extras"]).hexdigest() == side["esp_sha256"] == summary["matching_catalog"]
     assert sha256(raw["atlas"]).hexdigest() == summary["sha256"]
     assert sha256(raw["zip"]).hexdigest() == side["zip_sha256"]
     with zipfile.ZipFile(io.BytesIO(raw["zip"])) as archive:
         assert archive.namelist() == [SOURCE] and archive.read(SOURCE) == raw["extras"]
     masters = side["masters"]
-    assert masters[0] == "Fallout4.esm" and len(set(masters)) == len(masters)
+    assert masters == side["selected"] == STOCK and not side["light_masters"]
     src = Plugin(raw["extras"], masters, {"FLST"})
     vis = Plugin(raw["atlas"], ["Fallout4.esm", SOURCE], {"FLST", "KYWD", "ARTO", "RFCT"})
-    assert set(src.lists) == set(NUMBERS.values())
     assert set(vis.lists) == {0x810, 0x811, 0x812, *range(0x820, 0x831)}
+    occupied = {7}
     for key, idx in NUMBERS.items():
-        assert src.rows["FLST"][len(masters) << 24 | idx][b"EDID"] == z("ScrapRollExtra" + key.title())
+        prefix = "Actor" if key in ("worlds", "cells") else "ScrapRollExtra"
+        assert src.rows["FLST"][len(masters) << 24 | idx][b"EDID"] == z(prefix + key.title())
         assert len(src.lists[idx]) == side["counts"][key] == len(side[key])
         for i, (rr, fid) in enumerate(zip(side[key], src.lists[idx], strict=True)):
-            assert 0 < rr["form_id"] <= MASK
+            assert type(rr["form_id"]) is int and 0 < rr["form_id"] <= MASK
             assert fid == masters.index(rr["plugin"]) << 24 | rr["form_id"], (key, i, hex(fid))
-        assert len(set(src.lists[idx])) == len(src.lists[idx]), key
+            if key not in KEYS:
+                assert set(rr) == {"plugin", "form_id"}, (key, i)
+        assert src.lists[idx] == sorted(set(src.lists[idx])) and occupied.isdisjoint(src.lists[idx]), key
+        occupied.update(src.lists[idx])
+    src.zone_stats = verify_actor_index(side, src)
     forms = [fid for key in KEYS for fid in src.lists[NUMBERS[key]]]
     assert len(forms) == len(set(forms)) == summary["rows"] == 29666
     assert set(forms).isdisjoint(core.SAFE)
-    assert set(src.lists[0x801]).isdisjoint(forms)
     assert all(len(vis.lists[i]) == len(forms) for i in (0x810, 0x811, 0x812))
     assert side["by_type"] == Counter(r["group"] for k in KEYS for r in side[k])
     assert not any(side["truncated"].values())
     return side, summary, src, vis, forms
 
 
-def check_installed(data, side):
+def actor_placements(inputs):
+    """Resolve winning placed actors from source group ancestry, independent of the generator."""
+    rank = {s.name.casefold(): i for i, s in enumerate(inputs)}
+    placed = {}
+    for source in inputs:
+        def packed(raw_id):
+            owner, local = source.resolve(raw_id)
+            return rank[owner.casefold()] << 24 | local
+
+        with source.file.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            # End offset, enclosing WRLD and enclosing CELL. A group 1 world
+            # also owns the persistent references in its pseudo-cell.
+            stack = [(len(data), None, None)]
+            pos = source.start
+            while stack:
+                end, world, cell = stack[-1]
+                if pos == end:
+                    stack.pop()
+                    continue
+                assert pos + 24 <= end
+                tag, size, flags, raw_id, *_ = HEADER.unpack_from(data, pos)
+                body = pos + 24
+                pos += size if tag == b"GRUP" else size + 24
+                assert body <= pos <= end
+                if tag == b"GRUP":
+                    if raw_id == 0 and U32.pack(flags) not in (b"WRLD", b"CELL"):
+                        continue
+                    if raw_id == 1:
+                        world = packed(flags)
+                    elif raw_id == 6:
+                        cell = packed(flags)
+                    stack.append((pos, world, cell))
+                    pos = body
+                elif tag == b"ACHR":
+                    ref = packed(raw_id)
+                    placed.pop(ref, None)
+                    if flags & 0x20:
+                        continue
+                    fields = dict(catalog.entries(catalog._decode(data, body, pos, flags)))
+                    if b"NAME" not in fields:
+                        continue
+                    base = packed(U32.unpack(fields[b"NAME"])[0])
+                    assert world or cell, hex(ref)
+                    coords = None
+                    if world:
+                        x, y = struct.unpack_from("<2f", fields[b"DATA"])
+                        coords = (math.floor(x / 4096), math.floor(y / 4096))
+                    placed[ref] = (world or cell, coords, base, bool(flags & 0x400))
+    return placed
+
+
+def verify_placements(inputs, src):
+    """Replay each Find lookup, then compare all 3 by 3 unions, including empty centers."""
+    placed = actor_placements(inputs)
+    cells, worlds = (Table(src.lists[i]).positions for i in (0x808, 0x807))
+    bases = set(src.lists[0x805] + src.lists[0x806])
+    rooms, grid = defaultdict(set), defaultdict(set)
+    stats = Counter()
+    for ref, (parent, coords, base, persistent) in placed.items():
+        assert base in bases, (hex(ref), hex(base))
+        if coords is None:
+            rooms[parent].add(base)
+            fid = 0x1000 + cells[parent]
+            stats["interior"] += 1
+            stats["persistent_interiors"] += persistent
+        else:
+            x, y = coords
+            assert -128 <= x < 128 and -128 <= y < 128
+            grid[parent, x, y].add(base)
+            fid = (worlds[parent] + 1) * 65536 + (x + 128) * 256 + y + 128
+            stats["exterior"] += 1
+            stats["persistent_exteriors"] += persistent
+        assert base in src.lists[fid], (hex(ref), hex(base), hex(fid))
+    assert sorted(rooms) == src.lists[0x808] and sorted({w for w, _, _ in grid}) == src.lists[0x807]
+    for parent, forms in rooms.items():
+        assert src.lists[0x1000 + cells[parent]] == sorted(forms), hex(parent)
+
+    # Gather from original grid squares instead of distributing individual
+    # references. Equality also catches extra members from the wrong world.
+    def adjacent(world, x, y):
+        for u in range(max(-128, x - 1), min(128, x + 2)):
+            for v in range(max(-128, y - 1), min(128, y + 2)):
+                yield world, u, v
+
+    centers = {neighbor for key in grid for neighbor in adjacent(*key)}
+    assert len(centers) == len(src.lists) - 9 - len(rooms) == 4035
+    for parent, x, y in centers:
+        forms = set().union(*(grid.get(key, ()) for key in adjacent(parent, x, y)))
+        fid = ((worlds[parent] + 1) << 16) | ((x + 128) << 8) | (y + 128)
+        assert src.lists[fid] == sorted(forms), (hex(parent), x, y, hex(fid))
+    distinct = len({base for _, _, base, _ in placed.values()})
+    assert (len(placed), distinct, len(grid)) == (10391, 2105, 1503)
+    assert stats == dict(interior=4713, exterior=5678, persistent_interiors=660, persistent_exteriors=495)
+    return dict(placements=len(placed), distinct_bases=distinct, occupied_squares=len(grid), **stats)
+
+
+def check_installed(data, side, src):
     """Cross-check metadata against winning game records and actual archive paths."""
     inputs = catalog.sources([data], side["selected"])
+    # Reconstruct the winning actor identities directly from source headers.
+    # The production selector also parses the source records' metadata.
+    kinds = {"NPC_": "actors", "LVLN": "leveled"}
+    winners = {}
+    for source in inputs:
+        for sig, raw_id, flags, _ in catalog.walk(source, kinds, kinds):
+            owner, local = source.resolve(raw_id)
+            identity = (owner.casefold(), local)
+            if not local or identity == ("fallout4.esm", 7):
+                continue
+            if flags & 0x20:
+                winners.pop(identity, None)
+            else:
+                winners[identity] = kinds[sig]
+    for key in kinds.values():
+        assert {identity for identity, k in winners.items() if k == key} == {
+            (r["plugin"].casefold(), r["form_id"]) for r in side[key]}, key
+    coverage = verify_placements(inputs, src)
     meshes = screen.MeshIndex([data], inputs)
     records = catalog.winning_records(inputs)
     bases = {(r.plugin, r.form_id): r for r in records}
@@ -161,6 +337,7 @@ def check_installed(data, side):
             paths.add(model.modl.casefold())
     assert donated == side["display_sources"]
     return dict(masters=len(inputs), paths_present=len(paths), display_donors=len(donated),
+                actor_bases=len(side["actors"]), leveled_bases=len(side["leveled"]), actor_zones=coverage,
                 records_checked=sum(len(side[k]) for k in KEYS), eligible_sources=len(allowed))
 
 
@@ -651,7 +828,8 @@ def main():
         "placeholders": verify_placeholders(),
         "salvage": check_transfers(sim, forms, entries, rows, pickups),
         "lifecycle": lifecycle(sim, forms, rows),
-        "installed": None if options.package_only else check_installed(options.data, side),
+        "actor_zones": src.zone_stats,
+        "installed": None if options.package_only else check_installed(options.data, side, src),
     }
     assert summary["unique_geometries"] == facts["geometry_codes"], "Incorrect packed geometry count"
     assert PATHS.keys().isdisjoint(core.FILES)

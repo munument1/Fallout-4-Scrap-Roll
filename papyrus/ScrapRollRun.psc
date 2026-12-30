@@ -10,6 +10,9 @@ Float[] pathSample
 Float[] socketsX
 Float[] socketsY
 Float[] socketsZ
+Float[] stockX
+Float[] stockY
+Float[] stockZ
 Float[] pivots
 Float[] limits
 Float[] tips
@@ -78,6 +81,7 @@ Float oldScale
 Float oldJump
 Float addedSpeed
 Float cameraSize
+Bool narrowStreet
 Bool vaultSeen
 Bool pathReady
 Bool podHint
@@ -150,6 +154,9 @@ Int personal
 Int[] records
 Float elapsed
 Float stamp
+Float screenSince = -1.0
+Bool revealRequested
+Int viewRestores
 Float startedAt
 Float initialM
 Float volume
@@ -228,6 +235,83 @@ Form[] inboxPins
 String[] inboxTitles
 Form processingPin
 Form[] shellPins
+; An actor uses its own live receipt. IDs 0..255 are course records and
+; 256..383 belong to the local art library. No race or outfit lookup table.
+FormList actorTypes
+FormList actorCatalog
+FormList actorWorlds
+FormList actorCells
+Int actorArea
+Int actorAreaLoads
+Int actorAreaCount
+FormList actorTemplates
+FormList actorLedger
+FormList actorDiscoveries
+ActorValue concealment
+Bool workActors
+Int actorBridge
+Int[] actorGrades
+Float[] actorSizes
+Float[] actorScales
+Actor[] actorSources
+Actor[] actorBodies
+; Only references created by DisplayBody may be disabled or deleted.
+Actor[] actorStandins
+Float[] actorFirstSize
+Int actorRejoins
+Int actorRetries
+Int bodyTest
+Float lastNeed
+Float lastScale
+Int lastRace
+Int traceHead
+Int traceStart
+Int traceEnd
+Float[] tracePosX
+Float[] tracePosY
+Float[] tracePosZ
+Float[] tracePosW
+Float[] tracePosI
+Float[] tracePosJ
+Float[] tracePosK
+String[] actorNames
+Int actorHits
+Int actorMounts
+Int actorScans
+Int actorCandidates
+Int actorMisses
+Int actorReleases
+Int actorSeen
+Int actorLast
+String actorTitle
+Int actorFront
+Int actorBack
+Int[] actorQueue
+Int actorNext
+ActorBase[] actorBases
+Bool[] actorLoose
+Bool[] actorCrouch
+Bool[] actorWeapon
+Float[] bodyYaw
+Float[] bodyX
+Float[] bodyY
+Float[] bodyZ
+Float[] poseW
+Float[] poseX
+Float[] poseY
+Float[] poseZ
+Float[] normalU
+Float[] normalV
+Float[] normalH
+Float[] bodyRise
+Int actorBound
+Int actorCopies
+Int actorStep
+Int actorQuery
+Int actorFallback
+Int actorLive
+Bool actorHidden
+Int[] actorReport
 FormList nativeLots
 Form[] yardLod
 Int[] lotResults
@@ -290,6 +374,19 @@ Function Boot()
     models = LocalForm(0x861) as FormList
     displayEffects = LocalForm(0x862) as FormList
     pinCarrier = LocalForm(0x824)
+    actorTypes = LocalForm(0x863) as FormList
+    actorLedger = LocalForm(0x864) as FormList
+    actorDiscoveries = LocalForm(0x865) as FormList
+    concealment = Game.GetForm(0x2F3) as ActorValue
+    If actorTypes && actorLedger && actorDiscoveries
+        actorBridge = 1
+        If Game.IsPluginInstalled("DLCCoast.esm")
+            Form coastLife = Game.GetFormFromFile(0x57760,"DLCCoast.esm")
+            If coastLife && !actorTypes.HasForm(coastLife)
+                actorTypes.AddForm(coastLife)
+            EndIf
+        EndIf
+    EndIf
     safeList = LocalForm(0x860) as FormList
     helmet = Game.GetFormFromFile(0x800,"ScrapRollCostume.esl")
     veil = Game.GetFormFromFile(0x800,"ScrapRollQuiet.esl") as Perk
@@ -316,6 +413,9 @@ Function Boot()
     socketsX = ScrapRollData.SocketX()
     socketsY = ScrapRollData.SocketY()
     socketsZ = ScrapRollData.SocketZ()
+    stockX = ScrapRollData.SocketX()
+    stockY = ScrapRollData.SocketY()
+    stockZ = ScrapRollData.SocketZ()
     mounts = ScrapRollData.Mounts()
     mountsB = ScrapRollData.MountsB()
     tips = ScrapRollData.Tips()
@@ -392,6 +492,8 @@ Event OnTimer(Int id)
         Supervise(generation)
     ElseIf id == 10 && phase == 6 && live
         Salvage(generation)
+    ElseIf id == 13 && phase == 6 && actorBridge > 0 && mapLevel == 0 && !workActors
+        SearchActors(generation)
     ElseIf id == 12 && phase == 6
         UpdateClock(generation)
     EndIf
@@ -1234,6 +1336,9 @@ Function Menu()
 EndFunction
 
 Int Function TagOf(Int id)
+    If id >= 384
+        Return 0
+    EndIf
     If id >= 256
         Return sourceLabel[id-256].GetFormID()
     EndIf
@@ -1244,6 +1349,9 @@ Int Function TagOf(Int id)
 EndFunction
 
 Int Function TierOf(Int id)
+    If id >= 384
+        Return actorGrades[id%64]
+    EndIf
     If id >= 256
         Return shelfTier[id-256]
     EndIf
@@ -1254,6 +1362,9 @@ Int Function TierOf(Int id)
 EndFunction
 
 Float Function Longness(Int id)
+    If id >= 384
+        Return 0.55
+    EndIf
     If id >= 256
         Return prominence[id-256]
     EndIf
@@ -1264,6 +1375,9 @@ Float Function Longness(Int id)
 EndFunction
 
 Float Function HeightOf(Int id)
+    If id >= 384
+        Return 0.0
+    EndIf
     If id >= 256
         Return bottom[id-256]
     EndIf
@@ -1274,6 +1388,9 @@ Float Function HeightOf(Int id)
 EndFunction
 
 Float Function SpanOf(Int id)
+    If id >= 384
+        Return actorSizes[id%64]
+    EndIf
     If id >= 256
         Return outside[id-256]
     EndIf
@@ -1284,6 +1401,9 @@ Float Function SpanOf(Int id)
 EndFunction
 
 Float Function ScaleOf(Int id)
+    If id >= 384
+        Return 1.0
+    EndIf
     If id >= 256
         Return localScale[id-256]
     EndIf
@@ -1474,7 +1594,11 @@ Function RecenterView()
     EndIf
     If steeringActive
         ReleasePedals()
-        pilot.SetAngle(10.0,0.0,steering[0])
+        If narrowStreet && diameter >= 1.4
+            pilot.SetAngle(18.0,0.0,steering[0])
+        Else
+            pilot.SetAngle(10.0,0.0,steering[0])
+        EndIf
     EndIf
     workView = true
     Int born = generation
@@ -1490,6 +1614,12 @@ Function RecenterView()
         Game.ForceThirdPerson()
         If !abort && phase == 6 && born == generation
             Game.UpdateThirdPerson()
+            If narrowStreet && diameter >= 1.4 && steeringActive
+                Utility.Wait(0.18)
+                If !abort && phase == 6 && born == generation
+                    pilot.SetAngle(18.0,0.0,steering[0])
+                EndIf
+            EndIf
             Hint("View reset. Hold F7 to escape.")
         EndIf
     EndIf
@@ -1540,6 +1670,12 @@ Function Tune(Bool force)
     Float speed = 41.0 + 3.05*radius
     If speed > 1090.0
         speed = 1090.0
+    EndIf
+    If narrowStreet && radius > 40.0
+        ; City gates have little room behind the pilot. Use a steeper orbit.
+        zoom = 108.0+radius*8.50
+        vertical = 39.0+radius*3.16
+        side = 0.0
     EndIf
     If indoor && !yard
         If zoom > 235
@@ -1708,6 +1844,59 @@ Function ResetBoard()
     cameraSize = 0
     pieces = new ObjectReference[20]
     shellPins = new Form[20]
+    actorGrades = new Int[64]
+    actorSizes = new Float[64]
+    actorScales = new Float[64]
+    actorBases = new ActorBase[64]
+    actorLoose = new Bool[64]
+    actorCrouch = new Bool[64]
+    actorWeapon = new Bool[64]
+    bodyYaw = new Float[64]
+    bodyX = new Float[64]
+    bodyY = new Float[64]
+    bodyZ = new Float[64]
+    poseW = new Float[64]
+    poseX = new Float[64]
+    poseY = new Float[64]
+    poseZ = new Float[64]
+    normalU = new Float[64]
+    normalV = new Float[64]
+    normalH = new Float[64]
+    bodyRise = new Float[64]
+    actorBound = 0
+    actorCopies = 0
+    actorStep = 0
+    actorQuery = 0
+    actorFallback = 0
+    actorLive = 0
+    actorHidden = false
+    actorSources = new Actor[64]
+    actorBodies = new Actor[64]
+    actorStandins = new Actor[64]
+    actorFirstSize = new Float[64]
+    actorRejoins = 0
+    actorRetries = 0
+    tracePosX = new Float[64]
+    tracePosY = new Float[64]
+    tracePosZ = new Float[64]
+    tracePosW = new Float[64]
+    tracePosI = new Float[64]
+    tracePosJ = new Float[64]
+    tracePosK = new Float[64]
+    actorNames = new String[64]
+    actorQueue = new Int[8]
+    actorFront = 0
+    actorBack = 0
+    actorNext = 0
+    actorHits = 0
+    actorMounts = 0
+    actorScans = 0
+    actorCandidates = 0
+    actorMisses = 0
+    actorReleases = 0
+    actorSeen = 0
+    actorLast = 0
+    actorTitle = ""
     propEffects = new VisualEffect[16]
     heldEffects = new VisualEffect[20]
     activeEffects = 0
@@ -1908,6 +2097,9 @@ Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
     Else
         Return false
     EndIf
+    If screenSince >= 0.0
+        Return true
+    EndIf
     ; Papyrus can complete a release before an earlier short press runs.
     ; Count each key separately so typing W never consumes an A or D edge.
     Float[] wheel = steering
@@ -2062,8 +2254,13 @@ Function StartRolling()
     emergency = false
     refreshing = false
     busy = false
+    traceStart = 0
+    traceEnd = 0
+    traceHead = 0
     phase = 6
     SetSteering(true)
+    screenSince = -1.0
+    revealRequested = false
     stamp = Utility.GetCurrentRealTime()
     lastMove = stamp
     lastService = stamp
@@ -2079,6 +2276,9 @@ Function StartRolling()
     StartTimer(0.07,8)
     StartTimer(0.2,9)
     StartTimer(0.015,12)
+    If actorBridge > 0 && mapLevel == 0
+        StartTimer(0.13,13)
+    EndIf
     If live
         StartTimer(0.14,10)
     EndIf
@@ -2366,6 +2566,7 @@ Bool Function ReadyField(Bool routed)
     EndIf
     focusHeight = nextFocus
     indoor = activeCell && activeCell.IsInterior()
+    narrowStreet = activeWorld && !yard && (activeWorld == Game.GetForm(0x54BD5) || activeWorld == ScrapRollRoutes.Lookup(0xB0F,1))
     If !CheckEvents(true)
         Debug.Notification("Round stopped. Stadium triggers are still active.")
         Return false
@@ -2390,6 +2591,9 @@ Bool Function ReadyField(Bool routed)
         Game.ForceThirdPerson()
         Utility.Wait(0.25)
         Game.UpdateThirdPerson()
+        If narrowStreet && diameter >= 1.4 && !abort
+            pilot.SetAngle(18.0,0.0,pilot.GetAngleZ())
+        EndIf
     EndIf
     AnchorView()
     If !BuildOrb() || !drive
@@ -2550,6 +2754,9 @@ Bool Function BuildOrb()
                 If WearStep(kept[n],age[n]) < 3
                     Mount(n,kept[n])
                 Else
+                    If kept[n] >= 384
+                        ReleaseBody(kept[n],true)
+                    EndIf
                     kept[n] = -1
                     shellPins[n] = None
                     shellCount -= 1
@@ -3219,6 +3426,856 @@ Function CloseLots(Bool forget)
 EndFunction
 
 ; Use the entire swept path so a tiny collectible cannot fall between polling frames.
+; Keep an exact first contact. In a crowd, look for a nearby clear point
+; on the same surface. This translates the feet without changing the pose.
+Float Function NearestBody(Int ix, Float x, Float y, Float z)
+    Float alignment = -1.0
+    Int n = 0
+    While n < actorBases.Length
+        If n != ix && actorBases[n]
+            Float dot = normalU[n]*x + normalV[n]*y + normalH[n]*z
+            If dot > alignment
+                alignment = dot
+            EndIf
+        EndIf
+        n += 1
+    EndWhile
+    Return alignment
+EndFunction
+
+Function SpaceBody(Int ix, Float x, Float y, Float z)
+    normalU[ix] = x
+    normalV[ix] = y
+    normalH[ix] = z
+    Float nearest = NearestBody(ix,x,y,z)
+    If nearest < 0.82
+        Return
+    EndIf
+    Float flat = Math.Sqrt(x*x + y*y)
+    Float tx = 1.0
+    Float ty = 0.0
+    If flat > 0.0001
+        tx = -y/flat
+        ty = x/flat
+    EndIf
+    Int n = 0
+    While n < 8 && nearest >= 0.82
+        Float angle = 135.0*n + 180.0*(ix%2)
+        Float along = Math.Cos(angle)*0.6614378
+        Float across = Math.Sin(angle)*0.6614378
+        Float a = 0.75*x + tx*along - ty*z*across
+        Float b = 0.75*y + ty*along + tx*z*across
+        Float c = 0.75*z + (x*ty-y*tx)*across
+        Float proximity = NearestBody(ix,a,b,c)
+        If proximity < nearest
+            nearest = proximity
+            normalU[ix] = a
+            normalV[ix] = b
+            normalH[ix] = c
+        EndIf
+        n += 1
+    EndWhile
+EndFunction
+
+; Save the point of contact in ball space. No actor ever needs to run to
+; the ball's original position. The same local frame survives a map change.
+Function RecordBody(Int ix, Float x, Float y, Float z, Float high, Float thick, Float[] sample)
+    Float w = sample[3]
+    Float i = sample[4]
+    Float j = sample[5]
+    Float k = sample[6]
+    If w == 0 && i == 0 && j == 0 && k == 0
+        w = 1.0
+    EndIf
+    poseW[ix] = w
+    poseX[ix] = -i
+    poseY[ix] = -j
+    poseZ[ix] = -k
+    Float u = x-sample[0]
+    Float v = y-sample[1]
+    Float fit = radius*1.04/actorSizes[ix]
+    If fit > 1.0
+        fit = 1.0
+    EndIf
+    Float middle = high*0.50
+    Float expose = thick*0.52*fit
+    If high < actorSizes[ix]*0.68
+        ; Crawlers carry most of their volume close to their legs.
+        middle = high*0.32
+        expose = 0.0
+    EndIf
+    Float h = z+middle-sample[2]
+    Float extent = Math.Sqrt(u*u+v*v+h*h)
+    ; Clip the body center to the surface. Keep its own upright, crawling
+    ; or leaning orientation, even at the underside of the rolling ball.
+    If extent < radius*0.22
+        u = stepX
+        v = stepY
+        h = 0.23
+        extent = Math.Sqrt(u*u+v*v+h*h)
+    EndIf
+    u /= extent
+    v /= extent
+    h /= extent
+    Float a = (1.0-2.0*(j*j+k*k))*u + 2.0*((i*j+w*k)*v+(i*k-w*j)*h)
+    Float b = (1.0-2.0*(i*i+k*k))*v + 2.0*((i*j-w*k)*u+(j*k+w*i)*h)
+    Float c = (1.0-2.0*(i*i+j*j))*h + 2.0*((i*k+w*j)*u+(j*k-w*i)*v)
+    SpaceBody(ix,a,b,c)
+    Float f = 1.0+expose/radius
+    Float foot = middle*fit/radius
+    bodyX[ix] = normalU[ix]*f-2.0*(i*k-w*j)*foot
+    bodyY[ix] = normalV[ix]*f-2.0*(j*k+w*i)*foot
+    bodyZ[ix] = normalH[ix]*f-(1.0-2.0*(i*i+j*j))*foot
+    ; Ground response belongs to the occupied contact, independent of the
+    ; numbered storage slot. Keep broad, flexible bodies below rigid poles.
+    Float bodyReach = (expose+fit*(thick+Math.Abs(h)*(0.5*high-thick)))/radius
+    If bodyReach > 0.46
+        bodyReach = 0.46
+    ElseIf bodyReach < 0.04
+        bodyReach = 0.04
+    EndIf
+    bodyRise[ix] = bodyReach
+EndFunction
+
+; Created actors can follow a parent directly. A reference authored in a
+; cell needs a created display actor. Use that individual's resolved base
+; and equipment. Inventory changes below only ever target our new actor.
+Function DiscardStandin(Int ix)
+    Actor own = actorStandins[ix]
+    actorStandins[ix] = None
+    If own && own != pilot && own != actorSources[ix] && !own.IsDeleted() && own.IsCreated()
+        Destroy(own)
+    EndIf
+EndFunction
+
+Actor Function DisplayBody(Int ix)
+    Actor source = actorSources[ix]
+    Actor model = actorStandins[ix]
+    If model && (model.IsDeleted() || model == pilot || model == source)
+        actorStandins[ix] = None
+        model = None
+    EndIf
+    If !model && ScrapRollDrive.CanRide(source,pilot)
+        ; Never move the original reference or change its outfit.
+        actorLoose[ix] = source.SetRestrained(true)
+        If actorLedger.HasForm(source)
+            source.SetAlpha(1.0,false)
+        EndIf
+        actorLive += 1
+        Return source
+    EndIf
+    ActorBase visualBase = actorBases[ix]
+    If !visualBase
+        Return None
+    EndIf
+    Bool reused = model != None
+    If reused
+        ; Only move the visual we created. Never teleport the world actor.
+        model.MoveTo(pilot,0.0,0.0,0.0,false)
+    Else
+        model = pilot.PlaceAtMe(visualBase,1,false,true,true) as Actor
+        If !model || model == pilot || model == source || !model.IsCreated()
+            Return None
+        EndIf
+        actorStandins[ix] = model
+        model.SetGhost(true)
+        model.BlockActivation(true,true)
+        model.SetNotShowOnStealthMeter(true)
+        model.SetHeadTracking(false)
+        model.SetRestrained(true)
+    EndIf
+    actorBodies[ix] = model
+    model.SetAngle(0.0,0.0,bodyYaw[ix])
+    If !reused
+        Float originalScale = model.GetScale()
+        If originalScale > 0.001
+            model.SetScale(actorScales[ix]/originalScale)
+        EndIf
+    EndIf
+    model.EnableNoWait(false)
+    Int guard = 0
+    While !model.Is3DLoaded() && guard < 56 && !abort
+        Utility.Wait(0.025)
+        guard += 1
+    EndWhile
+    If !model.Is3DLoaded() || abort
+        DiscardStandin(ix)
+        actorBodies[ix] = None
+        Return None
+    EndIf
+    model.SetRestrained(true)
+    model.SetAlpha(0.0,false)
+    If !reused
+        ScrapRollDrive.MatchOutfit(source,model,pilot,actorBodies,ix)
+        If abort || actorBodies[ix] != model
+            Return None
+        EndIf
+    EndIf
+    If actorCrouch[ix]
+        model.StartSneaking()
+    EndIf
+    If actorWeapon[ix]
+        model.DrawWeapon()
+    EndIf
+    If reused
+        actorRejoins += 1
+    Else
+        actorCopies += 1
+    EndIf
+    Return model
+EndFunction
+
+ObjectReference Function SeatBody(Int item)
+    Int ix = item%64
+    actorStep = 1
+    Actor model = DisplayBody(ix)
+    actorStep = 2
+    If !model
+        actorMisses += 1
+        Return None
+    EndIf
+    actorBodies[ix] = model
+    ; A dedicated parent must own a REF_ATTACH_NODE. Its first child fixes
+    ; the basis at the actor's real feet with no change of posture or yaw.
+    ObjectReference holder = ScrapRollDrive.BodyPivot(model,LocalForm(0x825))
+    actorStep = 4
+    If !holder || !holder.Is3DLoaded() || abort || !pivotRoot
+        Destroy(holder)
+        ReleaseBody(item,false)
+        actorMisses += 1
+        Return None
+    EndIf
+    actorStep = 6
+    Float[] q = new Float[22]
+    q[18] = poseW[ix]
+    q[19] = poseX[ix]
+    q[20] = poseY[ix]
+    q[21] = poseZ[ix]
+    ScrapRollDrive.FitBody(model,holder,pivotRoot,q,pivotRadius*bodyX[ix],pivotRadius*bodyY[ix],pivotRadius*bodyZ[ix])
+    actorStep = 8
+    Return holder
+EndFunction
+
+Function ConfirmBody(Int item)
+    Int ix = item%64
+    Actor source = actorSources[ix]
+    If source
+        actorBound = source.GetFormID()
+        If !actorLedger.HasForm(source)
+            actorLedger.AddForm(source)
+        EndIf
+    EndIf
+    If source != actorBodies[ix]
+        If source && !source.IsDeleted()
+            source.SetAlpha(0.0,false)
+            actorHidden = true
+        EndIf
+        actorBodies[ix].SetAlpha(1.0,false)
+    EndIf
+    actorStep = 9
+    actorMounts += 1
+EndFunction
+
+Function ReleaseBody(Int item, Bool forget)
+    If item < 384 || !actorBodies
+        Return
+    EndIf
+    Int ix = item%64
+    Actor model = actorBodies[ix]
+    Actor source = actorSources[ix]
+    If model && model != pilot
+        If model == source
+            ; Deleting the small parent releases the render attachment.
+            ; Retain the receipt and the current region's collection ledger.
+            If actorLoose[ix]
+                source.SetRestrained(false)
+            EndIf
+            actorLoose[ix] = false
+            If actorLedger.HasForm(source) && !source.IsDeleted()
+                source.SetAlpha(0.0,false)
+                actorHidden = true
+            EndIf
+        ElseIf model == actorStandins[ix] && !model.IsDeleted()
+            model.SetAlpha(0.0,false)
+            model.DisableNoWait(false)
+        EndIf
+        actorBodies[ix] = None
+        actorReleases += 1
+    EndIf
+    If forget
+        If actorStandins[ix]
+            DiscardStandin(ix)
+        EndIf
+        If source && !actorLedger.HasForm(source) && !source.IsDeleted()
+            ; Already smaller than the exposed shell, still a single pickup.
+            actorLedger.AddForm(source)
+            source.SetAlpha(0.0,false)
+            actorHidden = true
+        EndIf
+        actorSources[ix] = None
+        actorBases[ix] = None
+        actorNames[ix] = ""
+    EndIf
+EndFunction
+
+Function ClearActors(Bool forget)
+    If actorBridge == 0 || !actorSources
+        Return
+    EndIf
+    ; Only unaccepted contacts belong to the departing cell. Score entries
+    ; and retained bodies continue through doors, rescues and F8 trips.
+    While actorFront != actorBack
+        Int ix = actorQueue[actorFront]%64
+        actorFront = (actorFront+1)%actorQueue.Length
+        actorSources[ix] = None
+        actorBases[ix] = None
+        actorNames[ix] = ""
+    EndWhile
+    If forget
+        If actorSeen > 0
+            Int n = actorLedger.GetSize()
+            While n > 0
+                n -= 1
+                Actor old = actorLedger.GetAt(n) as Actor
+                If old && old != pilot && !old.IsDeleted()
+                    old.SetAlpha(1.0,false)
+                EndIf
+            EndWhile
+            actorLedger.Revert()
+        EndIf
+        If actorScans > 0
+            actorDiscoveries.Revert()
+        EndIf
+        Int k = 0
+        While k < actorStandins.Length
+            If actorStandins[k]
+                DiscardStandin(k)
+            EndIf
+            k += 1
+        EndWhile
+        actorSources = None
+        actorBases = None
+        actorBodies = None
+        actorStandins = None
+    EndIf
+EndFunction
+
+; Diagnostic snapshot read by the offline gameplay tests.
+Function InspectActors()
+    Int[] snapshot = new Int[15]
+    snapshot[0] = actorScans
+    snapshot[1] = actorCandidates
+    snapshot[2] = actorSeen
+    snapshot[3] = actorMounts
+    snapshot[4] = actorMisses
+    snapshot[5] = lost
+    snapshot[7] = actorLive
+    snapshot[8] = actorCopies
+    snapshot[9] = actorStep
+    snapshot[10] = actorLast
+    snapshot[12] = actorReleases
+    snapshot[13] = actorBound
+    snapshot[14] = actorFallback
+    Int n = 0
+    If actorBodies
+        While n < actorBodies.Length
+            If actorBodies[n]
+                snapshot[6] += 1
+            EndIf
+            n += 1
+        EndWhile
+    EndIf
+    actorReport = snapshot
+EndFunction
+
+; Body dimensions are measured on the actual live reference. Head, legs
+; and equipment are not inferred from the name. Stock gates distinguish
+; the two small creatures whose longest game bounds are both 64 units.
+Float Function BodyGate(Int raceID, Float extent, Float scale)
+    Float need
+    If raceID == 0x4716C
+        need = 0.92
+    ElseIf raceID == 0x1D810
+        need = 1.72
+    ElseIf raceID == 0x13746
+        need = 2.90
+    Else
+        Return extent*2.90*scale/128.0
+    EndIf
+    ; NAM6/NAM4 roll a fresh natural size for each stock creature.
+    ; Only exceptional scales move it off the advertised starting tier.
+    If raceID == 0x4716C && scale >= 0.49999 && scale <= 1.15001
+        Return need
+    ElseIf raceID == 0x1D810 && scale >= 0.89999 && scale <= 1.20001
+        Return need
+    ElseIf raceID == 0x13746 && scale >= 0.90 && scale <= 1.10
+        Return need
+    EndIf
+    Return need*scale
+EndFunction
+
+; Distance between a swept sphere and a capsule along the main body axis.
+; Clamp a horizontal sweep first, then test the vertical interval at contact.
+Bool Function BodyHit(Float sx, Float sy, Float sz, Float ex, Float ey, Float ez, Float x, Float y, Float z, Float halfWidth, Float height, Float rad)
+    Float dx = ex-sx
+    Float dy = ey-sy
+    Float dz = ez-sz
+    Float basex = x-sx
+    Float basey = y-sy
+    Float t = 0.0
+    Float d2 = dx*dx+dy*dy
+    If d2 > 0.001
+        t = (basex*dx+basey*dy)/d2
+    ElseIf Math.Abs(dz) > 0.01
+        t = (z+height*0.5-sz)/dz
+    EndIf
+    If t < 0.0
+        t = 0.0
+    ElseIf t > 1.0
+        t = 1.0
+    EndIf
+    Float ax = basex-dx*t
+    Float ay = basey-dy*t
+    Float az = sz+dz*t-z
+    Float cap = halfWidth
+    If cap > height*0.5
+        cap = height*0.5
+    EndIf
+    If az < cap
+        az -= cap
+    ElseIf az > height-cap
+        az -= height-cap
+    Else
+        az = 0.0
+    EndIf
+    Float touching = rad+halfWidth
+    If ax*ax+ay*ay+az*az <= touching*touching
+        Return true
+    EndIf
+    ; A descending ball can miss at the horizontal minimum and graze the
+    ; upper cap just after it. The opposite holds for a rising ball.
+    If az == 0.0 || Math.Abs(dz) < 0.0001
+        Return false
+    EndIf
+    Float endcap = z+cap-sz
+    If az > 0.0
+        endcap = z+height-cap-sz
+    EndIf
+    t = (basex*dx+basey*dy+endcap*dz)/(d2+dz*dz)
+    If t < 0.0
+        t = 0.0
+    ElseIf t > 1.0
+        t = 1.0
+    EndIf
+    ax = basex-dx*t
+    ay = basey-dy*t
+    az = endcap-dz*t
+    Return ax*ax+ay*ay+az*az <= touching*touching
+EndFunction
+
+; Detect actors independently of the scenery worker. Publish only complete
+; receipts. ScanField remains the sole writer of the score ring.
+; Store only moving samples. A later discovery pass can follow the turn actually
+; driven instead of testing a chord across a building or using delivery-time yaw.
+Function TraceRoll()
+    Int n = traceHead%64
+    If traceHead > 0
+        Int prev = (traceHead-1)%64
+        Float dx = rx-tracePosX[prev]
+        Float dy = ry-tracePosY[prev]
+        Float dz = rz-tracePosZ[prev]
+        If dx*dx+dy*dy+dz*dz < 0.2
+            Return
+        EndIf
+    EndIf
+    tracePosX[n] = rx
+    tracePosY[n] = ry
+    tracePosZ[n] = rz
+    tracePosW[n] = pathSample[18]
+    tracePosI[n] = pathSample[19]
+    tracePosJ[n] = pathSample[20]
+    tracePosK[n] = pathSample[21]
+    traceHead += 1
+EndFunction
+
+Float[] Function BodyFrame(Float x, Float y, Float z, Float wide, Float high, Float x0, Float y0, Float z0, Float x1, Float y1, Float z1)
+    Int last = traceEnd
+    If workActors && traceHead > last
+        last = traceHead
+    EndIf
+    Int n = traceStart
+    Float r = radius
+    Float[] sample
+    If last <= 0
+        If BodyHit(x0,y0,z0,x1,y1,z1,x,y,z,wide,high,r)
+            sample = new Float[7]
+            sample[0] = x1
+            sample[1] = y1
+            sample[2] = z1
+            sample[3] = pathSample[18]
+            sample[4] = pathSample[19]
+            sample[5] = pathSample[20]
+            sample[6] = pathSample[21]
+        EndIf
+        Return sample
+    EndIf
+    If n < 1
+        n = 1
+    EndIf
+    If n < traceHead-61
+        n = traceHead-61
+    EndIf
+    While n <= last
+        Int a = (n-1)%64
+        Int b = n%64
+        If n == last
+            b = a
+        EndIf
+        Float sx = tracePosX[a]
+        Float sy = tracePosY[a]
+        Float sz = tracePosZ[a]
+        Float ex = tracePosX[b]
+        Float ey = tracePosY[b]
+        Float ez = tracePosZ[b]
+        If (ex-sx)*(ex-sx)+(ey-sy)*(ey-sy)+(ez-sz)*(ez-sz) > 16777216.0
+            sx = ex
+            sy = ey
+            sz = ez
+            a = b
+        EndIf
+        Float bodyBroad = r+wide
+        If (sx >= x-bodyBroad || ex >= x-bodyBroad) && (sx <= x+bodyBroad || ex <= x+bodyBroad) && (sy >= y-bodyBroad || ey >= y-bodyBroad) && (sy <= y+bodyBroad || ey <= y+bodyBroad) && BodyHit(sx,sy,sz,ex,ey,ez,x,y,z,wide,high,r)
+            Float t = 0.0
+            If a != b && !BodyHit(sx,sy,sz,sx,sy,sz,x,y,z,wide,high,r)
+                Float lo = 0.0
+                t = 1.0
+                Int k = 0
+                While k < 7
+                    Float m = (lo+t)*0.5
+                    If BodyHit(sx,sy,sz,sx+(ex-sx)*m,sy+(ey-sy)*m,sz+(ez-sz)*m,x,y,z,wide,high,r)
+                        t = m
+                    Else
+                        lo = m
+                    EndIf
+                    k += 1
+                EndWhile
+            EndIf
+            sample = new Float[7]
+            sample[0] = sx+(ex-sx)*t
+            sample[1] = sy+(ey-sy)*t
+            sample[2] = sz+(ez-sz)*t
+            Float s = 1.0-t
+            If tracePosW[a]*tracePosW[b]+tracePosI[a]*tracePosI[b]+tracePosJ[a]*tracePosJ[b]+tracePosK[a]*tracePosK[b] < 0
+                t = -t
+            EndIf
+            Float w = s*tracePosW[a]+t*tracePosW[b]
+            Float qx = s*tracePosI[a]+t*tracePosI[b]
+            Float qy = s*tracePosJ[a]+t*tracePosJ[b]
+            Float qz = s*tracePosK[a]+t*tracePosK[b]
+            Float len = Math.Sqrt(w*w+qx*qx+qy*qy+qz*qz)
+            If len > 0.0001
+                sample[3] = w/len
+                sample[4] = qx/len
+                sample[5] = qy/len
+                sample[6] = qz/len
+            Else
+                sample[3] = 1.0
+            EndIf
+            Return sample
+        EndIf
+        If n+1 >= last
+            Return None
+        EndIf
+        n += 1
+    EndWhile
+    Return None
+EndFunction
+
+Function TestBody(Actor body, Int id, Float x0, Float y0, Float z0, Float x1, Float y1, Float z1)
+    If !body || body == pilot || actorSources.Find(body) >= 0 || actorBodies.Find(body) >= 0 || actorLedger.HasForm(body)
+        Return
+    EndIf
+    Float[] m = ScrapRollDrive.ReadBody(body,concealment)
+    If !m
+        Return
+    EndIf
+    actorCandidates += 1
+    Float scale = m[0]
+    Float w = m[1]
+    Float d = m[2]
+    Float h = m[3]
+    Race species = body.GetRace()
+    Int raceID = 0
+    If species
+        raceID = species.GetFormID()
+    EndIf
+    If w <= 0 || d <= 0 || h <= 0
+        ; Dynamic and leveled bases may have zero-sized OBND records.
+        w = 44.0
+        d = 28.0
+        h = 128.0
+        If raceID == 0x4716C || raceID == 0x1D810
+            w = 32.0
+            d = 64.0
+            h = 35.0
+        EndIf
+    EndIf
+    Float extent = w
+    If extent < d
+        extent = d
+    EndIf
+    If extent < h
+        extent = h
+    EndIf
+    Float need = BodyGate(raceID,extent,scale)
+    lastNeed = need
+    lastScale = scale
+    lastRace = raceID
+    bodyTest = 1
+    If need > diameter + 0.00001
+        Return
+    EndIf
+    Float x = m[4]
+    Float y = m[5]
+    Float z = m[6]
+    Float width = (w+d)*scale*0.25
+    Float tall = h*scale
+    If m[7] > 0.5
+        tall = width*1.2
+        width = extent*scale*0.4
+    EndIf
+    bodyTest = 2
+    Float[] sample = BodyFrame(x,y,z,width,tall,x0,y0,z0,x1,y1,z1)
+    If !sample
+        Return
+    EndIf
+    bodyTest = 3
+    String title = body.GetDisplayName()
+    If title == ""
+        ActorBase base = body.GetLeveledActorBase()
+        If base
+            title = base.GetName()
+        EndIf
+        If title == "" && species
+            title = species.GetName()
+        EndIf
+        If title == ""
+            title = "Actor"
+        EndIf
+    EndIf
+    Int sourceID = body.GetFormID()
+    ActorBase shape = body.GetLeveledActorBase()
+    If !shape
+        shape = body.GetActorBase()
+    EndIf
+    If !shape
+        Return
+    EndIf
+    Float facing = body.GetAngleZ()
+    Bool crouching = body.IsSneaking()
+    Bool armedNow = body.IsWeaponDrawn()
+    If generation != id || phase != 6 || !AcceptingContacts() || (actorBack+1)%actorQueue.Length == actorFront
+        Return
+    EndIf
+    Int index = 0
+    While index < actorSources.Length && actorBases[actorNext]
+        actorNext = (actorNext+1)%actorSources.Length
+        index += 1
+    EndWhile
+    If index == actorSources.Length
+        Return
+    EndIf
+    Int t = 0
+    While t < grade && gates[t+1] <= need+0.00001
+        t += 1
+    EndWhile
+    actorSizes[actorNext] = extent*scale
+    actorFirstSize[actorNext] = diameter
+    RecordBody(actorNext,x,y,z,tall,width,sample)
+    actorBases[actorNext] = shape
+    actorCrouch[actorNext] = crouching
+    actorWeapon[actorNext] = armedNow
+    bodyYaw[actorNext] = facing
+    actorSources[actorNext] = body
+    actorScales[actorNext] = scale
+    actorGrades[actorNext] = t
+    actorNames[actorNext] = title
+    actorLast = sourceID
+    actorQueue[actorBack] = actorNext+384
+    actorBack = (actorBack+1)%actorQueue.Length
+    actorNext = (actorNext+1)%actorSources.Length
+    actorSeen += 1
+    bodyTest = 4
+EndFunction
+
+; The generated lists include the eight neighboring exterior cells so actors
+; on the other side of a grid seam are visible before the ball crosses it.
+Int Function WorldActorKey(Int worldIndex, Float x, Float y)
+    If worldIndex < 0 || worldIndex >= 254
+        Return 0
+    EndIf
+    Int bx = Math.Floor(x/4096.0)
+    Int by = Math.Floor(y/4096.0)
+    If bx < -128 || bx > 127 || by < -128 || by > 127
+        Return 0
+    EndIf
+    Return (worldIndex+1)*65536+(bx+128)*256+by+128
+EndFunction
+
+Int Function CellActorKey(Int cellIndex)
+    If cellIndex < 0 || cellIndex >= 0xF000
+        Return 0
+    EndIf
+    Return 0x1000+cellIndex
+EndFunction
+
+Function SearchActors(Int id)
+    workActors = true
+    Int worldIndex = -1
+    Int cellIndex = -1
+    FormList candidates
+    If indoor && activeCell && actorCells
+        cellIndex = actorCells.Find(activeCell)
+    ElseIf activeWorld && actorWorlds
+        worldIndex = actorWorlds.Find(activeWorld)
+    EndIf
+    actorArea = -1
+    actorAreaCount = 0
+    Float x0 = rx
+    Float y0 = ry
+    Float z0 = rz
+    While id == generation && phase == 6 && mapLevel == 0
+        Float x1 = rx
+        Float y1 = ry
+        Float z1 = rz
+        Float extent = Math.Sqrt((x1-x0)*(x1-x0)+(y1-y0)*(y1-y0)+(z1-z0)*(z1-z0))
+        Bool resetTrace = extent > 4096.0
+        If resetTrace
+            x0 = x1
+            y0 = y1
+            z0 = z1
+            extent = 0.0
+        EndIf
+        If orb && !abort && !confirmExit
+            traceStart = traceEnd
+            traceEnd = traceHead
+            If resetTrace
+                traceStart = traceEnd
+            EndIf
+            Float search = radius+extent+160.0+80.0*diameter
+            ; Some actors only advertise the keyword on their race.
+            ObjectReference[] found
+            Int queryKey = 0
+            If yard && actorCatalog
+                ; The isolated training floor has no placed actors.
+                queryKey = 0x805
+            ElseIf worldIndex >= 0
+                queryKey = WorldActorKey(worldIndex,x1,y1)
+            ElseIf cellIndex >= 0
+                queryKey = CellActorKey(cellIndex)
+            EndIf
+            If queryKey != actorArea
+                actorArea = queryKey
+                actorAreaCount = 0
+                candidates = None
+                If queryKey > 0
+                    candidates = SourceTable(queryKey)
+                    actorAreaLoads += 1
+                    If candidates
+                        actorAreaCount = candidates.GetSize()
+                    EndIf
+                EndIf
+            EndIf
+            If candidates && actorAreaCount > 0
+                found = orb.FindAllReferencesOfType(candidates,search)
+            Else
+                Int family = actorScans%3
+                If family == 2
+                    family = 4
+                EndIf
+                Form match = actorTypes.GetAt(family)
+                found = orb.FindAllReferencesWithKeyword(match,search)
+            EndIf
+            ObjectReference[] primary = found
+            Int n = 0
+            If found
+                actorQuery += found.Length
+                While n < found.Length && id == generation && phase == 6 && (actorBack+1)%actorQueue.Length != actorFront
+                    TestBody(found[n] as Actor,id,x0,y0,z0,x1,y1,z1)
+                    n += 1
+                EndWhile
+            EndIf
+            If ((yard && actorTemplates && actorScans%4 == 1) || (!yard && candidates && actorScans%3 == 1)) && id == generation && phase == 6
+                If yard
+                    found = orb.FindAllReferencesOfType(actorTemplates,search)
+                Else
+                    Int kind = (actorScans/3)%3
+                    If kind == 2
+                        kind = 4
+                    EndIf
+                    found = orb.FindAllReferencesWithKeyword(actorTypes.GetAt(kind),search)
+                EndIf
+                n = 0
+                While found && n < found.Length && id == generation && phase == 6
+                    If !primary || primary.Find(found[n]) < 0
+                        TestBody(found[n] as Actor,id,x0,y0,z0,x1,y1,z1)
+                    EndIf
+                    n += 1
+                EndWhile
+            EndIf
+            ; New races can lack all stock keywords. Sample a different
+            ; leading-edge point each pass, then remember their bases.
+            If id == generation && phase == 6 && actorScans%2 == 0
+                Float side = (actorScans%6)*0.38-0.76
+                Float ax = x1+radius*(stepX*0.64+side*stepY)
+                Float ay = y1+radius*(stepY*0.64-side*stepX)
+                Actor extra = Game.FindClosestActor(ax,ay,z1-radius,radius+64.0)
+                If !extra || extra == pilot || actorScans%6 == 4
+                    extra = Game.FindRandomActor(x1,y1,z1-radius,search)
+                EndIf
+                If extra && extra != pilot && actorBodies.Find(extra) < 0 && (!primary || primary.Find(extra) < 0) && (!found || found.Find(extra) < 0)
+                    actorFallback += 1
+                    Form foundBase = extra.GetBaseObject()
+                    If foundBase && (!yard || !actorCatalog || !actorCatalog.HasForm(foundBase)) && !actorDiscoveries.HasForm(foundBase)
+                        actorDiscoveries.AddForm(foundBase)
+                    EndIf
+                    TestBody(extra,id,x0,y0,z0,x1,y1,z1)
+                EndIf
+            EndIf
+            If actorDiscoveries.GetSize() > 0 && id == generation && phase == 6
+                found = orb.FindAllReferencesOfType(actorDiscoveries,search)
+                n = 0
+                While found && n < found.Length && id == generation && phase == 6
+                    If !primary || primary.Find(found[n]) < 0
+                        TestBody(found[n] as Actor,id,x0,y0,z0,x1,y1,z1)
+                    EndIf
+                    n += 1
+                EndWhile
+            EndIf
+            actorScans += 1
+        EndIf
+        x0 = x1
+        y0 = y1
+        z0 = z1
+        Utility.Wait(0.085)
+    EndWhile
+    workActors = false
+EndFunction
+
+Function ScanActors(Int id)
+    If actorFront == actorBack || (nextIn+1)%inbox.Length == nextOut || !AcceptingContacts() || id != generation || phase != 6
+        Return
+    EndIf
+    Int item = actorQueue[actorFront]
+    actorFront = (actorFront+1)%actorQueue.Length
+    actorTitle = actorNames[item%64]
+    inbox[nextIn] = item
+    inboxTitles[nextIn] = actorTitle
+    nextIn = (nextIn+1)%inbox.Length
+    acceptedHits += 1
+    actorHits += 1
+EndFunction
+
 Function ScanField(Int id)
     workScan = true
     Float x0 = rx
@@ -3267,6 +4324,12 @@ Function ScanField(Int id)
         Float dy = y1-y0
         Float dz = z1-z0
         Float sq = dx*dx + dy*dy
+        If actorBridge > 0 && mapLevel == 0
+            TraceRoll()
+        EndIf
+        If actorFront != actorBack && mapLevel == 0
+            ScanActors(id)
+        EndIf
         If lotResults
             ; No free block at the start, even if the ball overlaps a lot.
             If !rolling
@@ -3459,6 +4522,18 @@ Int Function WearStep(Int idx, Int pickedAt)
     Int t = TierOf(idx)
     Float lengthBias = Longness(idx)
     Float limit = gates[t] * (1.79 + 1.55*lengthBias)
+    If idx >= 384
+        ; A small animal just picked up by a bigger ball still gets a turn on screen.
+        ; Below this scale, details disappear into the next layer of the shell.
+        Float grace = actorFirstSize[idx%64]*1.45
+        Float detail = gates[t]*4.9
+        If grace > detail
+            grace = detail
+        EndIf
+        If grace > limit
+            limit = grace
+        EndIf
+    EndIf
     ; Stagger the first round props across 32 to 46 cm. Their pickup
     ; numbers survive a move. Long pieces keep their full lifetime.
     If t == 0 && pickedAt > 0 && lengthBias < 1.0
@@ -3609,6 +4684,9 @@ Function DropMount(Int slot)
     pieces[slot] = None
     shellPins[slot] = None
     If kept[slot] >= 0
+        If kept[slot] >= 384
+            ReleaseBody(kept[slot],true)
+        EndIf
         kept[slot] = -1
         shellCount -= 1
         sunk += 1
@@ -3630,7 +4708,10 @@ Function Mount(Int slot, Int item)
     ; Lot pins are complete custom STATs in stage units. Seat their bases
     ; at the same tangent sockets used by the other relief miniatures.
     Int kind = 7
-    If !visual
+    If item >= 384
+        visual = pinCarrier
+        kind = 0
+    ElseIf !visual
         visual = DisplayModel(item)
         effect = Projection(item,visual)
         If effect
@@ -3643,13 +4724,20 @@ Function Mount(Int slot, Int item)
         pin += kind + "_"
     EndIf
     lever[slot] = 0
-    ObjectReference child = pivotRoot.PlaceAtNode(pin+slot,visual,1,false,false,true,false)
+    ObjectReference child
+    If item >= 384
+        child = SeatBody(item)
+    Else
+        child = pivotRoot.PlaceAtNode(pin+slot,visual,1,false,false,true,false)
+    EndIf
     If child
         Float art = sizeOnPin[slot]
         Float tipUnits
         Float unitScale = 1.0
         Float width = 0.0
-        If shellPins[slot]
+        If item >= 384
+            tipUnits = SpanOf(item)
+        ElseIf shellPins[slot]
             tipUnits = child.GetHeight()
             If art <= 0
                 width = child.GetWidth()
@@ -3666,6 +4754,10 @@ Function Mount(Int slot, Int item)
         If art <= 0
             art = 1.0
             Float cap = radius*(1.0+limits[kind]-pivots[kind])
+            If item >= 384
+                ; Leave feet at the surface. Do not bury short creatures.
+                cap = radius*1.04
+            EndIf
             If tipUnits > cap
                 art = cap/tipUnits
             EndIf
@@ -3708,7 +4800,9 @@ Function Mount(Int slot, Int item)
             child.SetScale(relative)
         EndIf
         child.AttachTo(orb)
-        If effect
+        If item >= 384
+            ConfirmBody(item)
+        ElseIf effect
             If !ProjectOn(effect,child)
                 Destroy(child)
                 DropMount(slot)
@@ -3721,20 +4815,44 @@ Function Mount(Int slot, Int item)
         radOffset[slot] = pivots[kind]
         ; Children inherit the changing parent scale. Store the tip length
         ; as a fraction of the radius at the instant of attachment.
-        lever[slot] = (tipUnits*art)/radius
-    Else
+        If item >= 384
+            Int ix = item%64
+            socketsX[slot] = normalU[ix]
+            socketsY[slot] = normalV[ix]
+            socketsZ[slot] = normalH[ix]
+            radOffset[slot] = 1.0
+            Float rise = bodyRise[ix]
+            If burial[slot] == 1
+                rise *= 0.66
+            ElseIf burial[slot] == 2
+                rise *= 0.29
+            EndIf
+            lever[slot] = rise
+        Else
+            lever[slot] = (tipUnits*art)/radius
+        EndIf
+    ElseIf item < 384
         DropMount(slot)
+    Else
+        ; A streaming delay must not discard a confirmed contact.
+        pieces[slot] = None
     EndIf
 EndFunction
 
 Function AttachItem(Int idx)
     Int slot = PickSlot(idx)
     If slot < 0
+        If idx >= 384
+            ReleaseBody(idx,true)
+        EndIf
         sunk += 1
         Return
     EndIf
     If kept[slot] >= 0
         ReleaseArt(pieces[slot],slot,true)
+        If kept[slot] >= 384
+            ReleaseBody(kept[slot],true)
+        EndIf
         Destroy(pieces[slot])
         pieces[slot] = None
         sunk += 1
@@ -3835,6 +4953,9 @@ Function ShowGrowth(Int i, Int priorGrade, Bool inPlay, Bool fromLot)
     ; A localized form name may take several frames on a busy exterior cell.
     ; Publish count and name together after the last contact in the group.
     String nextName = processingLabel
+    If i >= 384 && nextName == ""
+        nextName = "Actor"
+    EndIf
     If nextName == ""
         Int tag = TagOf(i)
         If tag > 0 || (i >= 256 && tag != 0)
@@ -3884,8 +5005,20 @@ Function CreditWaiting(Int id)
     Int until = nextIn
     Int slot = nextOut
     Int size = inbox.Length
-    If (until-slot+size)%size < 4 || credit[(until+size-1)%size] > 0
+    If credit[(until+size-1)%size] > 0
         Return
+    EndIf
+    If (until-slot+size)%size < 4
+        If actorSeen == 0 || mapLevel != 0
+            Return
+        EndIf
+        Int check = slot
+        While check != until && inbox[check] < 384
+            check = (check+1)%size
+        EndWhile
+        If check == until
+            Return
+        EndIf
     EndIf
     Int priorGrade = grade
     Int latest = -1
@@ -3981,6 +5114,37 @@ Bool Function AcceptingContacts()
 EndFunction
 
 ; Scoring is serialized, but placement, sweep and movement run independently.
+; CreditWaiting keeps the real collection order. Change only which already-paid
+; model gets drawn first, carrying every field of its receipt with it.
+Function PreferActor()
+    If actorSeen == 0 || credit[nextOut] <= 0 || inbox[nextOut] >= 384
+        Return
+    EndIf
+    Int last = nextIn
+    Int p = (nextOut+1)%inbox.Length
+    While p != last && credit[p] > 0
+        If inbox[p] >= 384
+            Int oldItem = inbox[nextOut]
+            Int oldOrder = credit[nextOut]
+            String oldTitle = inboxTitles[nextOut]
+            Form oldPin = inboxPins[nextOut]
+            Int oldBoard = inboxBoards[nextOut]
+            inbox[nextOut] = inbox[p]
+            credit[nextOut] = credit[p]
+            inboxTitles[nextOut] = inboxTitles[p]
+            inboxPins[nextOut] = inboxPins[p]
+            inboxBoards[nextOut] = inboxBoards[p]
+            inbox[p] = oldItem
+            credit[p] = oldOrder
+            inboxTitles[p] = oldTitle
+            inboxPins[p] = oldPin
+            inboxBoards[p] = oldBoard
+            Return
+        EndIf
+        p = (p+1)%inbox.Length
+    EndWhile
+EndFunction
+
 Function Collect(Int id)
     workAttach = true
     While phase == 6 && id == generation
@@ -3999,6 +5163,9 @@ Function Collect(Int id)
             ElseIf nextOut != nextIn
                 If (nextOut+1)%inbox.Length != nextIn
                     CreditWaiting(id)
+                    If actorSeen > 0 && mapLevel == 0
+                        PreferActor()
+                    EndIf
                 EndIf
                 If phase == 6 && generation == id && !finishQueued
                     processingItem = inbox[nextOut]
@@ -4059,10 +5226,39 @@ EndFunction
 ; Retire at most one visible piece per pass. A child inherits its parent's
 ; scale on attachment. SetScale after attachment changes the stored value but
 ; leaves the rendered mesh untouched, so replace only the affected child.
+; A dynamic actor's 3D can unload when its original cell streams out.
+; Repair a single occupied pin without advancing the score or replacing its pose.
+Function RetainBody(Int slot, Int id)
+    Int item = kept[slot]
+    If item < 384 || phase != 6 || id != generation || abort || refreshing || rendering
+        Return
+    EndIf
+    Int ix = item%64
+    Actor model = actorBodies[ix]
+    ObjectReference bodyPin = pieces[slot]
+    If model && bodyPin && model.Is3DLoaded() && bodyPin.Is3DLoaded()
+        Return
+    EndIf
+    If !actorBases[ix] || kept[slot] != item || phase != 6 || id != generation || abort || refreshing || rendering || !orb || !pivotRoot
+        Return
+    EndIf
+    rendering = true
+    actorRetries += 1
+    ReleaseArt(bodyPin,slot,true)
+    Destroy(bodyPin)
+    pieces[slot] = None
+    If generation == id && phase == 6 && !abort
+        Mount(slot,item)
+    EndIf
+    rendering = false
+EndFunction
+
 Function Surface(Int id)
     workScene = true
     Int n = 0
     Int seen = -1
+    Int watch = 0
+    Int cadence = 0
     While generation == id && phase == 6
         Int inspected = 0
         Int revision = updates
@@ -4080,6 +5276,9 @@ Function Surface(Int id)
                 Destroy(child)
                 pieces[n] = None
                 If target == 3
+                    If kept[n] >= 384
+                        ReleaseBody(kept[n],true)
+                    EndIf
                     kept[n] = -1
                     shellPins[n] = None
                     sunk += 1
@@ -4105,6 +5304,21 @@ Function Surface(Int id)
             EndIf
             n = (n+1)%kept.Length
         EndWhile
+        If actorSeen > 0 && mapLevel == 0 && !refreshing && !abort
+            cadence += 1
+            If cadence >= 3
+                cadence = 0
+                Int walked = 0
+                While walked < kept.Length && kept[watch] < 384
+                    watch = (watch+1)%kept.Length
+                    walked += 1
+                EndWhile
+                If walked < kept.Length
+                    RetainBody(watch,id)
+                    watch = (watch+1)%kept.Length
+                EndIf
+            EndIf
+        EndIf
         Utility.Wait(0.15)
     EndWhile
     rendering = false
@@ -4216,6 +5430,13 @@ EndFunction
 Function ReleaseArt(ObjectReference dest, Int slot, Bool attached)
     VisualEffect art
     If attached
+        If kept[slot] >= 384
+            lever[slot] = 0
+            socketsX[slot] = stockX[slot]
+            socketsY[slot] = stockY[slot]
+            socketsZ[slot] = stockZ[slot]
+            ReleaseBody(kept[slot],false)
+        EndIf
         art = heldEffects[slot]
         heldEffects[slot] = None
     Else
@@ -4245,7 +5466,7 @@ Function PauseWorkers()
         n += 1
     EndWhile
     n = 0
-    While (workScan || workMotion || workAttach || workProps || workLoot || workScene || workHUD || workView) && n < 70
+    While (workScan || workActors || workMotion || workAttach || workProps || workLoot || workScene || workHUD || workView) && n < 70
         Utility.Wait(0.05)
         n += 1
     EndWhile
@@ -4308,6 +5529,9 @@ Function ClearField(Bool forget)
     If orb
         orb.Delete()
         orb = None
+    EndIf
+    If actorBridge > 0
+        ClearActors(forget)
     EndIf
     If forget
         shellCount = 0
@@ -4712,14 +5936,62 @@ Function Scoreboard(Int id)
     workHUD = false
 EndFunction
 
+; A streaming fade can appear after the arrival check during a street turn.
+; Never dismiss a loading screen, a scene, a choice, or one of our transitions.
+Bool Function CoveredStreet(Int id, Float now)
+    If yard
+        Return false
+    EndIf
+    Bool dark = UI.IsMenuOpen("FaderMenu")
+    If id != generation || phase != 6 || abort || closing
+        Return true
+    EndIf
+    If !dark
+        If screenSince >= 0.0
+            screenSince = -1.0
+            revealRequested = false
+            ReleasePedals()
+            Return true
+        EndIf
+        Return false
+    EndIf
+    If screenSince < 0.0
+        screenSince = now
+        ReleasePedals()
+        Return true
+    EndIf
+    If revealRequested || now-screenSince < 3.0 || busy || coverOpen || confirmExit || finishQueued
+        Return true
+    EndIf
+    If !UI.IsMenuOpen("HUDMenu") || UI.IsMenuOpen("LoadingMenu") || Utility.IsInMenuMode()
+        Return true
+    EndIf
+    If !pilot || !pilot.Is3DLoaded() || pilot.IsInScene()
+        Return true
+    EndIf
+    Cell here = pilot.GetParentCell()
+    If here && here == activeCell && here.IsAttached() && UI.IsMenuOpen("FaderMenu") && !UI.IsMenuOpen("LoadingMenu")
+        If id == generation && phase == 6 && !busy && !abort && !closing && !coverOpen && !confirmExit
+            revealRequested = true
+            viewRestores += 1
+            Game.FadeOutGame(false,true,0.0,1.0,false)
+        EndIf
+    EndIf
+    Return true
+EndFunction
+
 Function UpdateClock(Int id)
     While id == generation && phase == 6
         Float now = Utility.GetCurrentRealTime()
         If id != generation || phase != 6
             Return
         EndIf
+        Bool occluded = CoveredStreet(id,now)
+        If id != generation || phase != 6
+            Return
+        EndIf
         Float spanTime = now - stamp
-        If spanTime > 0 && !confirmExit
+        If spanTime > 0 && !confirmExit && !occluded
             elapsed += spanTime
         EndIf
         stamp = now
@@ -5160,6 +6432,10 @@ Function PrepareLibrary()
     suppliedGear = SourceTable(0x802)
     suppliedScene = SourceTable(0x803)
     suppliedArt = SourceTable(0x804)
+    actorCatalog = SourceTable(0x805)
+    actorTemplates = SourceTable(0x806)
+    actorWorlds = SourceTable(0x807)
+    actorCells = SourceTable(0x808)
     visualIndex = VisualTable(0x810)
     shapeIndex = VisualTable(0x811)
     labelIndex = VisualTable(0x812)

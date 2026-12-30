@@ -27,6 +27,14 @@ The following checks describe expected behavior for the seven miniature maps and
 
 For a long object, choose **More sizes → 1.48 m Long tools → Scrap Yard**. Roll a broom through a complete turn. The handle should lift the center when it reaches the ground. At **6.50 m Timber**, collect several trees and try a short F7 tap. Watch for a clear view of the ball after the camera resets.
 
+## Check people and creatures
+
+1. Choose **Free Play → 2.90 m People → Goodneighbor**. Follow the street toward the market. Residents move during the day. Give the area time to load, move away from the wall and tap **F7** if the view is tight.
+2. Roll across a resident. Check the localized name, one increase in count and the visible character. Turn slowly to check that the attachment rolls over instead of remaining upright. Ordinary idle motions can still play.
+3. Use **F8** to travel to Far Harbor, then Nuka-World, then the Commonwealth. Check the same attachment before collecting more. Its relative position, count and contribution to size should survive the trips.
+4. In separate rounds, approach an ordinary radroach at **0.92 m** and a mole rat at **1.72 m**. Compare a pass just below each threshold. An oversized variant can require a larger ball. A jumping ball should clear a creature if it never touches it.
+5. Finish with **F6** and return to the main menu. Never save or load a campaign during this check.
+
 ## Check the seven maps
 
 Choose **Free Play → 2.90 m People → Scrap Yard**. This is the largest start. Roll through props and vehicles until the ball reaches **24 m**. Watch the closing circle, then wait for the landing to finish. Stay still and check that the score is steady.

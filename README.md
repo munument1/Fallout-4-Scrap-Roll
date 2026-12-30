@@ -2,7 +2,7 @@
 
 **[Build from source](docs/BUILD.md) · [Add a region](docs/REGIONS.md) · [Development log](WORKLOG.md) · [GPL-3.0-only](LICENSE.txt)**
 
-This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The largest starting ball is 2.90 m. While rolling, press **E** at a supported entrance. A door that is too small leaves you where you are. Hold **F7** and release it to escape if you get stuck. Each region has a building course and a terrain course. The compiled scripts cleared all 1,714 groups with simulated movement. Live course testing continues.
+This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The largest starting ball is 2.90 m. While rolling, press **E** at a supported entrance. A door that is too small leaves you where you are. Hold **F7** and release it to escape if you get stuck. Each region has a building course and a terrain course. Residents, wildlife and robots can ride on the ball. Travel keeps the attachment and pickup count. The compiled scripts cleared all 1,714 groups with simulated movement. Live course testing continues.
 
 **A dedicated game for Mod Organizer 2 · Fallout 4 · Windows · Keyboard and mouse**
 
@@ -46,7 +46,7 @@ Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17
 | Start at the vault | 0.18 m Tiny → Here |
 | Learn to turn on an open floor | 0.18 m Tiny → Scrap Yard |
 | Feel a broom change the roll | 1.48 m Long tools → Scrap Yard |
-| Pick up people right away | 2.90 m People → Scrap Yard |
+| Try rolling up a resident | 2.90 m People → Goodneighbor |
 | Go downtown | 0.18 m Tiny → More places → Boston Common |
 | Explore the island | 0.92 m Crawlers → More places → Far Harbor |
 
@@ -138,7 +138,7 @@ Choose from seven starting diameters and grow through 31 tiers. The largest star
 | 3.50 m | Trees, rubble and sections of road |
 | 4.50 to 6.50 m | Cars and dead trees |
 | 9.00 m | Houses |
-| 12.00 m | A walking machine |
+| 12.00 m | A large truck |
 
 The game checks the path the ball travels between updates. Size, shape and growth tier affect what you can collect. Long handles and trunks can lift the ball. At small sizes the center shifts to keep the ball within reach of the pilot's hands. Sharp turns can still leave a gap or cover the fingers.
 
@@ -146,7 +146,11 @@ The course can supply up to 16 loose targets at once. The shell holds up to 20 v
 
 The smooth orange surface lasts until **9 m**. After that, smaller objects merge into a textured shell. Its 41 sizes run from radios and appliances to rooftops and coastlines. Look along the edge to see raised objects turn with the ball. The underlying collision stays round. A long item on an active attachment can still lift one side as it rolls.
 
-People, creatures and landmarks on the course are miniature props. Collecting a district leaves the corresponding Commonwealth location intact. In the Commonwealth, eight individual objects can temporarily disappear. From 1.48 m, try four speakers at Starlight and a drum each near Finch Farm and Greentop Nursery. From 3.50 m, try a tree at Sanctuary and another at Red Rocket. Each can score once per round. Transfers and cleanup request their return.
+**People and creatures.** Roll into a visible resident, animal or robot on a full-size map. Try Goodneighbor for people. Where the engine allows it, the actor rides on the ball directly. For a permanent resident or a trip across worlds, the game can use a temporary actor based on the same character and equipment. The source stays in its home world and is hidden for the round. The attachment turns with the ball. Idle movements, faces and equipment can vary. A busy street can take a few seconds to catch up with the score.
+
+An actor can score only once per round. Passing through a door or using **F8** keeps the actor on the same patch of the ball. The usual size and visibility limits apply as the ball grows.
+
+**Buildings and terrain.** The course uses miniature landmarks. Collecting a district leaves the corresponding Commonwealth location intact. In the Commonwealth, eight individual objects can temporarily disappear. From 1.48 m, try four speakers at Starlight and a drum each near Finch Farm and Greentop Nursery. From 3.50 m, try a tree at Sanctuary and another at Red Rocket. Each can score once per round. Transfers and cleanup request their return.
 
 Of 244 built-in entries, 200 are loose junk candidates. The catalog maps 4,079 additional entries from 29,666 game and expansion records, with 2,701 distinct course model paths. Of those 4,079 entries, 599 qualify for Scavenge checks. The game checks each actual object before transferring it.
 
