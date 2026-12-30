@@ -60,6 +60,10 @@ The **Source ZIP** includes `docs/BUILD.md` and the scripts below. Run `build_al
 | Source files | Coverage |
 | --- | --- |
 | `test/test_harbor_survey.py` and `test/test_harbor_catalog.py` | Placement filters, rotations, water levels, shoreline clipping, model names and building footprints. Add `--local` to the survey test to compare a built cache with the installed game. |
+| `test/test_ground_scale.py` | Street materials, texture registration, mipmaps and fitted UV repeat distances on the exported meshes |
+| `test/test_ground_edges.py` | Slopes, triangle coverage, intact shore and lot edges, common lighting coordinates and opaque vertex colors |
+| `test/ground_anchors.py` | Active vehicle and road dimensions and all 48 wheel contacts at six shared sites, with a stacked interchange and open water as controls |
+| `test/test_drive_pex.py` | Acceleration, braking, reversal, steering, key releases between updates, camera-independent heading, raised deck heights, jump and bounds |
 | `test/test_lod_tables.py` | Near and distant building references, ownership and initial visibility in a synthetic yard plugin |
 | `tools/lot_titles.py --check` and `test/test_lot_grid.py --pex build/Arcade/Scripts/ScrapRollLots.pex` | Lot titles, detail pairs and compiled contact queries against the two surveyed boards |
 | `test/yard_lots.py` | Idle starts, swept contacts, duplicate prevention, mounting, detail changes, region detours and cleanup |

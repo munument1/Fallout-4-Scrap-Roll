@@ -761,7 +761,10 @@ def load_boards(s, refs, slot=0x3A):
             if title:
                 assert data[b"EDID"]==(f"ScrapRoll{name}Entry{i}\0").encode()
             pos=list(struct.unpack("<6f",data[b"DATA"])[:3])
-            assert pos[2]==8. and all(math.isfinite(a) for a in pos)
+            # Arrival is eight units above the local support. The camera
+            # uses the raised decks even though the ball tracks the terrain.
+            floor={"Yard":0., "City":768., "Relief":576., "Earth":0.}[name]
+            assert pos[2]==floor+8. and all(math.isfinite(a) for a in pos), (name, i, pos)
             s.known.add(prefix|local)
             s.refs[prefix|local]=[0x34,None,prefix|cell,pos]
     return prefix
@@ -810,11 +813,13 @@ def test_boards():
         s.states[fn]=state
         deny(s,"ToMap",2,0)
         del s.states[fn]
-    # The first two boards have identical XYZ. A failed warp must still fail
-    # when the player remains at those coordinates in the other cell.
+    # Stand at the destination XYZ in the wrong cell. Compensate for the
+    # difference in deck height to catch any position-only arrival check.
+    origin=prefix|0x1001
+    offset=tuple(b-a for a,b in zip(s.refs[origin][3],s.refs[marker][3],strict=True))
     for failure in ("wrong cell","IsAttached","Is3DLoaded","exterior"):
-        s.place(prefix|0x1001)
-        assert s.pos==s.refs[marker][3]
+        s.place(origin,offset)
+        assert s.pos==s.refs[marker][3] and s.cell!=cell
         s.failed_move=failure=="wrong cell"
         if failure=="exterior":
             s.interiors.remove(cell)
@@ -905,7 +910,7 @@ class F8(Sim):
             if fn=="RegisterForKey":
                 self.registered.append(args[0])
             elif fn in ("PickRegion","RegionMenu","TravelRegion","Ask","LocalForm",
-                        "ScaleMap","ReachMap","MapTitle"):
+                        "ScaleMap","ReachMap","MapTitle","ReleasePedals"):
                 return self.quest_call(fn,*args)
             elif fn in ("PauseWorkers","HideDisplay","BeginCover","ClearField","LoadDisplay",
                         "ReadyField","Hint","EndCover","StartRolling","StopAll"):
@@ -926,7 +931,13 @@ class F8(Sim):
         def progress():
             return tuple(self.quest[k] for k in ("diameter","volume","elapsed","collected"))
         before=progress()
+        # Run the compiled ReleasePedals as part of the menu path. Simulate
+        # a held key and moving wheel without resetting the stored heading.
+        steering=[38.,1.]+[1.]*7+[0.]*22
+        self.quest["steering"]=steering
         self.quest_call("OnKeyDown",119)
+        if self.shown:
+            assert steering[:2]==[38.,1.] and steering[2:9]==[0.]*7, steering
         assert not self.answers and progress()==before
         assert self.quest["phase"]==6 and not self.quest["busy"] and not self.quest["confirmExit"]
         return self.shown

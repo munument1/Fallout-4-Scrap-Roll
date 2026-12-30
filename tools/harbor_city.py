@@ -14,6 +14,7 @@ import kit
 import commonwealth_survey
 import commonwealth_terrain
 import harbor_buildings
+import harbor_blend
 import harbor_ground as ground
 import harbor_lots as lots
 import harbor_materials
@@ -142,7 +143,10 @@ def _land_chunk(lot,faces,points,uv,normals,tags,indices,edges):
     # perimeter of a bite receives a vertical edge down to the tidal bed.
     for k in np.unique(tags[indices]):
         ids=indices[tags[indices]==k]
-        lot.add(str(k),(points[faces[ids]],uv[ids],normals[ids]))
+        n=normals[ids]
+        if str(k) in harbor_blend.HARD:
+            n=n[:,:,:3]
+        lot.add(str(k),(points[faces[ids]],uv[ids],n))
     if not edges:
         return
     a,b=points[np.asarray(edges)].transpose(1,0,2)
@@ -167,11 +171,9 @@ def _land_chunk(lot,faces,points,uv,normals,tags,indices,edges):
 
 
 def cut_ground(lots_by_key,prepared):
-    import harbor_coast
-    points,faces,tags,uv,normals,water=prepared
+    points,faces,tags,uv,normals,water=prepared[:6]
     centres=points[faces,:2].mean(1)
     working=np.flatnonzero(~water & (np.max(abs(centres),axis=1)<=ground.PLAY))
-    tags,uv=harbor_coast.land(points,faces,tags,uv,working,PITCH)
     size=np.array([kit.SIZE[k] for k in tags])
     uv=uv*(1.,-1.)/size[:,None,None]
     uv-=np.floor(uv.mean(1))[:,None,:]
@@ -238,10 +240,11 @@ def make(stage,survey,ter,inventory,prepared,catalog,summary,*,plan=None):
     else:
         yield cut_ground(lotmap,prepared)
         yield from cut_roads(lotmap,route)
-    del route
-    gc.collect()
     if plan is None:
         plan=lots.Plan(stage,survey,ter,inventory).arrange()
+    lots.traffic.settle(plan,route)
+    del route
+    gc.collect()
     summary["survey"]=dict(sorted(plan.counts.items()))
     if plan.counts["unresolved_wings"]:
         raise RuntimeError("Unassigned building footprint")
@@ -262,12 +265,23 @@ def make(stage,survey,ter,inventory,prepared,catalog,summary,*,plan=None):
         yield assemble_lot(plan,lotmap.pop(key),idx)
 
 
+def terrain_layers(stage,ter,catalog):
+    import harbor_coast
+    points,faces,tags,uv,normals,water=skin.palette(stage,ter,catalog)
+    if stage=="Relief":
+        centres=points[faces,:2].mean(1)
+        working=np.flatnonzero(~water & (np.max(abs(centres),axis=1)<=ground.PLAY))
+        tags,uv=harbor_coast.land(points,faces,tags,uv,working,PITCH)
+    prepared=points,faces,tags,uv,normals,water
+    return harbor_blend.finish(stage,catalog,prepared,PITCH)
+
+
 def context(data=None):
     skin.bindings.clear()
     bounds=ground.SURVEY_BOUNDS
     ter=commonwealth_terrain.load(data,bounds=bounds)
     catalog=harbor_native.load(data,bounds=bounds)
     inventory=harbor_buildings.load(data)
-    prepared={stage:skin.palette(stage,ter,catalog) for stage in ground.TRANSFORM}
+    prepared={stage:terrain_layers(stage,ter,catalog) for stage in ground.TRANSFORM}
     harbor_materials.register_native(skin.bindings,catalog)
     return commonwealth_survey.load(data),ter,inventory,prepared,catalog

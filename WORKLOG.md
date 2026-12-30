@@ -42,3 +42,12 @@
 - Added the Full build tools, source art, music, character controls, region routing, camera, scoring and offline checks. Use a separate Mod Organizer 2 profile with local saves.
 - In separate 1024 × 576 trials before the latest surface pass, the street and regional courses collected 39 and 36 lots. The measured averages were 57.0 and 56.6 frames per second over short routes. Hardware, background activity and camera direction affect these measurements.
 - A direct Earth trial passed the Boston threshold, collected the final target and returned to the main menu. An uninterrupted trip from the smaller maps through Earth still needs verification.
+
+### Road contact and terrain shading
+
+- Measured the exported car and nearby road panel at the same six native coordinates on both Boston maps. A 539-unit sedan measures 8.422 squares by its placement bounds and 8.384 squares by its silhouette. All 48 tire contacts are within 0.000001 local units of the supporting surface. The test also rules out overhead decks and open water.
+- Joined short road ends with opposing tangents and aligned widths. The two Street reference photographs now aim at the new wheel heights. Copies of the floor and pickup retain the same surface data.
+- Photographed 28 surface samples plus seven levels of vertex brightness on four materials in the installed game. The opaque response informed the ground shader. The soil and rock now meet along irregular edges. Both stages retain their original horizontal area and water coordinates.
+- Replaced a trial with translucent overlays. The opaque ground uses 1,081 custom mesh draws for Boston Streets and 5,062 for Greater Boston across their entire model lists, down from 1,100 and 8,109 in the overlay experiment. These counts exclude installed building references and do not predict the frame rate.
+- Verified the eight paving and map combinations, RGB and UV bytes across paired floors, the generated distance tables, and 11 offline checks of the compiled input and movement scripts. The tests include out-of-order key releases, a turn between motion updates, braking and delayed reports of the actor's position.
+- Captured 59 in-game views including matched close-ups of all six sites. The parked car and striping kept their proportions in both scenes. The hill boundaries softened, though larger areas still showed repeated rock patterns. An uninterrupted run is still pending.

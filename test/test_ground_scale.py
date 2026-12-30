@@ -89,9 +89,10 @@ def registration():
     print("Streetbed registration passed for 3 sheets, 4 materials and 12 DDS mip chains", flush=True)
 
 
-def surfaces(raw, origin):
+def surfaces(raw, origin, shades):
     """Decode generated full-precision BSTriShape positions and half-precision UVs."""
     mesh = Nif(raw)
+    assert 'NiAlphaProperty' not in mesh.types
     for kind, shape in zip(mesh.types, mesh.b):
         if kind in ("NiNode", "BSTriShape"):
             # Lot placement comes from boards.json. A second transform here
@@ -115,9 +116,23 @@ def surfaces(raw, origin):
             assert [slots[j] for j in (0, 1, 7)] == [
                 f"Textures/ScrapRoll/{name}_{ch}.dds" for ch in "dns"], name
         nt, nv, size = struct.unpack_from("<IHI", shape, 108)
-        assert size == len(shape)-118 == nv*28+nt*6
-        vertices = np.frombuffer(shape, VERTEX, nv, 118)
-        faces = np.frombuffer(shape, "<u2", 3*nt, 118+nv*28).reshape(-1, 3)
+        descriptor, = struct.unpack_from("<Q", shape, 100)
+        colored = descriptor == (0x43B << 44) | 0x7650408
+        assert colored or descriptor == (0x41B << 44) | 0x650407
+        stride = 32 if colored else 28
+        assert size == len(shape)-118 == nv*stride+nt*6
+        assert struct.unpack_from("<i", shape, 96)[0] == -1
+        if colored:
+            assert name not in REPEATS and name not in {
+                "HarborWater","HarborShoal","HarborPaving","HarborAsphalt",
+                "GameLandBrick","GameLandAsphalt"}
+            assert struct.unpack_from("<II",shader,16) == (0x80400201,0x21)
+            tints = np.ndarray((nv,4), "u1", shape, 146, (stride,1))
+            assert (tints[:,3] == 255).all() and tints[:,:3].min() > 0
+            shades.append((name, nt, int(tints[:,:3].min()), int(tints[:,:3].max()),
+                           sha256(shape[100:]).hexdigest()))
+        vertices = np.ndarray((nv,), VERTEX, shape, 118, (stride,))
+        faces = np.frombuffer(shape, "<u2", 3*nt, 118+nv*stride).reshape(-1, 3)
         pts = vertices["xyz"].astype(float)[faces] + origin
         # Winding rejects downward decks and the vertical cuts around removable
         # lots. Work in XY, so a ramp's slope never lengthens its repeat.
@@ -133,7 +148,7 @@ def surfaces(raw, origin):
 def geometry(boards, stage):
     """Count each stationary lot once. Only the original proxy supplies roof masks."""
     targets = defaultdict(list)
-    covers = []
+    covers, shades = [], []
     for key in boards["stages"][stage]["names"]:
         row = boards["models"][key]
         # A continuous bed under the cut terrain is never street pavement.
@@ -144,17 +159,29 @@ def geometry(boards, stage):
         assert (DATA / row["file"]) == primary
         raw = read(primary, row["sha256"])
         plate = row.get("plate")
-        for material, xyz, uv in surfaces(raw, origin):
+        primary_colors = []
+        for material, xyz, uv in surfaces(raw, origin, primary_colors):
             # No installed meshes are opened. A custom proxy approximates the
             # roof footprint where the in-game lot uses installed references.
             covers.append(xyz.astype("f4"))
             if not plate and material in REPEATS:
                 targets[material].append((xyz, uv))
-        if plate and REPEATS.keys() & row["materials"].keys():
+        shades.extend(primary_colors)
+        if plate:
             path = primary.with_name(plate+".nif")
-            for material, xyz, uv in surfaces(read(path, row["plate_sha256"]), origin):
+            plate_colors = []
+            for material, xyz, uv in surfaces(read(path, row["plate_sha256"]), origin, plate_colors):
                 if material in REPEATS:
                     targets[material].append((xyz, uv))
+            # A pickup switches its visible floor and proxy. Geometry, UVs
+            # and color bytes must agree for each natural patch in the pair.
+            assert sorted(plate_colors) == sorted(primary_colors),key
+    count = sum(row[1] for row in shades)
+    materials = set(row[0] for row in shades)
+    assert count > 0 and {"HarborRidge", "HarborRock", "GameLandForest"} <= materials
+    assert any(k.startswith("GameLandL") for k in materials)
+    assert any(row[2]<row[3] for row in shades)
+    print(f"{stage}   opaque shaded faces {count}   materials {len(materials)}",flush=True)
     return targets, np.concatenate(covers)
 
 

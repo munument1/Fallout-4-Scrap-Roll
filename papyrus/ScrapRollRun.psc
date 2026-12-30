@@ -52,6 +52,10 @@ Bool takingHat
 Bool steeringActive
 Bool wheelControl
 Int inputCount
+Int[] pedalDown
+Int[] pedalUp
+Float[] pedalSpan
+Float pedalStart
 Float[] steering
 Form[] clothes
 Perk veil
@@ -435,7 +439,7 @@ Event OnKeyDown(Int code)
 EndEvent
 
 Event OnKeyUp(Int code, Float held)
-    If steeringActive && SteerKey(code,false)
+    If steeringActive && SteerKey(code,false,held)
         steering[26] = held
         Return
     EndIf
@@ -1353,6 +1357,7 @@ Function RecenterView()
         Return
     EndIf
     If steeringActive
+        ReleasePedals()
         pilot.SetAngle(10.0,0.0,steering[0])
     EndIf
     workView = true
@@ -1749,7 +1754,7 @@ Function Restart()
     Menu()
 EndFunction
 
-Bool Function SteerKey(Int code, Bool down)
+Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
     If !steering
         Return false
     EndIf
@@ -1765,11 +1770,70 @@ Bool Function SteerKey(Int code, Bool down)
     Else
         Return false
     EndIf
+    ; Papyrus can complete a release before an earlier short press runs.
+    ; Count each key separately so typing W never consumes an A or D edge.
+    Float[] wheel = steering
+    Int[] pushed = pedalDown
+    Int[] lifted = pedalUp
+    If !wheel || !pushed || !lifted || !steeringActive
+        Return false
+    EndIf
     If down
-        steering[slot] = 1.0
+        pushed[slot] += 1
         inputCount += 1
+        If pushed[slot] > lifted[slot]
+            If slot >= 4
+                wheel[24+slot] = 0.0
+            EndIf
+            ; A fresh turn also cancels a missed opposite-direction release.
+            ; W and S stay independent so simultaneous pedals still brake.
+            If slot == 4
+                wheel[5] = 0.0
+            ElseIf slot == 5
+                wheel[4] = 0.0
+            EndIf
+            wheel[slot] = 1.0
+        EndIf
+        If lifted[slot] >= pushed[slot] || busy || confirmExit || wheel[1] <= 0.0
+            wheel[slot] = 0.0
+        EndIf
     Else
-        steering[slot] = 0.0
+        lifted[slot] += 1
+        Bool early = lifted[slot] > pushed[slot]
+        If early && (busy || confirmExit || duration > Utility.GetCurrentRealTime()-pedalStart+0.012)
+            ; A press from before the current driving session cannot pair
+            ; with a new turn. Leave any paired in-flight event untouched.
+            If lifted[slot] > pushed[slot]
+                lifted[slot] -= 1
+            EndIf
+            Return true
+        EndIf
+        Bool active = wheel[slot] > 0.0
+        wheel[slot] = 0.0
+        pedalSpan[slot] = duration
+        ; A short turn can start and finish between two movement samples.
+        ; Reconcile only the outstanding interval, without rotating twice.
+        If (active || early) && slot >= 4 && duration > 0.0 && duration < 3.0 && !busy && !confirmExit
+            Float left = duration
+            If active
+                left -= wheel[24+slot]
+            EndIf
+            If left > 0.56
+                left = 0.56
+            ElseIf left < -0.32
+                left = -0.32
+            EndIf
+            If slot == 4
+                wheel[30] -= left
+            Else
+                wheel[30] += left
+            EndIf
+        EndIf
+        ; The VM can defer a pending press for several frames. A release
+        ; already recorded for that press stays paired until it arrives.
+        If lifted[slot] < pushed[slot]
+            lifted[slot] = pushed[slot]
+        EndIf
     EndIf
     Return true
 EndFunction
@@ -1783,6 +1847,10 @@ Function ReleasePedals()
         steering[6] = 0.0
         steering[7] = 0.0
         steering[8] = 0.0
+        steering[28] = 0.0
+        steering[29] = 0.0
+        steering[30] = 0.0
+        pedalStart = Utility.GetCurrentRealTime()
     EndIf
 EndFunction
 
@@ -1800,7 +1868,10 @@ EndFunction
 
 Function SetSteering(Bool starting)
     If starting && controls && phase == 6 && !closing && !abort
-        steering = new Float[28]
+        pedalDown = new Int[6]
+        pedalUp = new Int[6]
+        pedalSpan = new Float[6]
+        steering = new Float[31]
         steering[0] = pilot.GetAngleZ()
         steering[1] = 1.0
         If yard
@@ -1809,6 +1880,7 @@ Function SetSteering(Bool starting)
             steering[11] = -1.0
         EndIf
         inputCount = 0
+        pedalStart = Utility.GetCurrentRealTime()
         wheelControl = true
         controls.EnableMovement(true)
         If phase == 6 && !closing && !abort

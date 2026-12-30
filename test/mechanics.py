@@ -1287,7 +1287,7 @@ def test_city_approach():
     sim.run("FaceCity", c, 180.)
     # Cross the footprint in one sweep. No respawn while the contact is queued.
     j=v["props"].index(c)
-    v.update(pathSample=[v["fx"][j],v["fy"][j],v["radius"]+.6,0.,-1.,180.,0.,1.,0.]+[0.]*17)
+    v.update(pathSample=[v["fx"][j],v["fy"][j],v["radius"]+.6,0.,-1.,180.,0.,1.,0.]+[0.]*18)
     sim.stop_wait=.033
     sim.run("ScanField",v["generation"])
     assert c.deleted and v["cityQueued"] and v["courseCount"]==0 and v["nextIn"]==1
@@ -1348,7 +1348,7 @@ def test_map_contacts():
             assert all(v["fz"][j]==13. for j in range(12))
             target=v["props"][slot]
             assert v["objects"][slot]!=INDEX["BostonLand"]
-            v.update(pathSample=[v["fx"][slot],v["fy"][slot],v["radius"]+.6,0.,1.,0.,0.,1.,0.]+[0.]*17)
+            v.update(pathSample=[v["fx"][slot],v["fy"][slot],v["radius"]+.6,0.,1.,0.,0.,1.,0.]+[0.]*18)
             sim.stop_wait=.033
             sim.run("ScanField",v["generation"])
             assert target.deleted and not v["props"][slot]
@@ -1708,7 +1708,8 @@ def test_anchor():
                 z = 0. if yard else pz
                 expected = [px+dx*reach, py+dy*reach, z+v["radius"]+.6, dx, dy, yaw]
                 assert all(math.isclose(a, b, abs_tol=.0001) for a, b in zip(v["pathSample"], expected))
-                assert len(v["pathSample"]) == 26
+                assert len(v["pathSample"]) == 27
+                assert v["pathSample"][26] == v["focusHeight"] == 0.
                 assert v["floorZ"] == v["pathSample"][8] == z and v["trackDistance"] == 0
                 assert math.isclose(v["rz"]-v["radius"], z+.6, abs_tol=.0001)
     return {"grades": len(GATES), "headings": len(headings), "yard_and_world": True}
@@ -1723,7 +1724,7 @@ def test_sweep():
     assert CAT[hit]["tier"] == 0 and CAT[above_grade]["tier"] == 1
     fixtures = [(hit, 0., 0.), (above_grade, 0., 0.), (miss, 20., 0.), (miss, 0., 100.)]
     v.update(yard=True, rx=0., ry=0., rz=v["radius"]+.6, courseCount=0,
-             pathSample=[100., 0., v["radius"]+.6, 1., 0., 90., 30., 1., 0.] + [0.]*17,
+             pathSample=[100., 0., v["radius"]+.6, 1., 0., 90., 30., 1., 0.] + [0.]*18,
              nextOut=39, nextIn=39)
     for n, (item, y, z) in enumerate(fixtures):
         v["grade"] = CAT[item]["tier"]
@@ -2491,7 +2492,7 @@ def test_score_cutoff():
         sim.run("StartRolling")
         v=sim.state
         v.update(yard=True,rx=0.,ry=0.,rz=v["radius"]+.6,courseCount=0,
-                 pathSample=[100.,0.,v["radius"]+.6,1.,0.,90.,30.,1.,0.]+[0.]*17)
+                 pathSample=[100.,0.,v["radius"]+.6,1.,0.,90.,30.,1.,0.]+[0.]*18)
         sim.random_item=INDEX["PoolBall02"]
         assert sim.run("SpawnProp",0)
         v["fx"][0],v["fy"][0],v["fz"][0]=50.,0.,0.

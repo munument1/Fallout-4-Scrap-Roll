@@ -56,6 +56,26 @@ Boston Streets and Greater Boston use a survey of the Commonwealth in Fallout 4.
 
 Some buildings use a simpler model in the distance and switch to a more detailed one as you approach. Both levels of detail (LOD) belong to the same pickup. The maps refer to building models and landscape textures in your installed game. Those files stay in the game archives. Scrap Roll supplies its own terrain artwork and miniature models for collected lots.
 
+### Reading the pavement
+
+The Boston maps use the Commonwealth's horizontal units. Boston Streets multiplies both axes by 71/256. Greater Boston uses 26/256. The surface pattern starts from the same Commonwealth coordinates even when an adjoining lot is collected. Hill heights are compressed separately, so the table measures horizontal distances.
+
+| Reference | Commonwealth | Boston Streets | Greater Boston |
+| --- | ---: | ---: | ---: |
+| Single paving square | 64 | 17.75 | 6.50 |
+| Herringbone repeat | 96 | 26.625 | 9.75 |
+| Six-square pavement repeat | 384 | 106.50 | 39.00 |
+| Sedan length from placement bounds | 539 | 149.488 | 54.742 |
+| Patched asphalt repeat | 640 | 177.50 | 65.00 |
+| Rural road panel width | 742 | 205.789 | 75.359 |
+| Exposed foundation repeat | 768 | 213.00 | 78.00 |
+
+The 539-unit sedan spans 8.42 paving squares on either map. Its visible silhouette spans about 8.38 squares. The road panel is about 3.79 times the sedan's 196-unit width. These are map measurements. The diameter on the HUD follows the growth scale above.
+
+Along a natural boundary, new points lie on the original slope inside a triangle. Opaque vertex colors bring the adjoining materials closer in brightness. The waterline, lot perimeter and the pavement's repeat distances stay fixed.
+
+### Earth
+
 Earth uses public-domain [Natural Earth land and lake outlines](https://www.naturalearthdata.com/downloads/110m-physical-vectors/). The world map, globe, satellites and target are original models. The final Boston pickup uses a separate real-world municipal boundary.
 
 ## Where the 28.12 km threshold comes from

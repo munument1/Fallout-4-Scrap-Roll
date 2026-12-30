@@ -75,11 +75,16 @@ For a focused map check after the build, run the following scripts. The optional
 & $python -X utf8 -B test/test_harbor_survey.py --local
 & $python -X utf8 -B test/test_harbor_catalog.py
 & $python -X utf8 -B test/test_ground_scale.py
+& $python -X utf8 -B test/test_ground_edges.py
+& $python -X utf8 -B test/ground_anchors.py --max-gap .01 --max-sink .01 --max-size-diff .01
+& $python -X utf8 -B test/test_drive_pex.py
 & $python -X utf8 -B test/test_lod_tables.py
 & $python -X utf8 -B tools/lot_titles.py --check
 & $python -X utf8 -B test/test_lot_grid.py --pex build/Arcade/Scripts/ScrapRollLots.pex
 & $python -X utf8 -B test/yard_lots.py
 ```
+
+The street check reads the active placements from the yard plugin and measures the rendered mesh triangles. It compares six vehicles and their nearest surveyed road panels on both maps. Each wheel is checked against the highest local road or ground surface below it. Water and unrelated elevated decks do not count as support. The steering checks run compiled Papyrus against simulated engine calls.
 
 The full build also compiles example region lists. To repeat that step, run `& $python -X utf8 -B test/test_regions.py --compile-fixtures`. The [playtest checklist](PLAYTEST.md) separates the simulated checks from the in-game tests for camera, timing, travel and collisions. Use a [dedicated MO2 profile](../travel/SAFETY.md) and a new character for every session.
 

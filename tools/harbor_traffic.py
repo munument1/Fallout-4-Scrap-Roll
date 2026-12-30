@@ -9,7 +9,7 @@ native XY and local native Z. No world assets or generated scatter are used.
 from __future__ import annotations
 
 from collections import defaultdict
-from math import cos, sin, radians, hypot, pi, tau
+from math import cos, sin, radians, hypot, isfinite, pi, tau
 import re
 
 import harbor_ground as ground
@@ -645,13 +645,112 @@ def _frigate_model(m):
         m.face("White",q[::-1])
 
 
+# Native wheel locations in the same drafting space used by _Draft.
+# Each side has a front and rear tire. Leave rail cars on the rail grade.
+_WHEELS = {
+    "sedan": ((-302.,305.),180.,366.,66.),
+    "truck": ((-315.,309.),201.,412.,84.),
+    "van": ((-315.,309.),201.,412.,84.),
+    "bus": ((-325.,336.),155.,315.,61.),
+}
+
+
+def tire_positions(site):
+    """Return native XY in the same side/axle order as the emitted tires."""
+    axles,half,depth,_ = _WHEELS[site["key"]]
+    angle = radians(site["yaw"])
+    c,s = cos(angle),sin(angle)
+    for side in (-1.,1.):
+        v = side*site["d"]*half/depth
+        for axle in axles:
+            u = axle*site["w"]/1000.
+            yield (site["x"]+c*u-s*v, site["y"]+s*u+c*v)
+
+
+def settle(plan, models):
+    """Fit parked vehicles to their rendered surfaces at build time.
+
+    A curb can support just one tire. Fit a rigid plane to the chassis and
+    let the suspension take up the remaining twist. The expressway survey
+    already resolves a specific road level including stacked interchanges.
+    """
+    sites = [site for feature in plan.features for mode,site,_ in feature.draw
+             if mode=="traffic" and site["key"] in MOTOR and "expressway" not in site]
+    if not sites:
+        return
+    pitch = 570.*plan.s
+    def key(x,y):
+        return int(x//pitch),int(y//pitch)
+    points = {p["seed"]:[plan.xy(*xy) for xy in tire_positions(p)] for p in sites}
+    bins = {key(*xy):[] for coords in points.values() for xy in coords}
+    for model in models:
+        if not model.name.startswith(("Map"+plan.stage+"Roads","Map"+plan.stage+"Curbs")):
+            continue
+        for surfaces in model.parts.values():
+            for vertices,_,normals in surfaces:
+                if normals[0,2] < .70:
+                    continue
+                fan = vertices.tolist()
+                x,y,z = fan[0]
+                for a,b in zip(fan[1:-1],fan[2:]):
+                    u,v,h = a[0]-x,a[1]-y,a[2]-z
+                    w,t,k = b[0]-x,b[1]-y,b[2]-z
+                    det = u*t-v*w
+                    if abs(det)<.0001:
+                        continue
+                    triangle = x,y,z,u,v,h,w,t,k,1./det
+                    x0,y0 = key(min(x,a[0],b[0]), min(y,a[1],b[1]))
+                    x1,y1 = key(max(x,a[0],b[0]), max(y,a[1],b[1]))
+                    for i in range(x0,x1+1):
+                        for j in range(y0,y1+1):
+                            cell = bins.get((i,j))
+                            if cell is not None:
+                                cell.append(triangle)
+
+    def level(x,y):
+        origin = plan.deck(plan.cx+x/plan.s,plan.cy+y/plan.s)
+        top = origin
+        for a,b,z,u,v,h,w,t,k,inv in bins[key(x,y)]:
+            r = ((x-a)*t-(y-b)*w)*inv
+            q = (u*(y-b)-v*(x-a))*inv
+            if min(r,q,1.-r-q) < -.000001:
+                continue
+            here = z+r*h+q*k
+            # Do not pull a car onto an unrelated raised viaduct.
+            if top < here < origin+10.:
+                top = here
+        return top
+
+    peak = 0.
+    for p in sites:
+        xy = points[p["seed"]]
+        z = [level(*pt) for pt in xy]
+        ux,uy = xy[1][0]-xy[0][0],xy[1][1]-xy[0][1]
+        vx,vy = xy[2][0]-xy[0][0],xy[2][1]-xy[0][1]
+        a = ((z[1]-z[0])+(z[3]-z[2]))*.5
+        b = ((z[2]-z[0])+(z[3]-z[1]))*.5
+        det = ux*vy-uy*vx
+        gx,gy = (a*vy-b*uy)/det,(b*ux-a*vx)/det
+        x,y = plan.xy(p["x"],p["y"])
+        base = sum(h-(i-x)*gx-(j-y)*gy for (i,j),h in zip(xy,z))*.25
+        rise = [(h-base-(i-x)*gx-(j-y)*gy)/plan.s for (i,j),h in zip(xy,z)]
+        if not all(map(isfinite, [base,gx,gy,*rise])):
+            raise ValueError("Nonfinite tire heights")
+        p.update(base=base,grade=(gx,gy),suspension=rise)
+        peak=max(peak,max(map(abs,rise)))
+    plan.counts["parked_tires"]=len(sites)*4
+    plan.counts["suspension_peak_native"]=round(peak,4)
+
+
 def _wheels(m,axles,half,r):
+    travel = iter(m.site.get("suspension",[0.]*(2*len(axles))))
     for side in (-1,1):
         for x in axles:
+            dz = next(travel)/m.sz
             for mat,rad,off,n in (("Asphalt",r,0.,8 if m.detail else 5),("Steel",r*.48,2.,5)):
                 if not m.detail and off:
                     continue
-                q = [(x+rad*sin(tau*j/n),side*(half+off),r-rad*cos(tau*j/n)) for j in range(n)]
+                q = [(x+rad*sin(tau*j/n),side*(half+off),dz+r-rad*cos(tau*j/n)) for j in range(n)]
                 m.face(mat,q if side<0 else q[::-1])
 
 
@@ -797,6 +896,9 @@ def emit(model,site,detailed=True):
     elif key in ("truck","van"):
         _truck(m,key=="van")
     elif key=="sedan":
+        # Preserve the registered bumper, headlamps and wheel hub extents
+        # at the second scale. The two body shells share the same survey.
+        m.detail = True
         _coupe(m)
     else:
         raise ValueError(f"Unknown traffic site {key!r}")

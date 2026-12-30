@@ -158,7 +158,7 @@ def build(catalog):
     msg(0x834,"MoreStarts","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nDLC locations need the matching expansion.",
         ["Concord","Boston Common","The Institute","DC Security Office","Far Harbor","Nuka-Town USA","Nuka-Town Market","Back"])
     msg(0x838,"StartCity","SCRAP ROLL      3 / 3\n\nBoston Streets\nRoll up buildings, blocks and landmarks.",["South End","Ballpark","Seaport","Back"])
-    msg(0x839,"StartRelief","SCRAP ROLL      3 / 3\n\nGreater Boston\nCollect the river, hills and harbor islands.",["South Shore","Charles River","Harbor","Back"])
+    msg(0x839,"StartRelief","SCRAP ROLL      3 / 3\n\nGreater Boston\nRoll up riverbanks, hills and harbor islands.",["South Shore","Charles River","Harbor","Back"])
     msg(0x83A,"StartEarth",f"SCRAP ROLL      3 / 3\n\nEarth\nGrow to {BOSTON/1000:.2f} km and roll over Boston on the gold ring.",["Atlantic approach","Back"])
     import regions
     regions.menus(msg,regions.read())

@@ -44,13 +44,13 @@ SOURCE = {
     *(f"art/{a}_{k}.png" for a in ("block", "green", "gym", "junk", "roll", "yard") for k in "dns"),
     *(f"papyrus/ScrapRoll{a}.psc" for a in ("Run", "Data", "Drive", "Motion", "Hud", "Labels", "Lod", "Lots")),
     *(f"travel/{a}.py" for a in ("build", "build_arcade", "build_routes", "routes", "survey", "verify_routes")),
-    *(f"tools/harbor_{a}.py" for a in ("accents","blocks","buildings","city","coast","ground","landmarks","lots",
+    *(f"tools/harbor_{a}.py" for a in ("accents","blend","blocks","buildings","city","coast","ground","landmarks","lots",
         "materials","mesh","native","roads","skin","towers","traffic","woods")),
     *(f"tools/{a}.py" for a in ("commonwealth_terrain","commonwealth_survey","lot_titles","arcade", "ba2", "board_city", "board_relief", "board_earth", "boards", "boston_scale", "districts", "street_tiles", "terrain_tiles", "districts_qa", "hatstand", "catalog", "esm", "geometry", "kit", "materials", "models",
                                 "models_preview", "models_qa", "nif", "objects", "pap", "pex", "plain", "polar",
                                 "quiet", "regions", "release", "shutters", "source_bundle", "trees")),
     *(f"test/{a}.py" for a in ("district_labels", "hud_units", "mechanics", "motion", "static_pickups", "test_catalog_cli", "test_release",
-                               "test_source_bundle", "test_regions", "test_harbor_catalog", "test_harbor_survey", "test_lod_tables", "test_lot_grid", "test_ground_scale", "yard_lots", "verify_atlas")),
+                               "test_source_bundle", "test_regions", "test_harbor_catalog", "test_harbor_survey", "test_lod_tables", "test_lot_grid", "test_ground_scale", "test_ground_edges", "test_drive_pex", "ground_anchors", "ground_reference", "yard_lots", "verify_atlas")),
 }
 SHARED = {
     **{f"art/shared/{name}": "american-roads" for name in

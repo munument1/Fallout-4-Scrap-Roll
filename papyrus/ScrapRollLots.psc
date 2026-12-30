@@ -30956,7 +30956,7 @@ Int Function ReliefPart2(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                             If north >= -1297.0807
                                 If west <= -2206.0168
                                     ax = -2206.0168-x0
-                                    ay = -424.348-y0
+                                    ay = -426.1646-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
                                         If t > 0.0
@@ -31382,30 +31382,7 @@ Int Function ReliefPart2(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                         EndIf
                         If east >= -8376.724099999999
                             If south <= 1363.854
-                                If west <= -8376.724099999999
-                                    ax = -8376.724099999999-x0
-                                    ay = 1363.854-y0
-                                    If lenSq > 0.0
-                                        t = (ax*dx + ay*dy)/lenSq
-                                        If t > 0.0
-                                            If t > 1.0
-                                                t = 1.0
-                                            EndIf
-                                            ax -= dx*t
-                                            ay -= dy*t
-                                        EndIf
-                                    EndIf
-                                    dist = ax*ax + ay*ay
-                                    If dist <= rSq
-                                        outIDs[count] = 0x507F
-                                        outSq[count] = dist
-                                        count += 1
-                                        If count >= limit
-                                            Return count
-                                        EndIf
-                                    EndIf
-                                EndIf
-                                If east >= -7455.6682
+                                If south <= 439.6483
                                     ax = -7455.6682-x0
                                     ay = 439.6483-y0
                                     If lenSq > 0.0
@@ -31427,7 +31404,9 @@ Int Function ReliefPart2(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                             Return count
                                         EndIf
                                     EndIf
-                                    ax = -7437.5-x0
+                                EndIf
+                                If north >= 1343.6661
+                                    ax = -7469.2817-x0
                                     ay = 1343.6661-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
@@ -31442,6 +31421,27 @@ Int Function ReliefPart2(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                     dist = ax*ax + ay*ay
                                     If dist <= rSq
                                         outIDs[count] = 0x509B
+                                        outSq[count] = dist
+                                        count += 1
+                                        If count >= limit
+                                            Return count
+                                        EndIf
+                                    EndIf
+                                    ax = -8376.724099999999-x0
+                                    ay = 1363.854-y0
+                                    If lenSq > 0.0
+                                        t = (ax*dx + ay*dy)/lenSq
+                                        If t > 0.0
+                                            If t > 1.0
+                                                t = 1.0
+                                            EndIf
+                                            ax -= dx*t
+                                            ay -= dy*t
+                                        EndIf
+                                    EndIf
+                                    dist = ax*ax + ay*ay
+                                    If dist <= rSq
+                                        outIDs[count] = 0x507F
                                         outSq[count] = dist
                                         count += 1
                                         If count >= limit
@@ -32368,8 +32368,8 @@ Int Function ReliefPart2(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                         EndIf
                                     EndIf
                                 EndIf
-                                If east >= -1421.2512
-                                    ax = -1421.2512-x0
+                                If east >= -1344.1742
+                                    ax = -1344.1742-x0
                                     ay = 444.4652-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
@@ -35153,7 +35153,7 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
     Float ay
     Float t
     Float dist
-    If south <= 1299.7197
+    If south <= 1299.1329
         If south <= -5839.8548
             If west <= 3948.7241
                 If south <= -9301.1191
@@ -37718,7 +37718,7 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                     EndIf
                 EndIf
                 If north >= -3060.786
-                    If west <= 462.0045
+                    If west <= 467.6447
                         If south <= -1365.9821
                             If west <= -484.1838
                                 ax = -1293.7651-x0
@@ -37859,29 +37859,8 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                         EndIf
                                     EndIf
                                 EndIf
-                                If east >= 444.0924
-                                    ax = 444.0924-x0
-                                    ay = -448.1742-y0
-                                    If lenSq > 0.0
-                                        t = (ax*dx + ay*dy)/lenSq
-                                        If t > 0.0
-                                            If t > 1.0
-                                                t = 1.0
-                                            EndIf
-                                            ax -= dx*t
-                                            ay -= dy*t
-                                        EndIf
-                                    EndIf
-                                    dist = ax*ax + ay*ay
-                                    If dist <= rSq
-                                        outIDs[count] = 0x5195
-                                        outSq[count] = dist
-                                        count += 1
-                                        If count >= limit
-                                            Return count
-                                        EndIf
-                                    EndIf
-                                    ax = 462.0045-x0
+                                If east >= 451.2409
+                                    ax = 451.2409-x0
                                     ay = -1324.335-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
@@ -37902,12 +37881,33 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                             Return count
                                         EndIf
                                     EndIf
+                                    ax = 467.6447-x0
+                                    ay = -448.1742-y0
+                                    If lenSq > 0.0
+                                        t = (ax*dx + ay*dy)/lenSq
+                                        If t > 0.0
+                                            If t > 1.0
+                                                t = 1.0
+                                            EndIf
+                                            ax -= dx*t
+                                            ay -= dy*t
+                                        EndIf
+                                    EndIf
+                                    dist = ax*ax + ay*ay
+                                    If dist <= rSq
+                                        outIDs[count] = 0x5195
+                                        outSq[count] = dist
+                                        count += 1
+                                        If count >= limit
+                                            Return count
+                                        EndIf
+                                    EndIf
                                 EndIf
                             EndIf
                             If north >= 449.4369
                                 If west <= -570.7864
                                     ax = -570.7864-x0
-                                    ay = 1299.7197-y0
+                                    ay = 1299.1329-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
                                         If t > 0.0
@@ -38091,11 +38091,11 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                 EndIf
                             EndIf
                         EndIf
-                        If north >= -1304.4633
+                        If north >= -1306.1118
                             If west <= 2226.7241
-                                If south <= -1304.4633
+                                If south <= -1306.1118
                                     ax = 2226.7241-x0
-                                    ay = -1304.4633-y0
+                                    ay = -1306.1118-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
                                         If t > 0.0
@@ -38377,8 +38377,8 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                         EndIf
                                     EndIf
                                 EndIf
-                                If east >= 3976.2931
-                                    ax = 3976.2931-x0
+                                If east >= 3959.4312
+                                    ax = 3959.4312-x0
                                     ay = -2269.1911-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
@@ -38539,10 +38539,10 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                     EndIf
                                 EndIf
                             EndIf
-                            If north >= -436.8172
-                                If south <= -436.8172
+                            If north >= -444.9488
+                                If south <= -444.9488
                                     ax = 3903.7467-x0
-                                    ay = -436.8172-y0
+                                    ay = -444.9488-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq
                                         If t > 0.0
@@ -39275,7 +39275,7 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
             If south <= 6589.9404
                 If west <= 1308.5424
                     If south <= 3911.3691
-                        If west <= 441.9334
+                        If west <= 443.4486
                             If west <= -1286.8274
                                 ax = -1321.5654-x0
                                 ay = 2226.7241-y0
@@ -39320,8 +39320,31 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                     EndIf
                                 EndIf
                             EndIf
-                            If east >= -436.7649
-                                If west <= -436.7649
+                            If east >= -446.1909
+                                If west <= -446.1909
+                                    ax = -446.1909-x0
+                                    ay = 3075.0-y0
+                                    If lenSq > 0.0
+                                        t = (ax*dx + ay*dy)/lenSq
+                                        If t > 0.0
+                                            If t > 1.0
+                                                t = 1.0
+                                            EndIf
+                                            ax -= dx*t
+                                            ay -= dy*t
+                                        EndIf
+                                    EndIf
+                                    dist = ax*ax + ay*ay
+                                    If dist <= rSq
+                                        outIDs[count] = 0x517D
+                                        outSq[count] = dist
+                                        count += 1
+                                        If count >= limit
+                                            Return count
+                                        EndIf
+                                    EndIf
+                                EndIf
+                                If east >= -436.7649
                                     ax = -436.7649-x0
                                     ay = 2226.7241-y0
                                     If lenSq > 0.0
@@ -39343,30 +39366,7 @@ Int Function ReliefPart3(Float x0, Float y0, Float dx, Float dy, Float lenSq, Fl
                                             Return count
                                         EndIf
                                     EndIf
-                                EndIf
-                                If east >= -429.9668
-                                    ax = -429.9668-x0
-                                    ay = 3075.0-y0
-                                    If lenSq > 0.0
-                                        t = (ax*dx + ay*dy)/lenSq
-                                        If t > 0.0
-                                            If t > 1.0
-                                                t = 1.0
-                                            EndIf
-                                            ax -= dx*t
-                                            ay -= dy*t
-                                        EndIf
-                                    EndIf
-                                    dist = ax*ax + ay*ay
-                                    If dist <= rSq
-                                        outIDs[count] = 0x517D
-                                        outSq[count] = dist
-                                        count += 1
-                                        If count >= limit
-                                            Return count
-                                        EndIf
-                                    EndIf
-                                    ax = 441.9334-x0
+                                    ax = 443.4486-x0
                                     ay = 3075.0-y0
                                     If lenSq > 0.0
                                         t = (ax*dx + ay*dy)/lenSq

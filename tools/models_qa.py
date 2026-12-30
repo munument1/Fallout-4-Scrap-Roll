@@ -36,17 +36,27 @@ def decode(name):
     assert f.str[0]==MOD+'_'+name and f.b[0][:16]==P('<IIiI',0,0,-1,14)
     assert struct.unpack_from('<i',f.b[0],68)[0]==-1
     n=struct.unpack_from('<I',f.b[0],72)[0]
-    assert f.types[1:]==['BSTriShape','BSLightingShaderProperty','BSShaderTextureSet']*n
-    assert struct.unpack_from('<'+'i'*n,f.b[0],76)==tuple(range(1,len(f.b),3))
-    for j in range(1,len(f.b),3):
+    child=struct.unpack_from('<'+'i'*n,f.b[0],76)
+    assert len(f.b[0])==76+4*n
+    cursor=1
+    for j in child:
+        assert j==cursor and f.types[j:j+3]==['BSTriShape','BSLightingShaderProperty','BSShaderTextureSet']
         b,shader,tx=f.b[j:j+3]
         assert struct.unpack_from('<i',b,68)[0]==-1
-        assert struct.unpack_from('<iii',b,88)==(-1,j+1,-1)
         assert struct.unpack_from('<i',shader,40)[0]==j+2
         mat=f.str[struct.unpack_from('<I',shader,4)[0]]
         assert mat.startswith('Materials\\'+MOD+'\\') and mat.endswith('.bgsm')
         k=mat.split('\\')[-1][:-5]
         paths=check_material(k)
+        cursor+=3
+        descriptor=struct.unpack_from("<Q",b,100)[0]
+        colorized=descriptor==((0x43b<<44)|0x7650408)
+        stride=32 if colorized else 28
+        assert colorized or descriptor==((0x41b<<44)|0x650407)
+        assert struct.unpack_from('<iii',b,88)==(-1,j+1,-1)
+        assert struct.unpack_from("<II",shader,16)==(0x80400201,0x21 if colorized else 1)
+        if colorized:
+            assert k.startswith(("Harbor","GameLand")) and k!="HarborWater"
         p=4
         assert struct.unpack_from('<I',tx)[0]==10
         native=[]
@@ -58,19 +68,23 @@ def decode(name):
         assert p==len(tx)
         assert [native[ix] for ix in (0,1,7)]==['Textures/'+path for path in paths]
         nt,nv,nb=struct.unpack_from('<IHI',b,108)
-        assert nt>0 and nv>0 and len(b)==118+nb and nb==28*nv+nt*6
-        pos=np.ndarray((nv,3),'<f4',b,118,(28,4)).astype(float)
-        uv=np.ndarray((nv,2),'<f2',b,134,(28,2)).astype(float)
-        unit8=np.ndarray((nv,8),'u1',b,138,(28,1)).astype(float)/127.5-1.
-        u=np.c_[np.ndarray((nv,),'<f4',b,130,(28,)),unit8[:,3],unit8[:,7]]
+        assert nt>0 and nv>0 and len(b)==118+nb and nb==stride*nv+nt*6
+        pos=np.ndarray((nv,3),'<f4',b,118,(stride,4)).astype(float)
+        uv=np.ndarray((nv,2),'<f2',b,134,(stride,2)).astype(float)
+        unit8=np.ndarray((nv,8),'u1',b,138,(stride,1)).astype(float)/127.5-1.
+        u=np.c_[np.ndarray((nv,),'<f4',b,130,(stride,)),unit8[:,3],unit8[:,7]]
         v=unit8[:,4:7]
         normal=unit8[:,:3]
-        tri=np.ndarray((nt,3),'<u2',b,118+28*nv)
+        if colorized:
+            color=np.ndarray((nv,4),"u1",b,146,(stride,1))
+            assert (color[:,3]==255).all() and color[:,:3].min()>0
+        tri=np.ndarray((nt,3),'<u2',b,118+stride*nv)
         assert tri.max()<nv
         for arr in [pos,normal,uv,u,v]:assert np.isfinite(arr).all()
         center=np.array(struct.unpack_from('<3f',b,72))
         assert np.linalg.norm(pos-center,axis=1).max()<=struct.unpack_from('<f',b,84)[0]
         yield k,pos,uv,normal,u,v,tri
+    assert cursor==len(f.b)==len(f.types)
 
 def check(name):
     path=DATA/'Meshes'/MOD/(name+'.nif')

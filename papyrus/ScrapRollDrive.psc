@@ -100,9 +100,6 @@ Event OnTimer(Int id)
             Float previousAim = k[0]
             Float stride = ScrapRollMotion.AdvanceWheel(k,r,dt)
             aim = k[0]
-            If Math.Abs(aim-previousAim) > 0.005 && enabled && seq == revision && k[1] > 0.0
-                p.SetAngle(p.GetAngleX(),0.0,aim)
-            EndIf
             If k[12] > 0.0
                 k[12] = 0.0
                 p.StopTranslation()
@@ -131,6 +128,11 @@ Event OnTimer(Int id)
                 moving = 0
             ElseIf stride != 0.0
                 moving = 3
+            EndIf
+            ; TranslateTo owns yaw throughout a moving turn. A second actor
+            ; rotation in the same update can interrupt the previous stride.
+            If moving <= 0 && Math.Abs(aim-previousAim) > 0.005 && enabled && seq == revision && k[1] > 0.0
+                p.SetAngle(p.GetAngleX(),0.0,aim)
             EndIf
             ; A scaled actor can be displaced down by its pivot when a
             ; stationary turn is applied. Keep the board at street level.

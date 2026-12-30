@@ -95,5 +95,9 @@ def assemble(data=None):
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("Run with assertions enabled")
-    r=assemble()
+    # The material library is immutable during this single assembly. Verify
+    # every unique chain once, keeping per-shape mesh checks independent.
+    from functools import lru_cache
+    with patch.object(qa,"check_material",lru_cache(None)(qa.check_material)):
+        r=assemble()
     print(len(r["models"]),"meshes",sum(e["triangles"] for e in r["models"].values()),"triangles")

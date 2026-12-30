@@ -27,7 +27,8 @@ class Sources(unittest.TestCase):
         self.assertTrue(set(sb.release.BUILDER).issubset(self.files))
         self.assertTrue({"docs/SCALE.md","tools/boston_scale.py","art/boston-land.json",
                          "tools/districts.py","tools/districts_qa.py","test/hud_units.py",
-                         "test/district_labels.py"}.issubset(self.files))
+                         "test/district_labels.py", "tools/harbor_blend.py", "test/test_ground_edges.py",
+                         "test/test_drive_pex.py", "test/ground_anchors.py", "test/ground_reference.py"}.issubset(self.files))
         self.assertIn(b'"gate_m":28120',self.files["art/boston-land.json"])
         self.assertTrue({"build_all.py", "tools/source_bundle.py", "test/test_source_bundle.py", "test/static_pickups.py",
                          "docs/BUILD.md", "audio/Rollout.wav", "audio/Rollout.mp3"}.issubset(self.files))

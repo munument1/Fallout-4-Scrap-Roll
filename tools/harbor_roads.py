@@ -346,13 +346,13 @@ def _street(d):
             for j in range(7):
                 d.ribbon(WHITE,a,b,-.85+j*.25,-.74+j*.25,.64)
         elif not junction and mat==ASPHALT:
-            if "sw" in e or (d.fine and not compact and "rural" not in e and w>405):
+            if "sw" in e or (_same_detail(d,p) and not compact and "rural" not in e and w>405):
                 for lo,hi in ((-1.13,-.978),(.978,1.13)):
                     d.ribbon(FLAGS,a,b,lo,hi,.38)
             if not compact and w>=610 and d.salt>.13 and "end" not in e:
                 # Faded, interrupted center lines leave broken junctions clear.
                 d.ribbon(WHITE,_between(a,b,.09),_between(a,b,.71),-.026,.026,.78)
-            elif d.fine and compact and w>745 and d.salt<.36:
+            elif _same_detail(d,p) and compact and w>745 and d.salt<.36:
                 d.ribbon(STEEL,a,b,-.91,-.82,.62)
 
 
@@ -379,7 +379,7 @@ def _links(d):
                     dx,dy = q-x,r-y
                     gap = hypot(dx,dy)
                     width = hypot(mx,my)
-                    if gap<18*d.scale or gap>min(890*d.scale,3.*w) or abs(z-h)>6.:
+                    if gap<18*d.scale or gap>min(1024*d.scale,3.*w) or abs(z-h)>6.:
                         continue
                     if min(w,width)<.60*max(w,width):
                         continue
@@ -387,13 +387,18 @@ def _links(d):
                     dot_b = (dy*mx-dx*my)/(gap*width)
                     if min(dot_a,dot_b)<.77:
                         continue
+                    # Free-end kits can leave a gap just under a 1,024-unit
+                    # block. Only span it for matching lanes facing each other.
+                    if gap>890*d.scale and (min(dot_a,dot_b)<.92 or
+                            min(w,width)<.90*max(w,width)):
+                        continue
                     candidates.append((gap,j))
         for gap,j in sorted(candidates):
             _,b = d.stubs[j]
             x,y,nx,ny,z = b
             b = x,y,-nx,-ny,z
             m = _between(a,b,.5)
-            if d.paved(*m[:2]) or d.height(*m[:2])<5.:
+            if d.paved(*m[:2]) or min(d.height(*_edge(m,side)[:2]) for side in (-.8,0.,.8))<5.:
                 continue
             # Narrow gaps on an inside corner may have crossing edges.
             bend = hypot(b[2]-a[2],b[3]-a[3])
@@ -405,6 +410,77 @@ def _links(d):
             d.record(a,b)
             used.update((i,j))
             break
+    return used
+
+
+def _approaches(d,survey,joined):
+    """End a missing lane at a surveyed group of parked vehicles.
+
+    The city's curb kit leaves short intervals with no drivable panel. Limit
+    each repair to the measured width and tangent of an existing open end.
+    Never extend a named dead end, a bridge or a road across the shoreline.
+    """
+    candidates=defaultdict(list)
+    for j,(_,a) in enumerate(d.stubs):
+        if j not in joined:
+            candidates[d.index(*a[:2])].append(j)
+    ends={}
+    for p in survey.placements(d.bounds,"vehicle"):
+        if p.disabled or p.subtype not in ("car","bus","truck","van"):
+            continue
+        if not p.edid.lower().startswith(("truck","pickup","carcoupe","carsedan","carstation",
+                                           "sedan","stationwagon","sports","bus","van")):
+            continue
+        x,y,_=p.center
+        px,py=(x-d.cx)*d.scale,(y-d.cy)*d.scale
+        if max(abs(px),abs(py))>ground.EDGE-190. or d.paved(px,py):
+            continue
+        sample=d.terrain.sample(x,y)
+        if not sample or sample.wet or abs(p.world_bounds[2]-sample.height)>192.:
+            continue
+        i,k=d.index(px,py)
+        options=[]
+        for u in range(i-1,i+2):
+            for v in range(k-1,k+2):
+                for j in candidates.get((u,v),()):
+                    ax,ay,nx,ny,az=d.stubs[j][1]
+                    width=hypot(nx,ny)
+                    dx,dy=px-ax,py-ay
+                    forward=(dx*ny-dy*nx)/width
+                    across=abs(dx*nx+dy*ny)/width
+                    if (forward<9.*d.scale or forward>670.*d.scale or across>width*.995
+                            or abs(az-d.height(px,py))>6.):
+                        continue
+                    options.append((forward+across*.68,j,forward))
+        if options:
+            _,j,distance=min(options)
+            # Include the bumpers, but do not project through a full block.
+            run=min(distance+.51*p.dimensions[0]*d.scale,960.*d.scale)
+            ends[j]=max(ends.get(j,0.),run)
+    for j,distance in sorted(ends.items()):
+        a=d.stubs[j][1]
+        x,y,nx,ny,z=a
+        width=hypot(nx,ny)
+        ex,ey=x+distance*ny/width,y-distance*nx/width
+        b=ex,ey,nx,ny,z
+        mid=_between(a,b,.5)
+        if d.paved(*mid[:2]):
+            continue
+        levels=[d.height(*_edge(p,t)[:2]) for p in (mid,b) for t in (-1.,0.,1.)]
+        if min(levels)<5.25 or max(levels)-min(levels)>5.0:
+            continue
+        end=ex,ey,nx,ny,max(max(levels[3:])+1.24,2.*(max(levels[:3])+.95)-z)
+        if abs(end[-1]-z)>6.:
+            continue
+        d.ribbon(TAR,a,end)
+        d.record(a,end)
+
+
+def _same_detail(d,p):
+    # Keep the sidewalk treatment of the shared town center when the
+    # miniature shrinks. The outlying regional edges can drop small trim.
+    cx,cy,k=ground.TRANSFORM["City"]
+    return d.fine or max(abs(p.x-cx),abs(p.y-cy))*k<=ground.PLAY
 
 
 def _walks(d,survey):
@@ -421,9 +497,10 @@ def _walks(d,survey):
         park = "park" in e
         if min(w,h)<12 or max(w,h)>1720 or "stairs" in e:
             continue
-        if "flat" in e and (not d.fine or w>365 and h>304):
+        detailed = _same_detail(d,p)
+        if "flat" in e and (not detailed or w>365 and h>304):
             continue
-        if not d.fine and (w<178 or e.startswith("swendcap")):
+        if not detailed and (w<178 or e.startswith("swendcap")):
             continue
         x,y = (x0+x1)*.5,(y0+y1)*.5
         z = d.height(*d.xy(x,y))
@@ -438,7 +515,7 @@ def _walks(d,survey):
         if "brick" in e or "college" in e or (park and "cor" not in e):
             mat = BOND
         d.ribbon(mat,a,b)
-        if d.fine and (curb or park) and w>=335:
+        if detailed and (curb or park) and w>=335:
             d.ribbon(STEEL if curb else PAVING,a,b,-1.,-.72,.55)
         if not curb or "str" not in e or w<170:
             continue
@@ -1378,6 +1455,6 @@ def make(stage, survey, terrain):
     d.choose("Expressway")
     _brace_gaps(d)
     d.choose("Roads")
-    _links(d)
+    _approaches(d,survey,_links(d))
     _walks(d,survey)
     return [m for m in d.models.values() if m.parts]

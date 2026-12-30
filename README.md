@@ -135,7 +135,7 @@ The course can supply up to 16 loose targets at once. The shell holds up to 20 v
 
 People, creatures and landmarks on the course are miniature props. Collecting a district leaves the corresponding Commonwealth location intact. In the Commonwealth, eight individual objects can temporarily disappear. From 1.48 m, try four speakers at Starlight and a drum each near Finch Farm and Greentop Nursery. From 3.50 m, try a tree at Sanctuary and another at Red Rocket. Each can score once per round. Transfers and cleanup request their return.
 
-Of 244 built-in entries, 200 are loose junk candidates. The catalog maps 4,079 additional entries from 29,666 game and expansion records, with 2,701 distinct course model paths. Another 599 entries qualify for Scavenge checks. The game checks each actual object before transferring it.
+Of 244 built-in entries, 200 are loose junk candidates. The catalog maps 4,079 additional entries from 29,666 game and expansion records, with 2,701 distinct course model paths. Of those 4,079 entries, 599 qualify for Scavenge checks. The game checks each actual object before transferring it.
 
 ## Earlier scores and credits
 

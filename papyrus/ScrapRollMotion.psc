@@ -425,16 +425,26 @@ Float Function AdvanceWheel(Float[] k, Float r, Float elapsed) Global
         mass = 1.0
     EndIf
     Float turn = k[5]-k[4]
-    k[25] += dt*turn
+    k[28] += dt*k[4]
+    k[29] += dt*k[5]
+    Float pending = k[30]
+    If pending > 0.14
+        pending = 0.14
+    ElseIf pending < -0.14
+        pending = -0.14
+    EndIf
+    k[30] -= pending
+    k[25] += dt*turn+pending
     k[27] += dt*(k[2]-k[3])
-    Float target = turn*(134.0 - mass*30.0 - 14.0*Math.Abs(k[6]))
+    Float sensitivity = 134.0 - mass*30.0 - 14.0*Math.Abs(k[6])
+    Float target = turn*sensitivity
     Float prev = k[7]
     Float delay = 0.062 + 0.043*mass
     k[7] += (target-prev)*dt/(delay+dt)
     If turn == 0.0 && Math.Abs(k[7]) < 0.45
         k[7] = 0.0
     EndIf
-    k[0] += target*dt + delay*(prev-k[7])
+    k[0] += target*dt + delay*(prev-k[7]) + sensitivity*pending
     If k[0] < 0.0
         k[0] += 360.0
     ElseIf k[0] >= 360.0
