@@ -316,6 +316,70 @@ class DriveTests(unittest.TestCase):
             self.assertTrue(still.driver.actor_turns)
             self.assertFalse(still.driver.actor_moves)
 
+    def test_landing_nudge_preserves_attitude_until_the_first_deliberate_turn_or_roll(self):
+        for key in ("W","A"):
+            c=Course()
+            c.wheel[11]=0.
+            q=[.6,.8,0.,0.]
+            c.sample[18:22]=q
+            clock=c.driver.clock
+            def nudge():
+                if c.driver.frame in (2,5):
+                    x,y,z=c.position
+                    c.position=(x+47.,y+14.,z)
+                return clock()
+            c.driver.clock=nudge
+            frames=c.driver.drive([.11]*21,{9:key,15:key.lower()})
+            self.assertGreater(frames[8][2][0],90.)
+            for _,_,s in frames[:9]:
+                self.assertLess(math.dist(q,s[18:22]),.00002)
+            self.assertGreater(math.dist(q,frames[-1][2][18:22]),.04)
+
+    def test_transfer_halts_drive_before_camera_can_take_over(self):
+        class ExitCourse(Course):
+            def method(self,obj,fn,args):
+                if obj is self.driver and fn == "Halt":
+                    self.when_halted.append(self.wheel[1])
+                if obj is self and fn == "CancelTimer":
+                    return
+                return super().method(obj,fn,args)
+        c=ExitCourse()
+        c.when_halted=[]
+        c.run("PauseWorkers")
+        self.assertEqual(c.when_halted,[1.])
+        self.assertEqual(c.wheel[1],0.)
+        self.assertFalse(c.driver.state["enabled"])
+
+    def test_travel_keeps_the_same_surface_and_tilt_relative_to_the_pilot(self):
+        # Express the working world quaternion in the new driver's frame.
+        def relative(a):
+            t = math.radians(a[5]) / 2.
+            c, s = math.cos(t), math.sin(t)
+            w,x,y,z = a[18:22]
+            return (c*w-s*z,c*x-s*y,c*y+s*x,c*z+s*w)
+        for seed in ((0.,1.,0.,0.),(.5,-.5,.5,.5),(.15,-.91,.16,-.32),
+                     (math.sqrt(.5),0.,math.sqrt(.5),0.)):
+            c = Course(1,768.,yaw=351.)
+            a = c.state["pathSample"]
+            a[18:22] = [x/math.sqrt(sum(b*b for b in seed)) for x in seed]
+            a[5]=351.
+            base = relative(a)
+            for heading in (46., 0., 270., 89.99, 180., 359.91, 0., 351.) * 4:
+                prev = c.state["pathSample"]
+                prev[9],prev[13],prev[14],prev[24]=18.,11.,19.,1.
+                c.yaw=heading
+                c.run("AnchorView")
+                a=c.state["pathSample"]
+                self.assertIsNot(a,prev)
+                self.assertAlmostEqual(a[5],heading,places=4)
+                self.assertLess(min(math.dist(base,relative(a)),
+                                    math.dist(base,tuple(-x for x in relative(a)))),.00002)
+                self.assertEqual([a[i] for i in (9,13,14,24)],[0.]*4)
+                self.assertTrue(all(math.isfinite(a[i]) for i in (6,16,17)))
+        c.state["pathSample"]=None
+        c.run("AnchorView")
+        self.assertEqual(c.state["pathSample"][18:22],[0.]*4)
+
     def test_outdoor_turn_keeps_feet_on_the_same_street_tile(self):
         for key,sign in (("A",-1),("D",1)):
             c = Course(1,768.)

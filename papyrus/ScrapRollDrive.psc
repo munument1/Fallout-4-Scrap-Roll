@@ -71,6 +71,9 @@ Event OnTimer(Int id)
     Float smooth = 0.10
     Bool settle = false
     Int steps = a[7] as Int
+    ; A passenger can arrive beside a crowd. Until the first rolling input,
+    ; let the center follow a nudge without rolling the inherited surface.
+    Bool onLanding = steps == 0 && steering && steering[1] > 0.0 && (a[18] != 0.0 || a[19] != 0.0 || a[20] != 0.0 || a[21] != 0.0)
     Float aim
     If steering && steering[1] > 0.0
         aim = steering[0]
@@ -100,6 +103,13 @@ Event OnTimer(Int id)
             Float previousAim = k[0]
             Float stride = ScrapRollMotion.AdvanceWheel(k,r,dt)
             aim = k[0]
+            If onLanding
+                s[0] = px
+                s[1] = py
+                If stride != 0.0 || k[12] > 0.0 || Math.Abs(aim-previousAim) > 0.0005
+                    onLanding = false
+                EndIf
+            EndIf
             If k[12] > 0.0
                 k[12] = 0.0
                 p.StopTranslation()

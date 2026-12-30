@@ -199,6 +199,11 @@ Bool Function Jump(Int number, Bool leaving, Float diameter = 0.45) Global
         EndIf
         Return false
     EndIf
+    ; The rear netting blocks a large third-person camera at the dock marker.
+    ; The second stretch of the same boardwalk is clear of the rail.
+    If number == 10 && diameter >= 1.40 && diameter < 24.0
+        Return MovePlayer(0x005C7C, 0x34, 0x000B0F, 0, 1, leaving, 225.0, 224.0, 16.0, -1.0)
+    EndIf
     If number == 1
         Return MovePlayer(0x06623E, 0x34, 0x00003C, 0x000000, 0, leaving, 0.0, 0.0, 0.0, -1.0)
     ElseIf number == 2

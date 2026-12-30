@@ -80,7 +80,7 @@ The upper-left display shows diameter, time, pickup count and the last pickup. O
 ## Modes
 
 - **Free Play** has no time limit. Collect Boston to finish or press **Enter** to stop early.
-- **Time Attack** lasts 180 seconds of active play. The F6 question, F8 menu and transfers pause the clock. Contacts accepted before zero count even if the models are waiting to attach. Boston scores once, then you can keep rolling. Only full rounds qualify for a session best at that starting diameter.
+- **Time Attack** lasts 180 seconds of active play. The F6 question, F8 menu and transfers pause the clock. Street loading fades also pause it. Contacts accepted before zero count even if the models are waiting to attach. Boston scores once, then you can keep rolling. Only full rounds qualify for a session best at that starting diameter.
 - **Scavenge** follows Free Play and also collects eligible loose items into your inventory. They stay with your character between rounds. Quest items, owned objects and blocked pickups are excluded. Scrap Yard and the miniature maps award course pickups only.
 
 ## From Boston Streets to Earth
@@ -142,7 +142,7 @@ Choose from seven starting diameters and grow through 31 tiers. The largest star
 
 The game checks the path the ball travels between updates. Size, shape and growth tier affect what you can collect. Long handles and trunks can lift the ball. At small sizes the center shifts to keep the ball within reach of the pilot's hands. Sharp turns can still leave a gap or cover the fingers.
 
-The course can supply up to 16 loose targets at once. The shell holds up to 20 visible pieces, favoring large or long objects. Early pickups like pool balls shrink away as you grow through 32 to 46 cm. Older pieces settle into the ball in two steps. Their tips stay in view until the pieces retire. Your score stays intact. Travel rebuilds the attached pieces at the same relative size.
+The course can supply up to 16 loose targets at once. The shell holds up to 20 visible pieces, favoring large or long objects. Early pickups like pool balls shrink away as you grow through 32 to 46 cm. Older pieces settle into the ball in two steps. Their tips stay in view until the pieces retire. Your score stays intact. Doors and F8 travel keep the same side of the ball facing you. A passenger lying across the top stays there on arrival. Start rolling again to move them around the ball.
 
 The smooth orange surface lasts until **9 m**. After that, smaller objects merge into a textured shell. Its 41 sizes run from radios and appliances to rooftops and coastlines. Look along the edge to see raised objects turn with the ball. The underlying collision stays round. A long item on an active attachment can still lift one side as it rolls.
 

@@ -1792,6 +1792,8 @@ Function ResetPending()
 EndFunction
 
 Function ResetBoard()
+    pathSample = None
+    viewRestores = 0
     ResetPending()
     mapLevel = 0
     visitedMap = 0
@@ -2447,6 +2449,7 @@ Function AnchorView()
     rx = px + stepX*Front()
     ry = py + stepY*Front()
     rz = pz + radius + 0.6
+    Float[] previousSpin = pathSample
     pathSample = new Float[27]
     pathSample[26] = focusHeight
     pathSample[0] = rx
@@ -2455,16 +2458,14 @@ Function AnchorView()
     pathSample[3] = stepX
     pathSample[4] = stepY
     pathSample[5] = yaw
-    pathSample[6] = pitch
     pathSample[8] = pz
     pathSample[10] = peakRise
     pathSample[12] = maxDrift
-    pitch = 0
-    spinY = 0
-    spinZ = yaw
-    pathSample[6] = pitch
-    pathSample[16] = spinY
-    pathSample[17] = spinZ
+    pathSample[17] = yaw
+    ScrapRollMotion.CarryRotation(previousSpin,pathSample)
+    pitch = pathSample[6]
+    spinY = pathSample[16]
+    spinZ = pathSample[17]
     pathSample[22] = px
     pathSample[23] = py
     trackX = rx
@@ -5457,6 +5458,13 @@ Function Destroy(ObjectReference obj)
 EndFunction
 
 Function PauseWorkers()
+    ; An inactive wheel makes the driver follow the camera. Halt the old
+    ; driver first so looking around cannot roll the pile as the route closes.
+    If drive
+        drive.Halt()
+    ElseIf orb
+        orb.StopTranslation()
+    EndIf
     DisableSteering()
     generation += 1
     emergency = false
@@ -5470,11 +5478,6 @@ Function PauseWorkers()
         Utility.Wait(0.05)
         n += 1
     EndWhile
-    If drive
-        drive.Halt()
-    ElseIf orb
-        orb.StopTranslation()
-    EndIf
     rendering = false
     refreshing = false
 EndFunction

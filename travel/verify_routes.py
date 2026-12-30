@@ -303,6 +303,13 @@ def test_sized_starts():
             assert s.moves[-1] == gate
             assert all(abs(a-b-c)<.01 for a,b,c in zip(s.pos,s.refs[gate][3],delta))
         assert s.invoke("Jump",5,False,2.90) and s.pos==list(s.refs[gate][3])
+        if coast:
+            dock = s.remap("DLCCoast",0x01005C7C)
+            for d, shifted in ((.18,False),(1.399,False),(1.4,True),(2.90,True),(23.99,True),(24.,False)):
+                offset = (225.,224.,16.) if shifted else (0.,0.,0.)
+                for call in (("GoAtSize",10),("Region",2)):
+                    assert s.invoke(*call,d) and s.moves[-1] == dock
+                    assert all(abs(a-b-c)<.01 for a,b,c in zip(s.pos,s.refs[dock][3],offset))
         deny(s, "GoAtSize", -1, .2)
         deny(s, "GoAtSize", s.invoke("Count"), .2)
     return denials

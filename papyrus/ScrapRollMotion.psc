@@ -163,6 +163,31 @@ Float Function LiftReach(Float flat, Float r, Float lift, Bool raised) Global
     Return target
 EndFunction
 
+; Keep the side facing the pilot and the top of the pile through a door.
+; Only the new heading changes. No travel distance, velocity or jump carries.
+Function CarryRotation(Float[] oldFrame, Float[] a) Global
+    If !oldFrame || oldFrame.Length < 22
+        Return
+    EndIf
+    Float w = oldFrame[18]
+    Float x = oldFrame[19]
+    Float y = oldFrame[20]
+    Float z = oldFrame[21]
+    Float size2 = w*w+x*x+y*y+z*z
+    If size2 < 0.00001
+        Return
+    EndIf
+    Float half = Wrap(oldFrame[5]-a[5])*0.5
+    Float inv = 1.0/Math.Sqrt(size2)
+    Float c = Math.Cos(half)*inv
+    Float s = Math.Sin(half)*inv
+    a[18] = c*w-s*z
+    a[19] = c*x-s*y
+    a[20] = c*y+s*x
+    a[21] = c*z+s*w
+    WriteAngles(a)
+EndFunction
+
 Function Start(Float[] a, Float[] s, Float px, Float py, Float heading, Float reach, Float r) Global
     s[0] = px
     s[1] = py
