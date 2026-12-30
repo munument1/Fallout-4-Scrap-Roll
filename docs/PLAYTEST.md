@@ -6,9 +6,9 @@ The following checks describe expected behavior for the seven miniature maps and
 
 ## Quick checks in the game
 
-1. Confirm Nate or Nora at the mirror. Wait for the cryopod to open in Vault 111. Check that the two locked passage doors open, the radroaches are gone and F6 cannot start a round inside.
-2. Use **E** as usual to take the Pip-Boy from the skeleton. Close the status screen with **Tab**, then press **E** at the **Vault Door Controls**. Cross the extended bridge. Look for the optional party hat to the left of the lift gate. Press **E** or **Enter** nearby to wear it or leave it there.
-3. Ride the lift to the surface. Wait by the orange ball. Setup should open only when you press **E** or **Enter** nearby. If the starting ball is missing, stand in open space outside power armor and press **F6** while idle.
+1. Verify the mirror shortcut, two unlocked passages, no active radroaches and no indoor start via F6.
+2. Verify the green party hat is optional and the lift works with or without it.
+3. At the surface, check that **E** or **Enter** by the orange ball opens setup. Check **F6** if the ball is missing.
 4. Choose **Free Play → 0.18 m Tiny → Scrap Yard**. Wait for **Go!**. Drive through the first line of props and check that the diameter and count increase. Choose **Here** instead to try the Commonwealth outside Vault 111.
 
 | Input during a round | What to check |

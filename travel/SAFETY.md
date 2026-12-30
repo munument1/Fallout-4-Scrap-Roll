@@ -6,7 +6,6 @@
 
 1. Follow the [installation steps](../README.md). Enable only the Full package and its requirements, including all six expansions and the matching F4SE scripts. Use the default camera and HUD settings. Leave combined meshes and precomputed visibility enabled.
 2. Turn off autosaves. Fallout 4 can still save at the mirror or in Vault 111. Leave those saves in this profile. Avoid saving or loading during setup, a round, a transfer or a result screen.
-3. Confirm Nate or Nora at the mirror. In Vault 111, use **E** as usual to take the Pip-Boy and operate the door controls. The optional party hat is left of the lift gate. Press **E** or **Enter** beside it to wear it. Ride the lift and press **E** or **Enter** by the orange ball on the surface.
 
 Start in open space outside power armor. Scrap Roll checks ghost protection, combat and ordinary NPC detection during play. Enemies can still attack if protection lapses. Scripted encounters can start without a detection check.
 

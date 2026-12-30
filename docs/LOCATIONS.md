@@ -4,7 +4,7 @@ Launch Scrap Roll in its [dedicated MO2 profile](../travel/SAFETY.md) with its o
 
 ## Starting a run
 
-Start a new game and confirm Nate or Nora at the mirror. In Vault 111, use **E** as usual for doors, the Pip-Boy and the exit controls. Press **E** or **Enter** beside the optional green hat to the left of the lift gate to wear it. Ride the lift to the surface and press **E** or **Enter** beside the orange ball to choose a mode, starting diameter and starting area.
+The orange ball outside Vault 111 opens the start menu with **E** or **Enter**.
 
 If the first ball is missing on the surface, stand in open space outside power armor and press **F6** while idle to summon it.
 

@@ -84,7 +84,6 @@ Float cameraSize
 Bool narrowStreet
 Bool vaultSeen
 Bool pathReady
-Bool podHint
 Int openingStep
 Bool busy
 Bool confirmExit
@@ -808,10 +807,6 @@ Function WatchStart()
         If awake && awake.IsStageDone(0) && !awake.IsStageDone(6)
             If !pathReady
                 pathReady = ClearVaultPath()
-            EndIf
-            If !podHint && awake.IsStageDone(1) && !awake.IsStageDone(4) && CanBegin()
-                podHint = true
-                Debug.Notification("Scrap Roll    Find the Pip-Boy by the vault door.")
             EndIf
         EndIf
     ElseIf pilot && pilot.GetWorldSpace() == Game.GetForm(0x3C)

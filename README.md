@@ -33,22 +33,11 @@ sResourceDataDirsFinal=
 
 ## First run
 
-1. Confirm Nate or Nora at the mirror. Wait for the cryopod to open in Vault 111. Take your time here. The round clock starts later.
-2. Turn right and press **E** to open the first sliding door. Go straight toward the exit. Scrap Roll opens two locked passage doors and disables the radroaches. The Cryolator case stays locked.
-3. Take the **Pip-Boy** from the skeleton. Close the status screen with **Tab**, use the **Vault Door Controls** and wait for the gear door to clear the walkway.
-4. Cross the bridge and go down the stairs. The optional green party hat is left of the lift gate. Press **E** or **Enter** beside it to take and wear it.
-5. Wait for the lift gate to rise, step onto the lift and choose **Finished - Exit the Vault**. At the surface, approach the orange ball and press **E** or **Enter**. Choose a mode, starting diameter and location.
+**New Game** skips from character creation to Vault 111. The optional green party hat is beside the lift. At the orange ball outside, press **E** or **Enter** to choose your mode, diameter and starting area.
 
-Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17% of normal size** throughout the round, raising both hands at 36 cm. In third person, hold **W** to build speed and turn with **A** and **D**. Use the mouse to look around independently.
+The pilot stays at **17% of normal size**. Holster your weapon for the **two-handed pushing pose**.
 
-| Try this | Choose in Free Play |
-| --- | --- |
-| Start at the vault | 0.18 m Tiny → Here |
-| Learn to turn on an open floor | 0.18 m Tiny → Scrap Yard |
-| Feel a broom change the roll | 1.48 m Long tools → Scrap Yard |
-| Try rolling up a resident | 2.90 m People → Goodneighbor |
-| Go downtown | 0.18 m Tiny → More places → Boston Common |
-| Explore the island | 0.92 m Crawlers → More places → Far Harbor |
+Try **Scrap Yard** for open space or **2.90 m People → Goodneighbor** for a crowded street.
 
 **Here** normally starts where you stand. When you replay from a miniature map, it returns you to your original setup location.
 
@@ -56,8 +45,6 @@ Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17
 
 | Key | Action |
 | --- | --- |
-| E in Vault 111 | Use the usual game controls for doors, the Pip-Boy and the vault exit |
-| E or Enter before a round | Take the optional hat beside the lift or open setup beside the orange ball on the surface |
 | W | Accelerate forward. Release to coast to a stop |
 | S | Release W and hold S to brake, then reverse. Hold W and S together to brake without reversing |
 | A / D | Steer left or right, even when stopped |
@@ -71,7 +58,6 @@ Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17
 | Hold F7 for at least one second, then release | Return to the map landing or escape to open ground |
 | F8 | Travel between regions, return to Scrap Yard or resume the map for your size |
 | Enter | Finish Free Play or Scavenge early, or set up another round after dismissing the result |
-| Esc → Quit | Quit from normal gameplay. Close any open result first |
 
 Large balls take longer to turn. Brake before a sharp corner. If a menu interrupts your movement, release the keys and press them again when the round resumes.
 

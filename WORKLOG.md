@@ -104,3 +104,8 @@
 - Kept the ball's orientation relative to the driver when a door or the F8 menu changes the direction of travel. The driver stops before steering is released. While the destination settles, a shove from the environment moves the center of the ball without turning the surface. The first driving input restores rolling.
 - Moved the Far Harbor arrival farther onto the boardwalk. Compiled drive tests include a lateral displacement at the destination followed by steering or a deliberate roll.
 - On the Steam runtime, a Wastelander rolled under the ball and went to Far Harbor, Nuka-World and back to the Commonwealth. All three arrivals retained the same pickup, slot and diameter of 2.945089 m. The largest measured change in the ball's tilt relative to the driver was below 0.00002 degrees. One temporary actor handled all three destinations. The test measured the orientation of the ball. Individual joints can still move. A passenger on the underside can be partly buried in the ground.
+
+### Shorter start instructions
+
+- The first-run notes now explain the Vault 111 shortcut, optional party hat and ball menu. Removed the extra Pip-Boy notification from the mod. The starting quest, doors and equipment are unchanged.
+- Live checks on the preceding build confirmed two directly attached creatures, a clothed Wastelander picked up with forward motion and a pre-placed Goodneighbor Drifter. The direct pickups used the actors on the course. The resident used a temporary character based on the original. A wall can still obstruct the camera in town.
