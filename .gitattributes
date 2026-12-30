@@ -1,10 +1,4 @@
 * -text
-*.py text eol=lf
-*.psc text eol=lf
-*.in text eol=lf
-*.md text eol=lf
-*.json text eol=lf
-*.txt text eol=lf
 *.png binary
 *.wav binary
 *.mp3 binary

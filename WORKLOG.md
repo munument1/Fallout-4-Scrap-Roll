@@ -23,8 +23,14 @@
 - Checked oriented footprints for 3,427 city and 4,213 regional low-rise sections. Their purposes are to group pickups, select matching models and provide a fallback where the local model is incomplete.
 - Passed six additional offline fixtures for signed coordinates, UV boundaries, clipping, and the four-slot filename layout. Run `python -I -B -S test/test_harbor_catalog.py` without a game installation.
 
+### Harbor lots and distance detail
+
+- Surveyed 3,274 building sections on Boston Streets and 4,061 on Greater Boston. The current maps contain 963 and 700 removable lots. A district model can cover many sections. At the regional scale, shoreline and roadway pieces can travel with a neighborhood.
+- The two maps reference 13,469 installed placements. 9,160 have an explicitly matched near model and a different distant model. The LOD controller changes at most two groups per pass, keeps up to 32 near groups, and uses a wider departure radius.
+- The new terrain builds use 203 path bindings, with registered, original art for additional soil, stone and vegetation materials. The two elevated roads are fitted separately at Mass Bay Medical Center.
+- Verified 22,629 single and paired child placements in the generated yard. An isolated launch showed the ball collecting four lots, a group of active LOD parents and a normal result screen. Movement across the street was slower than expected in this trial. Lighting, stability of the camera and frame times still need work.
+
 ### Work in progress
 
-- Replacing the first pass of the city and regional boards. The new models use the installed Commonwealth worldspace for placement measurements. Structural footprints and roof heights are checked separately from map markers.
 - Testing a fixed-size pilot, independent steering and a third-person view. The first keyboard test confirmed that mouse orbit could leave the heading unchanged. Acceleration and input timing still need work.
 - The original regional prototype reached its 16 km threshold in a live run. The transfer to Earth needs a successful repeat before release.
