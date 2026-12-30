@@ -4,7 +4,7 @@ import math
 import operator
 import struct
 
-from build_routes import PEX, PSC, ROOT, Pex, clean, produce, sha, verify_pex, verify_plugin, verify_routes_pex, departure_points
+from build_routes import PEX, PSC, ROOT, Pex, clean, produce, sha, verify_pex, verify_plugin, verify_routes_pex, departure_points, castle_landing
 from build_arcade import PLAN, OUT, PERSISTENT, verify_source
 from pex import Id
 from esm import recs, subs
@@ -23,7 +23,8 @@ GATE = 0x77A87
 PLAYER = 0x14
 PLUGIN = "ScrapRoll.esp"
 PERMIT = 0x1200
-YARD_OFFSET = 0x79E000
+MAP_OFFSET = 0x79E000
+CASTLE = 0x3E505
 STARS = 0xFBA50
 ROAD = (-94.0, -85.0, 8.0)
 CITY = 0x1CAD7
@@ -805,9 +806,9 @@ def test_guards():
     s.index.pop("ScrapRoll")
     # Historical module names must never satisfy the runtime guard.
     s.addons.update({"scraprollarcade.esp":0x22000000,"scraprollyard.esp":0x23000000})
-    s.known.update((0x22000800,0x23000800,0x23000801))
+    s.known.update((0x22000800,0x23001000,0x23001001))
     assert not s.prepare() and not s.actions and not s.invoke("Go",4)
-    assert s.invoke("Lookup", 0x801, 3) is None and not s.invoke("Yard")
+    assert s.invoke("Lookup", 0x1001, 3) is None and not s.invoke("ToMap",1,0)
     s=Sim()
     s.missing.add(s.manifest)
     s.known.add(s.prefix(PLUGIN)|0x800)
@@ -863,62 +864,34 @@ def test_guards():
     s.disabled.add(0x1642)
     assert s.invoke("Route",300.) and s.moves[-1]==STARS
 
-def test_emergency(s, point):
-    """Run the manual F7 exit from a verified yard fixture."""
+def test_emergency():
+    """All sizes use a single outdoor move, even on repeat presses at Starlight."""
+    s = Sim()
     def expect(destination, diameter=.18):
         start = len(s.moves)
         assert s.invoke("Emergency",diameter)
         assert s.moves[start:] == [destination], (destination, s.moves[start:])
-        assert s.invoke("InYard") == (destination == point)
         if destination == STARS:
             assert math.dist(s.pos,[a+b for a,b in zip(s.refs[STARS][3],ROAD)]) < .05
             assert abs(s.yaw - 338.0) < .01
-
-    # Check radial distance, both signed height boundaries and the corner
-    # where horizontal and vertical distance simultaneously reach their caps.
     s.states["IsInCombat"] = True
-    for offset in ((0.,0.,0.),(350.,0.,180.),(0.,-350.,-180.),(-210.,280.,75.)):
-        s.place(STARS, [a+b for a,b in zip(ROAD,offset)])
-        expect(point)
-        expect(STARS)
-    for offset in ((350.1,0.,0.),(300.,200.,0.),(0.,0.,180.1),(0.,0.,-180.1)):
-        s.place(STARS, [a+b for a,b in zip(ROAD,offset)])
-        expect(STARS)
-
-    # A different world or room can use the same coordinates. Both should
-    # take the standard outdoor escape, even with the yard records loaded.
-    for source in (CITY, OFFICE, point):
-        s.place(source)
-        s.pos[:] = s.refs[STARS][3]
-        expect(STARS)
-    s.place(STARS)
-    assert s.invoke("Escape") and s.moves[-1] == STARS
-    s.place(STARS)
+    for origin in (STARS, 0x6623E, CITY, OFFICE, CASTLE):
+        for diameter in (.18, 8.999, *TOWN_OPEN, *TOWN_CLOSED):
+            s.place(origin)
+            expect(STARS,diameter)
+            expect(STARS,diameter)
     assert not s.invoke("Nearest",12.)
     deny(s,"Route",12.)
-
-    # Large balls bypass the outdoor parking area and its obstructed view.
-    # The yard's own exit and ordinary travel destinations remain unchanged.
-    for origin in (0x6623E, CITY, OFFICE):
-        s.place(origin)
-        expect(STARS, 8.999)
-        for d in (*TOWN_OPEN, *TOWN_CLOSED):
-            s.place(origin)
-            expect(point,d)
-            expect(STARS,d)
-    s.place(0x6623E)
-    s.missing.add(point)
-    expect(STARS,12.)
-    s.missing.clear()
-    s.place(STARS)
-    # Ordinary marker fallback and the guarded transfer rules still apply.
     s.missing.add(STARS)
     expect(0x6623E)
-    s.missing.clear()
-    s.place(STARS)
-    s.missing.add(point)
+    s.disabled.add(0x6623E)
+    expect(0x1647E8,25000.)
+    s.deleted.add(0x1647E8)
     deny(s,"Emergency",.18)
     s.missing.clear()
+    s.disabled.clear()
+    s.deleted.clear()
+    s.place(CITY)
     for method,value in (("IsInScene",True), ("IsMovementControlsEnabled",False),
                          ("IsVATSPlaybackActive",True), ("GetSitState",3),
                          ("IsDead",True), ("IsUnconscious",True), ("IsBleedingOut",True)):
@@ -928,7 +901,7 @@ def test_emergency(s, point):
         del s.states[method]
     s.failed_move = True
     before = s.waits
-    assert not s.invoke("Emergency",.18) and s.waits-before == 45 and s.moves[-1] == point
+    assert not s.invoke("Emergency",.18) and s.waits-before == 45 and s.moves[-1] == STARS
     s.failed_move = False
     for method in ("IsAttached","Is3DLoaded"):
         s.states[method] = False
@@ -948,10 +921,10 @@ MAPS = {
 }
 
 
-def yard_records(raw):
+def map_records(raw):
     refs={}
-    wanted={0x800,0x801}
-    owners={0x801:0x800}
+    wanted=set()
+    owners={}
     for cell,_,_,count in MAPS.values():
         wanted.update(range(cell,cell+count+1))
         owners.update(dict.fromkeys(range(cell+1,cell+count+1),cell))
@@ -976,43 +949,42 @@ def yard_records(raw):
     return refs
 
 
-def test_yard():
-    raw=(OUT/"ScrapRollYard.esp").read_bytes()
-    refs=yard_records(raw)
-    tag,fl,d=refs[0x800]
-    assert tag==b"CELL" and d[b"EDID"]==b"ScrapRollYard01\0" and int.from_bytes(d[b"DATA"],"little")&1
-    tag,fl,d=refs[0x801]
-    assert tag==b"REFR" and fl&0x400
-    pos=list(struct.unpack("<6f",d[b"DATA"])[:3])
-    base=int.from_bytes(d[b"NAME"],"little")
-    assert base==0x34 and pos==[0.,0.,8.]
-    s=Sim(slot=0x3A)
-    n=s.invoke("Count")
-    assert not s.invoke("InYard") and not s.invoke("Yard") and not s.moves
-    # The local landing is absent while the main plugin and permit are present.
-    s.place(0x6623E)
-    assert s.invoke("Emergency",.18) and s.moves==[STARS]
-    cell,point=0x3A79E800,0x3A79E801
-    s.known.update((cell,point))
-    s.interiors.add(cell)
-    s.refs[point]=[base,None,cell,pos]
-    assert s.invoke("Count")==n and s.invoke("Yard") and s.invoke("InYard")
-    assert s.cell==cell and s.pos==pos and s.invoke("RouteLabel",100.)=="Exit to Starlight"
-    s.states["IsInCombat"]=True
-    s.pos[:]=[4000.,0.,-650.]
-    assert s.invoke("Yard") and s.pos==pos
-    assert s.invoke("Nearest",25000.) == 100
-    assert s.invoke("FollowRoute",100,25000.) and not s.invoke("InYard") and s.moves[-1]==STARS
-    s.states.clear()
-    assert s.invoke("Yard") and s.invoke("Escape") and s.moves[-1]==STARS
-    test_emergency(s,point)
-    return sha(raw)
+def test_castle():
+    """Inspect the installed Commonwealth records and execute the compiled route."""
+    x,y,z,floor = castle_landing()
+    assert math.dist((x,y,z),(48083.3867,-47435.4648,849.1295)) < .01
+    assert abs(floor-838.797) < .01
+    for coast,nuka in ((0,0),(10,0),(0,6),(9,13)):
+        s = Sim(coast,nuka)
+        assert s.invoke("RegionName",4) == "The Castle"
+        for diameter in (.18,.5,.92,1.48,1.72,2.4,2.9):
+            assert s.invoke("Jump",13,False,diameter)
+            assert s.moves[-1] == CASTLE and s.world == 0x3C and s.yaw == 0.
+            assert math.dist(s.pos,(x,y,z)) < .01
+        for group in (s.missing, s.disabled, s.deleted):
+            group.add(CASTLE)
+            deny(s,"Jump",13,False,.18)
+            deny(s,"Region",4,23.999)
+            group.remove(CASTLE)
+        s.refs[CASTLE][0] = 0x10
+        deny(s,"Jump",13,False,.18)
+        s.refs[CASTLE][0] = 0x34
+        s.states["IsInCombat"] = True
+        deny(s,"Jump",13,False,.18)
+        assert s.invoke("Region",4,.18) and s.moves[-1] == CASTLE
+        s.states.clear()
+        s.place(CITY)
+        s.failed_move = True
+        assert not s.invoke("Jump",13,False,.18) and s.waits == 45
+    return {"marker":key(CASTLE),"world":key(0x3C),"cell":key(0xE189),
+            "landing":[round(v,4) for v in (x,y,z)],"navmesh":key(0x237AC2),
+            "support_z":round(floor,3),"simulated_starts":28}
 
 
 def load_boards(s, refs):
-    """Relocate the real landing records from the unlinked Yard input."""
-    base=s.prefix(PLUGIN)+YARD_OFFSET
-    for cell,name,title,count in [(0x800,"Yard","",1),*MAPS.values()]:
+    """Relocate the real landing records from the unlinked map input."""
+    base=s.prefix(PLUGIN)+MAP_OFFSET
+    for cell,name,title,count in MAPS.values():
         kind,_,data=refs[cell]
         assert kind==b"CELL" and int.from_bytes(data[b"DATA"],"little")&1
         assert data[b"EDID"]==("ScrapRoll"+name+"01\0").encode()
@@ -1029,7 +1001,7 @@ def load_boards(s, refs):
             pos=list(struct.unpack("<6f",data[b"DATA"])[:3])
             # Arrival is eight units above the local support. The camera
             # uses the raised decks even though the ball tracks the terrain.
-            floor={"Yard":0., "City":768., "Earth":0.}.get(name,576.)
+            floor={"City":768., "Earth":0.}.get(name,576.)
             assert pos[2]==floor+8. and all(math.isfinite(a) for a in pos), (name, i, pos)
             if cell>=0x3001:
                 xy=(7050.,3575.) if cell<0x3601 else (1200.,-8100.)
@@ -1040,7 +1012,7 @@ def load_boards(s, refs):
 
 
 def test_boards():
-    refs=yard_records((OUT/"ScrapRollYard.esp").read_bytes())
+    refs=map_records((OUT/"ScrapRollYard.esp").read_bytes())
     s=Sim()
     for level in MAPS:
         assert not s.invoke("InMap",level)
@@ -1050,10 +1022,10 @@ def test_boards():
         s=Sim(coast,nuka,slot)
         base=load_boards(s,refs)
         assert s.manifest==(slot<<24)|0x1200 and s.prepare()
-        # Both addresses exist in this fixture. Only the Yard address space
+        # Both addresses exist in this fixture. Only the board address space
         # moves, including entries whose addition carries into the next byte.
         for addon,owner in enumerate((0,coast,nuka,slot)):
-            for old,linked in ((0x800,0x79E800),(0x3902,0x7A1902)):
+            for old,linked in ((0x1000,0x79F000),(0x3902,0x7A1902)):
                 s.known.update(((owner<<24)|old,(owner<<24)|linked))
                 assert s.invoke("Lookup",old,addon)==((owner<<24)|(linked if addon==3 else old))
         s.states["IsInCombat"]=True
@@ -1066,7 +1038,6 @@ def test_boards():
                 assert s.moves[before:]==[target] and s.pos==s.refs[target][3]
                 assert s.cell==base+cell and s.world is None and s.yaw is None
                 assert [i for i in MAPS if s.invoke("InMap",i)]==[level]
-                assert not s.invoke("InYard")
                 successes+=1
             for entry in (-1,count,3,999):
                 deny(s,"ToMap",level,entry)
@@ -1264,13 +1235,15 @@ def read_travel_menu(plugin, rows):
     buttons={}
     for tag,fid,_,_,payload in recs(plugin,{"MESG"}):
         local=fid&0xFFFFFF
-        if local not in (0x83B,0x83C) and not 0x870<=local<0x880:
+        assert local != 0x834, "Retired second start page"
+        if local not in (0x833,0x83B,0x83C) and not 0x870<=local<0x880:
             continue
         assert tag=="MESG" and local not in buttons
         buttons[local]=[raw[:-1].decode("utf8") for key,raw in subs(payload) if key=="ITXT"]
     pages=(len(rows)+5)//6
-    assert set(buttons)=={0x83B,0x83C,*range(0x870,0x870+pages)}
-    for key,final in ((0x83B,"Scrap Yard"),(0x83C,"Resume map")):
+    assert set(buttons)=={0x833,0x83B,0x83C,*range(0x870,0x870+pages)}
+    assert buttons[0x833]==["Here","Diamond City","Goodneighbor","The Castle","Back"]
+    for key,final in ((0x83B,"The Castle"),(0x83C,"Resume map")):
         base=["Keep rolling","Commonwealth","Far Harbor","Nuka-World",final]
         assert buttons[key]==base+(["More regions"] if rows else [])
     for i in range(pages):
@@ -1410,6 +1383,14 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
     quest,routes=Pex(quest_bytes),Pex(route_bytes)
     assert quest.name=="ScrapRollRun" and routes.name=="ScrapRollRoutes"
     buttons=read_travel_menu(plugin,rows)
+    assert not {"Yard","InYard"} & routes.functions.keys()
+    assert all("Scrap Yard" not in script.strings for script in (routes,quest))
+    start=F8(quest,routes,buttons)
+    for button,slot in enumerate((0,4,5,13,-1)):
+        start.answers=[button]
+        start.shown.clear()
+        assert start.quest_call("ChooseStart")==slot and start.shown==[0x833]
+        assert not start.answers and not start.moves
     watchdog=check_choice_timer(quest,routes,buttons)
     s=F8(quest,routes,buttons)
     s.quest_call("Bind")
@@ -1458,18 +1439,18 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
         assert s.probe[1:]==[("IsPluginInstalled",[r["plugin"]])]*2
         s.probe=None
     assert not s.moves
-    for code in (-1,0,4,len(rows)+5,999):
+    for code in (-1,0,len(rows)+5,999):
         assert s.invoke("RegionName",code)==""
         deny(s,"Region",code,650.)
     for size in (-.1,0.):
-        for code in (1,2,3,*([5] if rows else [])):
+        for code in (1,2,3,4,*([5] if rows else [])):
             deny(s,"Region",code,size)
     if fixtures:
         exercise_addons(s,rows)
 
     # Fixed F8 numbers differ from the compact start picker. The DLC buttons
     # keep their slots even when the relevant expansion is unavailable.
-    accepted=refused=0
+    accepted=refused=castle_visits=0
     for coast,nuka in ((0,0),(10,0),(0,6),(9,13)):
         s=F8(quest,routes,buttons,coast,nuka)
         for number,title,file,target in (
@@ -1503,15 +1484,29 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
                     s.check_unavailable()
                     refused+=1
 
+        for size in (.18,9.,23.999):
+            s.quest.update(diameter=size,courseRegion=3)
+            s.place(CITY)
+            n = len(s.moves)
+            visits = s.quest["regionVisits"]
+            assert s.choose(4)==[0x83B] and s.moves[n:]==[CASTLE]
+            assert s.world==0x3C and s.quest["site"]=="The Castle"
+            assert s.quest["mapLevel"]==0 and s.quest["courseRegion"]==1
+            assert s.quest["regionVisits"]==visits and ("ReadyField",[True]) in s.effects
+            castle_visits += 1
     s=F8(quest,routes,buttons,0,0)
+    s.missing.add(CASTLE)
+    assert s.choose(4)==[0x83B] and not s.moves
+    s.check_unavailable()
+    s.missing.clear()
     # Missing board records must release the menu at every scale. Retrying
     # the same button after restoring the records must be possible.
-    for size in (9.,24.,650.,16000.):
+    for size in (24.,650.,16000.):
         s.quest["diameter"]=size
-        assert s.choose(4)==[0x83B if size<24 else 0x83C]
+        assert s.choose(4)==[0x83C]
         assert not s.moves and s.quest["mapLevel"]==0 and s.quest["regionVisits"]==0
         s.check_unavailable()
-    refs=yard_records((OUT/"ScrapRollYard.esp").read_bytes())
+    refs=map_records((OUT/"ScrapRollYard.esp").read_bytes())
     base=load_boards(s,refs)
     # Fresh progress cannot unlock the next board simply by changing size.
     # The standalone route simulation exercises every physical map directly.
@@ -1519,9 +1514,9 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
         level=int(size>=24.)
         s.quest["diameter"]=size
         assert s.choose(4)==[0x83C if level else 0x83B]
-        target=MAPS[level][0]+1 if level else 0x801
-        assert s.moves[-1]==base+target and s.quest["mapLevel"]==level
-        assert s.quest["site"]==(MAPS[level][2] if level else "Scrap Yard")
+        target=base+MAPS[level][0]+1 if level else CASTLE
+        assert s.moves[-1]==target and s.quest["mapLevel"]==level
+        assert s.quest["site"]==(MAPS[level][2] if level else "The Castle")
         assert s.quest["regionVisits"]==0
     before=(len(s.moves),s.quest["regionVisits"])
     assert s.choose(2)==[0x83C] and s.invoke("InMap",1)
@@ -1546,9 +1541,10 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
             assert s.quest["mapLevel"]==tier and s.quest["site"]==title
             s.quest["boardTaken"][board]=1
     return {"key":119,"choice_timer":watchdog,"compiled_destinations":len(rows),"extra_pages":(len(rows)+5)//6,
-            "dlc_matrix_success":accepted,"dlc_matrix_missing":refused,"resume_checks":7,
+            "dlc_matrix_success":accepted,"dlc_matrix_missing":refused,"resume_checks":6,
+            "castle_visits":castle_visits,"missing_castle_checks":1,
             "regional_board_landings":len(MAPS),
-            "missing_board_checks":4,
+            "missing_board_checks":3,
             "synthetic_landings":len(rows) if fixtures else 0}
 
 
@@ -1579,9 +1575,11 @@ def main():
     test_route_priority()
     result["route_priority"]={"cafe_market_overlap":"passed", "synthetic_door_town_overlap":"passed",
                               "here_at_12m_no_move":"passed"}
+    test_emergency()
+    result["castle"]=test_castle()
     result["link_inputs"]={"ScrapRollArcade.esp":sha((OUT/"ScrapRollArcade.esp").read_bytes()),
-                           "ScrapRollYard.esp":test_yard()}
-    result["runtime_lookup"]={"plugin":PLUGIN,"permit":PERMIT,"yard_offset":YARD_OFFSET}
+                           "ScrapRollYard.esp":sha((OUT/"ScrapRollYard.esp").read_bytes())}
+    result["runtime_lookup"]={"plugin":PLUGIN,"permit":PERMIT,"map_offset":MAP_OFFSET}
     result["boards"]=test_boards()
     staged=ROOT/"build/Arcade"
     for name,raw in RAW.items():
@@ -1591,8 +1589,7 @@ def main():
     quest=(staged/"Scripts/ScrapRollRun.pex").read_bytes()
     result["hashes"]["ScrapRollRun.pex"]=sha(quest)
     result["f8"]=test_f8(quest,RAW["ScrapRollRoutes"],staged/"ScrapRoll.esp",regions.read())
-    result["yard_entry_recovery_f7"]="passed"
-    result["manual_emergency"]={"direct_yard_at_m":9,"starlight_radius":350,"vertical_limit":180,
+    result["manual_emergency"]={"destination":"Starlight Drive-In","fallbacks":["Sanctuary Hills","Red Rocket"],
                                 "combat_return":True,"world_cell_and_landing_guards":"passed"}
     (ROOT/"qa/locations-papyrus.json").write_text(json.dumps(result,indent=2)+"\n","utf-8")
     print("PASS",counts,n,"rooms, profile checks, city blockers, emergency travel and missing references.")

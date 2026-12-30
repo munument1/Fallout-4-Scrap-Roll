@@ -1066,7 +1066,7 @@ String Function MapTitle(Int level)
     ElseIf level == 1
         Return "Boston Streets"
     EndIf
-    Return "Scrap Yard"
+    Return "Commonwealth"
 EndFunction
 
 Int Function BoardID(Int level, Int region)
@@ -1238,8 +1238,8 @@ Function RegionMenu()
     TravelRegion(n)
 EndFunction
 
-; The caller owns busy. Zero advances the scale, four returns to it
-; and all remaining destinations are explicit outdoor region requests.
+; Zero advances to the next scale. Four goes to The Castle below the
+; miniature scale and resumes the current board at larger diameters.
 Function TravelRegion(Int region)
     If !busy || phase != 6 || abort || closing
         Return
@@ -1253,11 +1253,11 @@ Function TravelRegion(Int region)
     If region >= 1 && region <= 3
         world = region
     EndIf
-    If world < 1 || world > 3
+    If world < 1 || world > 3 || (region == 4 && ScaleMap(diameter) == 0)
         world = 1
     EndIf
     Int level = CourseMap(diameter,world)
-    Bool onCourse = region == 0 || region == 4 || (level > 0 && region >= 1 && region <= 3)
+    Bool onCourse = region == 0 || (level > 0 && region >= 1 && region <= 4)
     Bool allowed = true
     If world == 2
         allowed = Game.IsPluginInstalled("DLCCoast.esm")
@@ -1282,14 +1282,6 @@ Function TravelRegion(Int region)
         If onCourse
             If level > 0
                 ok = ReachMap(level,targetEntry,world)
-            Else
-                ok = ScrapRollRoutes.Yard()
-                If ok
-                    mapLevel = 0
-                    courseRegion = 1
-                    visitedMap = 0
-                    site = MapTitle(0)
-                EndIf
             EndIf
         Else
             ok = ScrapRollRoutes.Region(region,diameter)
@@ -1353,36 +1345,13 @@ Int Function ChooseStart()
     If n == 0
         Return 0
     ElseIf n == 1
+        Return 4
+    ElseIf n == 2
+        Return 5
+    ElseIf n == 3
         Return 13
-    ElseIf n > 1 && n < 7
-        Return n - 1
-    ElseIf n == 7
-        n = Ask(0x834)
-        If n >= 0 && n < 7
-            Return n+6
-        EndIf
-        Return -2
     EndIf
     Return -1
-EndFunction
-
-Int Function RouteIndex(Int n)
-    If n < 10
-        Return n
-    EndIf
-    If n == 10
-        If !Game.IsPluginInstalled("DLCCoast.esm")
-            Return -1
-        EndIf
-        Return n
-    EndIf
-    If !Game.IsPluginInstalled("DLCNukaWorld.esm")
-        Return -1
-    EndIf
-    If !Game.IsPluginInstalled("DLCCoast.esm")
-        Return n - 1
-    EndIf
-    Return n
 EndFunction
 
 Function Menu()
@@ -1424,24 +1393,11 @@ Function Menu()
             If place == -1
                 phase = 8
             ElseIf place == 13
-                site = "Scrap Yard"
+                site = "The Castle"
                 phase = 4
             ElseIf place >= 0
-                Int idx = RouteIndex(place)
-                If idx < 0
-                    Debug.Notification("This destination requires its expansion.")
-                ElseIf initialM >= 650.0 && (place == 4 || place == 5 || place == 10 || place == 11)
-                    Debug.Notification("Town entrances close at 650 m. Choose an open area.")
-                ElseIf place == 8 && initialM >= 9.0
-                    Debug.Notification("The Institute entrance closes at 9 m.")
-                ElseIf place == 12 && initialM > 1.60
-                    Debug.Notification("Nuka-Town Market has a 1.60 m entrance limit.")
-                ElseIf place == 9 && initialM > 1.30
-                    Debug.Notification("DC Security Office has a 1.30 m entrance limit.")
-                Else
-                    site = ScrapRollRoutes.Label(idx)
-                    phase = 4
-                EndIf
+                site = ScrapRollRoutes.Label(place)
+                phase = 4
             EndIf
         Else
             abort = true
@@ -2096,42 +2052,9 @@ Function ResetBoard()
     EndIf
 EndFunction
 
-Bool Function YardReplay()
-    ; A second round in the loaded yard needs no cell transfer. Do not
-    ; move the actor or rebuild the original return marker on this path.
-    If !changed || !yard || place != 13 || !pilot || !ScrapRollRoutes.InYard()
-        Return false
-    EndIf
-    Cell here = pilot.GetParentCell()
-    If !here || !here.IsAttached() || !pilot.Is3DLoaded()
-        Return false
-    EndIf
-    ; Off the supported deck, use the ordinary guarded landing instead.
-    Float z = pilot.GetPositionZ()
-    Return z >= -24.0 && z <= 128.0 && Math.Abs(pilot.GetPositionX()) <= 12276.0 && Math.Abs(pilot.GetPositionY()) <= 12276.0
-EndFunction
-
-Bool Function FaceYard()
-    If pilot.IsDead() || pilot.IsInScene() || pilot.IsBleedingOut() || pilot.IsUnconscious() || pilot.GetSitState() != 0 || !Game.IsMovementControlsEnabled() || Game.IsVATSPlaybackActive()
-        Return false
-    EndIf
-    Float x = pilot.GetPositionX()
-    Float y = pilot.GetPositionY()
-    Float turn = 0.0
-    If x*x + y*y > 40000.0
-        turn = ScrapRollMotion.Aim(-x,-y)
-        If turn < 0.0
-            turn += 360.0
-        EndIf
-    EndIf
-    pilot.SetAngle(0.0,0.0,turn)
-    Return true
-EndFunction
-
 Function BeginRun()
     busy = true
     Bool fromMap = mapLevel > 0
-    Bool hereAgain = YardReplay()
     generation += 1
     abort = false
     ResetBoard()
@@ -2146,20 +2069,18 @@ Function BeginRun()
     Frame(4)
     EnterArcade()
     Bool arrived = false
-    Bool cover = place == 10 || place == 11 || place == 12 || (fromMap && place == 0)
+    Bool cover = fromMap && place == 0
     If !abort && cover
-        BeginCover(place == 10 || place == 11 || place == 12)
+        BeginCover(false)
     EndIf
     If !abort
         If fromMap && place == 0
             arrived = ReturnHome()
-            site = "Vault 111"
-        ElseIf hereAgain
-            arrived = FaceYard()
+            site = "Current Location"
         ElseIf place == 13
-            arrived = ScrapRollRoutes.Yard()
+            arrived = ScrapRollRoutes.Jump(13,false,diameter)
         Else
-            arrived = ScrapRollRoutes.GoAtSize(RouteIndex(place),diameter)
+            arrived = ScrapRollRoutes.GoAtSize(place,diameter)
         EndIf
     EndIf
     If !arrived && !abort
@@ -2167,7 +2088,7 @@ Function BeginRun()
         abort = true
     EndIf
     If !abort
-        If !ReadyField((place != 0 || fromMap) && !hereAgain)
+        If !ReadyField(place != 0 || fromMap)
             Debug.Notification("No usable course here. Press F6 in an open area.")
             abort = true
         EndIf
@@ -2520,7 +2441,7 @@ Bool Function ReadyField(Bool routed)
     EndIf
     activeCell = pilot.GetParentCell()
     activeWorld = pilot.GetWorldSpace()
-    yard = mapLevel > 0 || ScrapRollRoutes.InYard()
+    yard = mapLevel > 0
     ; Recognize the raised markers at runtime. Stock locations and earlier
     ; flat test cells never acquire the miniature board's height offset.
     Float nextFocus = 0.0
@@ -5859,7 +5780,7 @@ Bool Function ReturnHome()
     Float x = home.GetPositionX()
     Float y = home.GetPositionY()
     Float z = home.GetPositionZ()
-    ; Even opposite ends of Scrap Yard belong to the same loaded room.
+    ; A same-cell return can reuse the loaded interior.
     ; Keep the distance guard outside, where adjacent grids can be streaming.
     Cell destination = home.GetParentCell()
     If destination && destination == pilot.GetParentCell() && destination.IsAttached() && (destination == homeInterior || home.GetDistance(pilot) < 3500)
@@ -6781,11 +6702,7 @@ Function Transit(Bool escape, Bool manual = false)
     If !abort && ReadyField(ok)
         If ok
             If escape
-                If yard
-                    Hint("Open yard. Size and score preserved.")
-                Else
-                    Hint("Escaped. Hold F7 here for the yard.")
-                EndIf
+                Hint("Escaped. Size and score preserved.")
             Else
                 Hint("Route cleared")
             EndIf

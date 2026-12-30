@@ -10,10 +10,11 @@ import tempfile
 from build import HERE, ROOT, Pex, CAPRICA, OUTPUT, clean, declarations
 from build_arcade import EXTRA_API, OUT, script as arcade_script, sha, verify_pex, verify_plugin
 from routes import ENTRIES, generate
-from survey import STARTS, records, key, readrows, REC, DATA
+from survey import STARTS, CASTLE, records, key, readrows, REC, DATA
 
 NAME = "ScrapRollRoutes"
 STARLIGHT_SHIFT = (-94.0, -85.0, 8.0, 338.0)
+CASTLE_SHIFT = (-64.0, 1088.0, 44.0, 0.0)
 TOWN_LIMIT = 650  # Exclusive diameter in metres, shared by the picker, doors and notifications.
 PSC = HERE / (NAME + ".psc")
 PEX = OUT / "Scripts" / (NAME + ".pex")
@@ -23,11 +24,34 @@ APIS = {**EXTRA_API, "ObjectReference":EXTRA_API["ObjectReference"]+
         "Cell":"IsInterior IsAttached","WorldSpace":"", "Utility":"Wait","Debug":"Notification"}
 FUNCTIONS = {"Count","Slot","Label","Lookup","Anchor","PairOpen","RangeSquared","Landed","MovePlayer",
              "Allowed","Jump","Go","GoAtSize","Escape","Emergency","Candidate","Nearest","NameForRoute","RouteLabel","Door",
-             "Route","FollowRoute","RouteChoice","Contact","FindRoute","AtEntrance","FollowContact","UseRoute","Yard","InYard","MapCell","InMap","ToMap",
+             "Route","FollowRoute","RouteChoice","Contact","FindRoute","AtEntrance","FollowContact","UseRoute","MapCell","InMap","ToMap",
              "RegionName","RegionalLanding","Region","ExtraCount"}
 
 def fid(n):
     return f"0x{int(n,16) & 0xFFFFFF:06X}" if isinstance(n,str) else f"0x{n & 0xFFFFFF:06X}"
+
+def castle_landing():
+    """Verify the heading and the open ground north of the roofed passage."""
+    db = records("Fallout4")
+    mark, heading, road = (db[key(i)] for i in (0x2BCA5, CASTLE, 0xAB334))
+    assert mark["e"] == "CastleMapMarkerRef" and mark["label"] == "The Castle"
+    assert mark["base"] == key(0x10) and road["id"] in mark["links"]
+    assert heading["sig"] == "REFR" and heading["e"] == "DN133_TheCastleCourtyardFastTravelMarker"
+    assert heading["base"] == key(0x34) and int(heading["fl"], 16) & 0xC20 == 0x400
+    assert not {"XESP", "VMAD", "XLOC", "XOWN", "XTEL"} & heading.keys()
+    assert heading["w"] == mark["w"] == road["w"] == key(0x3C)
+    assert math.dist(heading["p"][:2], road["p"][:2]) > 7000.
+    cell, nav = db[key(0xE189)], db[key(0x237AC2)]
+    assert cell["e"] == "TheCastleExt" and nav["c"] == cell["id"] and nav["w"] == cell["w"] == key(0x3C)
+    x,y,z = (heading["p"][i] + CASTLE_SHIFT[i] for i in range(3))
+    assert cell["grid"] == (math.floor(x/4096), math.floor(y/4096)) == (11, -12)
+    (ax,ay,az), (bx,by,bz), (cx,cy,cz) = nav["support"]
+    det = (bx-ax)*(cy-ay) - (by-ay)*(cx-ax)
+    u = ((x-ax)*(cy-ay) - (y-ay)*(cx-ax)) / det
+    v = ((bx-ax)*(y-ay) - (by-ay)*(x-ax)) / det
+    floor = az + u*(bz-az) + v*(cz-az)
+    assert min(u, v, 1-u-v) > 0 and 8. < z-floor < 14.
+    return (x, y, z, floor)
 
 def delta(k, n):
     return f"{k} {'-' if n >= 0 else '+'} {abs(n):.4f}"
@@ -183,6 +207,10 @@ def produce():
             assert world == 0x01053C58 and 4.71 < heading["p"][5] < 4.72
             dx = -192.0
         jump.append((f"number == {slot}",f"Return MovePlayer({fid(ref)}, 0x34, {fid(world)}, {fid(cell)}, {ADDON[file]}, leaving, {dx:.1f}, {dy:.1f}, {dz:.1f}, {facing:.1f})"))
+    # Keep the fixed Castle number independent of optional DLC slot compaction.
+    castle_landing()
+    vector = ", ".join(f"{d:.1f}" for d in CASTLE_SHIFT)
+    jump.append(("number == 13", f"Return MovePlayer({fid(CASTLE)}, 0x34, 0x00003C, 0, 0, leaving, {vector})"))
     interior = []
     exterior = {}
     focused = {}
@@ -268,8 +296,6 @@ EndIf""")
                     (112,"Nuka-Town Market  /  1.60 m"), (113,"Nuka-Town USA")):
         names.append((f"number == {n}", f'Return "{title}"'))
     parts={"TOWN_LIMIT":str(TOWN_LIMIT),"MARKET_EXIT":market_exit(),
-           "STAR_X":str(STARLIGHT_SHIFT[0]),"STAR_Y":str(STARLIGHT_SHIFT[1]),
-           "STAR_Z":str(STARLIGHT_SHIFT[2]),
            "LABELS":choose(label),"JUMPS":choose(jump),"INTERIORS":choose(interior,8),"EXTERIORS":choose(areas),
            "ROUTENAMES":choose(names),"DOORS":choose(doors),"CONTACTS":contacts(focused)}
     import regions
@@ -305,8 +331,7 @@ def verify_routes_pex(raw, rows):
             elif call == "GetForm":
                 assert (function, args[3]) in (("Lookup", "fid"), ("Anchor", "baseId"))
     assert lookups == expected and checks.pop("Lookup") == expected
-    for name in ("MovePlayer", "Emergency", "Yard"):
-        assert checks.pop(name) == [target]
+    assert checks.pop("MovePlayer") == [target]
     assert all(plugin in (coast, nuka) for calls in checks.values() for plugin in calls)
 
 

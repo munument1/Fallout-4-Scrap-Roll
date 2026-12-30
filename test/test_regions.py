@@ -97,7 +97,7 @@ class RegionData(unittest.TestCase):
         row = listings(1)[0]
         for label in ("", "a"*28, " left", "right ", "_here", "Port\nBay", "A\tB", "A\u0000B",
                       "Bây", 'N"EW', "A\\B", "A@LABELS@", "Markup <b>", "A%1", "Next",
-                      "back", "sCrAp YaRd", "More regions", "Keep rolling", "RESUME MAP",
+                      "back", "tHe CaStLe", "More regions", "Keep rolling", "RESUME MAP",
                       "commonwealth", "Far Harbor", "Nuka-World", 4, None):
             with self.subTest(label=label), self.assertRaises(ValueError):
                 regions.validate([dict(row, label=label)])
@@ -135,7 +135,7 @@ class RegionData(unittest.TestCase):
                 self.assertEqual([r[0] for r in rows], [0x83B, 0x83C, *range(0x870, 0x870+pages)])
                 self.assertEqual([r["code"] for r in records], list(range(5, size+5)))
                 self.assertEqual(regions.blocks(records)["ADDITIONS"], str(size))
-                for i, destination in enumerate(("Scrap Yard", "Resume map")):
+                for i, destination in enumerate(("The Castle", "Resume map")):
                     choices = ["Keep rolling", "Commonwealth", "Far Harbor", "Nuka-World", destination]
                     self.assertEqual(rows[i][-1], choices + (["More regions"] if size else []))
                 for i, row in enumerate(rows[2:]):

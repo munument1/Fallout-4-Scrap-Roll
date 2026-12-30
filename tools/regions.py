@@ -5,8 +5,8 @@ from pathlib import Path
 import re
 
 DEFAULT=Path(__file__).resolve().parents[1]/'travel/regions.json'
-BASE=('Commonwealth','Far Harbor','Nuka-World')
-CODES=(3,10,11)
+BASE=('Commonwealth','Far Harbor','Nuka-World','The Castle')
+CODES=(3,10,11,13)
 PAGE=6
 MAX=PAGE*12
 RESERVED_PLUGINS = frozenset(("scraproll.esp", "scraprollarcade.esp", "scraprollyard.esp",
@@ -26,7 +26,7 @@ def read(path=DEFAULT):
 
 def validate(data):
     if not isinstance(data,list) or len(data)>MAX:raise ValueError('Expected a list of at most 72 regions')
-    labels={k.casefold() for k in (*BASE,'Keep rolling','Scrap Yard','Resume map','More regions','Back','Next')}
+    labels={k.casefold() for k in (*BASE,'Keep rolling','Resume map','More regions','Back','Next')}
     seen=set()
     result=[]
     for i,row in enumerate(data,5):
@@ -60,7 +60,7 @@ def validate(data):
 
 def menus(msg,records):
     for level in range(2):
-        options=["Keep rolling",*BASE,"Resume map" if level else "Scrap Yard"]
+        options=["Keep rolling",*BASE[:3],"Resume map" if level else BASE[3]]
         if records:options.append("More regions")
         msg(0x83B+level,"Travel"+str(level),"SCRAP ROLL      REGION TRAVEL\n\nChoose a destination. Keep your size and score.",options)
     for page,j in enumerate(range(0,len(records),PAGE)):

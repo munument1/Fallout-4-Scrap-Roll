@@ -177,10 +177,8 @@ def build(catalog):
         ["Free Play","Time Attack","Scavenge","Main Menu"])
     msg(0x831,"ChooseSize","SCRAP ROLL      2 / 3\n\nChoose your starting diameter.\nAt 2.90 m you can pick up people.",
         ["0.18 m   Tiny","0.50 m   Desktop","0.92 m   Crawlers","1.48 m   Long tools","1.72 m   Burrowers","2.40 m   Street","2.90 m   People","Back"])
-    msg(0x833,"ChooseStart","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nHere starts in your current location. Scrap Yard is for practice.",
-        ["Here","Scrap Yard","Sanctuary Hills","Red Rocket","Starlight Drive-In","Diamond City","Goodneighbor","More places","Back"])
-    msg(0x834,"MoreStarts","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nDLC locations need the matching expansion.",
-        ["Concord","Boston Common","The Institute","DC Security Office","Far Harbor","Nuka-Town USA","Nuka-Town Market","Back"])
+    msg(0x833,"ChooseStart","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nChoose Here to start where you are.",
+        ["Here","Diamond City","Goodneighbor","The Castle","Back"])
     import regions
     regions.menus(msg,regions.read())
     msg(0x836,"LeaveRound","SCRAP ROLL\n\nEnd this round and return to the main menu?\nYou can review your results before leaving.",

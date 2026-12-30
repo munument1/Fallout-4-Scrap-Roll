@@ -1,30 +1,22 @@
-"""Build an original sky-lit cargo court using references to unmodified Fallout4.esm statics."""
-from collections import Counter
+"""Build the seven collection maps and their shared sky in ScrapRollYard.esp."""
 from dataclasses import dataclass
 import hashlib
 import json
 import math
 import struct
-from inspect_yard import DATA, ROOT, BA2, Nif, data, fields, key, number, text
+from inspect_yard import DATA, ROOT, BA2, Nif, data, number, text
 
 OUT = ROOT / "standalone/Data/ScrapRollYard.esp"
-CELL, ARRIVAL, COC, SKY = 0x01000800, 0x01000801, 0x01000802, 0x01000803
-START = 0x01000804
+# Keep the sky's original local ID. Lower IDs stay vacant.
+SKY = 0x01000803
 GROUND = 0x1798EE
 BOX, XMARK, COCMARK = 0x21, 0x34, 0x32
-RED, BLUE, GRAY, GREEN, ORANGE, WHITE, GOLD = 0x189828,0x18982F,0x189830,0x189831,0x189832,0x189833,0x189834
-CRANE, SWING, HOIST = 0x11DA08,0x11DA09,0x12F0EB
-TOWER, FURNACE, TANK = 0x1932C9,0x27F10,0x50C2C
 WEATHER, IMAGE = 0x2B52A,0x17161E
 PI = math.pi
 P = struct.pack
 U = lambda x:P("<I",x)
 Z = lambda s:s.encode("ascii")+b"\0"
 EXPECTED = {GROUND:"SWflat4x4_01",BOX:"CollisionMarker",XMARK:"XMarkerHeading",COCMARK:"COCMarkerHeading",
-            RED:"ShippingCrate02Red",BLUE:"ShippingCrate02Blue",GRAY:"ShippingCrate02Gray",
-            GREEN:"ShippingCrate02Green",ORANGE:"ShippingCrate02Orange",WHITE:"ShippingCrate02White",
-            GOLD:"ShippingCrate02Yellow",CRANE:"Crane_01",SWING:"Crane_02",HOIST:"Crane03",
-            TOWER:"WaterTowerGeneric01",FURNACE:"BlastFurnace01",TANK:"RRWaterTower01",
             WEATHER:"CommonwealthClear",IMAGE:"DefaultImageSpaceF4LUT"}
 
 @dataclass(frozen=True)
@@ -58,18 +50,6 @@ def placed(uid,p,name=""):
     contents+=sub("DATA",P("<6f",p.x,p.y,p.z,0.,0.,p.yaw%(2*PI)))
     return record("REFR",uid,contents,0x400 if name else 0)
 
-def lighting():
-    # Custom warm sun, cool open shade, long pale haze, no black void at short interior fog distances.
-    rgb=lambda *v:bytes((*v,0))
-    b=rgb(73,83,98)+rgb(211,183,136)+rgb(115,148,173)
-    b+=P("<ffIIfff",5500.,28800.,305,52,.78,44000.,1.0)
-    b+=b"".join(rgb(*c) for c in [(91,103,118),(64,78,99),(84,97,116),(77,83,99),
-                                    (103,117,132),(52,58,62),(92,102,117)])
-    b+=P("<f",1.)+rgb(165,182,189)+P("<fffIff",.85,7500.,15000.,0,0.,15000.)
-    b+=rgb(109,147,183)+rgb(177,194,204)+P("<7f",1.,1.,1.,1.,1.,0.,15000.)
-    assert len(b)==136
-    return b
-
 def pieces():
     # 19 x 19, odd so the origin sits on the center of a solid slab.
     # Exact edge spacing keeps the visible surface flush. Rotation breaks up the material repeats.
@@ -81,57 +61,18 @@ def pieces():
     for u in range(-2,3):
         for v in range(-2,3):
             yield Piece(BOX,5184*u,5184*v,-4.25,dimensions=(5260.,5260.,4.))
-    # Split each barrier into four overlapping boxes, independent of cargo model openings.
+    # Split each barrier into four overlapping boxes.
     for sign in (-1,1):
         for run in (-9450,-3150,3150,9450):
             yield Piece(BOX,run,sign*12308,820.,dimensions=(6410.,32.,2048.))
             yield Piece(BOX,sign*12308,run,820.,dimensions=(32.,6410.,2048.))
-    # Four ports have distinct color rhythms, with a low center line for each skyline.
-    palettes=[(RED,ORANGE,RED,WHITE,BLUE,GOLD,RED),(BLUE,GRAY,GREEN,BLUE,WHITE,ORANGE),
-              (GOLD,RED,GOLD,GRAY,GREEN,BLUE),(GREEN,GRAY,BLUE,ORANGE,GREEN,WHITE)]
-    for side,palette in enumerate(palettes):
-        for n in range(22):
-            run=(n-10.5)*1120.
-            x,y,angle=[(run,12550,PI/2),(12550,-run,0.),(-run,-12550,PI*1.5),(-12550,run,PI)][side]
-            height=1+(n in (0,1,2,5,6,15,18,19,20,21))+(n in ((1,19) if side%2==0 else (2,20)))
-            for level in range(height):
-                color=palette[(n//2+3*level+side)%len(palette)]
-                if level==0 and n in (9,12):color=WHITE
-                yield Piece(color,x,y,level*440,angle+(PI if (n+side+level)%2 else 0.),2.5)
-    # North gantries frame a tall tank. The west and south edges carry foundry silhouettes.
-    yield Piece(TOWER,0,13850,0,0.,1.72)
-    yield Piece(CRANE,-3650,13400,0,PI,3.60)
-    yield Piece(CRANE,3650,13400,0,0.,3.60)
-    yield Piece(FURNACE,-13650,-5500,0,PI*1.5,1.85)
-    yield Piece(FURNACE,6450,-13600,0,PI,1.78)
-    yield Piece(SWING,-5650,-13450,0,PI,2.80)
-    yield Piece(HOIST,13550,4500,0,PI/2,2.75)
-    yield Piece(HOIST,13550,1000,0,PI/2,2.25)
-    yield Piece(TOWER,13720,-6750,0,PI,1.48)
-    for x,y,angle in [(13340,13340,PI),(-13340,13340,PI/2),(13340,-13340,PI*1.5),(-13340,-13340,0)]:
-        yield Piece(TANK,x,y,0,angle,2.0)
 
 def create():
-    layout=list(pieces())
-    # A private weather-only region with no map polygon or parent world.
+    """Return the weather group used by the six non-space boards."""
     reg=record("REGN",SKY,sub("EDID",Z("ScrapRollYardSky"))+
                sub("RCLR",bytes((118,162,193,0)))+sub("RDAT",P("<IBBH",3,0,50,0))+
                sub("RDWT",P("<III",WEATHER,100,0)))
-    body=sub("EDID",Z("ScrapRollYard01"))+sub("FULL",Z("Scrap Yard"))+sub("DATA",P("<H",0x1181))
-    body+=sub("XCLL",lighting())+sub("XCLW",P("<f",0.))+sub("XCIM",U(IMAGE))+sub("XCCM",U(SKY))
-    cell=record("CELL",CELL,body)
-    persistent=placed(ARRIVAL,Piece(XMARK,0,0,8),"ScrapRollYardEntry")
-    persistent+=placed(COC,Piece(COCMARK,0,0,8),"ScrapRollYardCOC")
-    temp=b"".join(placed(START+i,p) for i,p in enumerate(layout))
-    children=group(CELL,6,group(CELL,8,persistent)+group(CELL,9,temp))
-    local=CELL&0xFFFFFF
-    interiors=group("CELL",0,group(local%10,2,group((local//10)%10,3,cell+children)))
-    records=group("REGN",0,reg)+interiors
-    # One weather region, one cell, two persistent markers and seven groups.
-    header=sub("HEDR",P("<fII",1.,len(layout)+11,(START&0xFFFFFF)+len(layout)))
-    header+=sub("CNAM",Z("Party1Noodle"))+sub("SNAM",Z("Scrap Roll Arcade. Standalone cargo yard and clear sky."))
-    header+=sub("MAST",Z("Fallout4.esm"))+sub("DATA",bytes(8))
-    return record("TES4",0,header)+records
+    return group("REGN",0,reg)
 
 def check_assets():
     info={}
@@ -221,94 +162,31 @@ def verify_barriers(boxes, *, extent=12340):
     for left,right in zip(stops,stops[1:]):
         continuous([(b,t) for l,r,b,t in supports if l<=left and r>=right],extent)
 
-def verify(raw,info):
-    # Independent walk of all record/group lengths and the parent paths.
-    seen={}
-    groups=[]
-    def walk(start,end,path=()):
-        while start<end:
-            tag,n,flags,uid=struct.unpack_from("<4sIII",raw,start)
-            if tag==b"GRUP":
-                assert 24<=n<=end-start
-                groups.append((uid,flags))
-                walk(start+24,start+n,path+((uid,flags),))
-                start+=n
-                continue
-            assert start+24+n<=end and uid not in seen
-            assert uid==0 or uid>>24==1
-            d=dict(fields(raw[start+24:start+24+n]))
-            seen[uid]=(tag,flags,path,d)
-            start+=24+n
-        assert start==end
-    walk(0,len(raw))
-    header=seen[0][3]
-    assert header[b"MAST"]==b"Fallout4.esm\0"
-    version,total,nxt=struct.unpack("<fII",header[b"HEDR"])
-    assert version==1. and total==len(groups)+len(seen)-1 and nxt==(max(seen)&0xFFFFFF)+1
-    assert len(groups)==7 and seen[CELL][2][1:]==((2,8),(3,4))
-    assert seen[CELL][3][b"EDID"]==b"ScrapRollYard01\0" and len(seen[CELL][3][b"XCLL"])==136
-    assert number(seen[CELL][3][b"XCCM"])==SKY and number(seen[SKY][3][b"RDWT"][:4])==WEATHER
-    counts=Counter()
-    squares=set()
-    boxes=[]
-    nearest=1e10
-    for uid,(tag,fl,path,d) in seen.items():
-        if uid in (0,CELL,SKY):continue
-        assert tag==b"REFR" and b"VMAD" not in d
-        assert path[-2]==(6,CELL) and path[-1]==(8 if uid in (COC,ARRIVAL) else 9,CELL)
-        base=number(d[b"NAME"])
-        assert base in EXPECTED
-        x,y,z,pitch,roll,angle=struct.unpack("<6f",d[b"DATA"])
-        scale=struct.unpack("<f",d.get(b"XSCL",P("<f",1.)))[0]
-        assert all(math.isfinite(v) for v in (x,y,z,angle,scale)) and 0<scale<=4
-        assert pitch==roll==0 and abs(math.sin(2*angle))<1.e-5
-        if uid in (COC,ARRIVAL):
-            assert (x,y,z)==(0,0,8) and fl==0x400 and base==(XMARK if uid==ARRIVAL else COCMARK)
-            continue
-        counts[base]+=1
-        if base==GROUND:
-            assert scale==3 and z==0
-            squares.add((x,y))
-        elif base==BOX:
-            assert len(d[b"XPRM"])==32 and number(d[b"XPRM"][-4:])==1
-            assert angle==0. and scale==1.
-            boxes.append((x,y,z,*struct.unpack_from("<3f",d[b"XPRM"])))
-        else:
-            bounds=info[base][0]
-            c,s=math.cos(angle),math.sin(angle)
-            pts=[(x+scale*(i*c+j*s),y+scale*(j*c-i*s)) for i in (bounds[0],bounds[3]) for j in (bounds[1],bounds[4])]
-            gap=max(min(px for px,py in pts),-max(px for px,py in pts),min(py for px,py in pts),-max(py for px,py in pts))
-            nearest=min(nearest,gap)
-            assert gap>12300,(uid,base,gap)
-    assert squares=={(u*1536,v*1536) for u in range(-9,10) for v in range(-9,10)}
-    assert counts[GROUND]==len(squares) and counts[BOX]==41
-    verify_barriers(boxes)
-    report={"scope":"Static ESP walk, installed STAT/NIF geometry and collision inspection. No in-game rendering.",
-            "sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw),"coc":"ScrapRollYard01",
-            "cell_local":"000800","landing_local":"000801","xyz":[0,0,8],"deck_width":29184,
-            "outer_prop_clearance":round(nearest),"perimeter_guard_distance":12276,
-            "seam_support_coverage_width":24680,"perimeter_sides_checked":4,
-            "full_top_area_per_scaled_slab":1536**2,"convex_edge_radius_after_scaling":12,
-            "visible_static_references":sum(counts.values())-counts[BOX],"stock_collision_volumes":counts[BOX],
-            "upper_bound_triangles_all_mesh_lods":sum(n*info[b][1] for b,n in counts.items()),
-            "original_world_overrides":0,"assets_exported":0,
-            "used":{key(k):dict(name=EXPECTED[k],count=n,all_lod_triangles=info[k][1]) for k,n in counts.items()}}
-    return report
-
 def build():
-    if not __debug__:raise RuntimeError("Assertions required for the yard audit")
+    if not __debug__:raise RuntimeError("Assertions required for the board audit")
+    from scale_cells import build_maps, MAPS
     info=check_assets()
-    content=create()
-    report=verify(content,info)
-    from scale_cells import build_maps
-    content,report['scale_maps']=build_maps(content)
-    report['yard_alone_sha256']=report['sha256']
-    report['sha256']=hashlib.sha256(content).hexdigest()
-    report['bytes']=len(content)
+    content,maps=build_maps(create())
+    assert set(maps)=={name for _,name,_,_ in MAPS}, "The Full module requires all seven boards"
+    report={
+        "scope":"Static board record, geometry and collision inspection. No in-game rendering.",
+        "sha256":hashlib.sha256(content).hexdigest(),
+        "bytes":len(content),
+        "shared_region_local":f"{SKY&0xFFFFFF:06X}",
+        "board_count":len(maps),
+        "floor_slabs_per_board":19*19,
+        "full_top_area_per_scaled_slab":1536**2,
+        "convex_edge_radius_after_scaling":12,
+        "triangles_per_slab_all_lods":info[GROUND][1],
+        "original_world_overrides":0,
+        "assets_exported":0,
+        "scale_maps":maps,
+    }
     OUT.parent.mkdir(exist_ok=True,parents=True)
     if not OUT.is_file() or OUT.read_bytes()!=content:
         OUT.write_bytes(content)
     (ROOT/"qa/locations-yard.json").write_text(json.dumps(report,indent=2)+"\n","utf-8")
-    print(OUT.name,report["sha256"],report["bytes"],"bytes",report["visible_static_references"],"visuals",report["outer_prop_clearance"],"clear")
+    print(OUT.name,report["sha256"],report["bytes"],"bytes",len(maps),"collection maps")
+
 if __name__=="__main__":
     build()

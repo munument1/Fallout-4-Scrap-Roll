@@ -65,7 +65,7 @@ Form Function Lookup(Int fid, Int addon) Global
             Return Game.GetFormFromFile(fid, "DLCNukaWorld.esm")
         EndIf
     ElseIf addon == 3
-        ; The route tables keep Yard-local IDs. Relocate once at the file lookup.
+        ; The route tables keep map-local IDs. Relocate once at the file lookup.
         If Game.IsPluginInstalled("ScrapRoll.esp")
             Return Game.GetFormFromFile(fid + 0x79E000, "ScrapRoll.esp")
         EndIf
@@ -184,7 +184,7 @@ Bool Function Allowed(Int number, Float diameter) Global
     ElseIf number == 12
         Return diameter <= 1.60
     EndIf
-    Return number == 1 || number == 2 || number == 3 || number == 6 || number == 7
+    Return number == 1 || number == 2 || number == 3 || number == 6 || number == 7 || number == 13
 EndFunction
 
 Bool Function Jump(Int number, Bool leaving, Float diameter = 0.45) Global
@@ -229,6 +229,8 @@ Bool Function Jump(Int number, Bool leaving, Float diameter = 0.45) Global
         Return MovePlayer(0x049117, 0x34, 0x00290F, 0x000000, 2, leaving, 0.0, 0.0, 0.0, -1.0)
     ElseIf number == 12
         Return MovePlayer(0x0557FE, 0x34, 0x053C58, 0x000000, 2, leaving, -192.0, 0.0, 0.0, -1.0)
+    ElseIf number == 13
+        Return MovePlayer(0x03E505, 0x34, 0x00003C, 0, 0, leaving, -64.0, 1088.0, 44.0, 0.0)
     EndIf
     Return false
 EndFunction
@@ -263,54 +265,9 @@ Bool Function Escape() Global
     Return false
 EndFunction
 
-; Manual F7 only. Large balls need a clear camera and a separate cell.
-; Smaller balls can also reach the yard from the outdoor recovery point.
+; Hold F7 to escape at any diameter. The normal outdoor fallbacks still apply.
 Bool Function Emergency(Float diameter) Global
-    Actor playerRef = Game.GetPlayer()
-    If !playerRef || !Game.IsPluginInstalled("ScrapRoll.esp")
-        Return Escape()
-    EndIf
-    Cell current = playerRef.GetParentCell()
-    If !current || !current.IsAttached() || !playerRef.Is3DLoaded()
-        Return Escape()
-    EndIf
-    If diameter >= 9.0 && !InYard() && Anchor(0x801, 0x34, 3)
-        Return MovePlayer(0x801, 0x34, 0, 0x800, 3, true, 0.0, 0.0, 0.0, -1.0)
-    EndIf
-    If current.IsInterior()
-        Return Escape()
-    EndIf
-    WorldSpace commonwealth = Lookup(0x3C, 0) as WorldSpace
-    If !commonwealth || playerRef.GetWorldSpace() != commonwealth
-        Return Escape()
-    EndIf
-    ObjectReference marker = Anchor(0x000FBA50, 0x34, 0)
-    If !marker || marker.GetWorldSpace() != commonwealth
-        Return Escape()
-    EndIf
-    Float dz = playerRef.GetPositionZ() - marker.GetPositionZ() - (8.0)
-    ; Measure the second press from the actual recovery point.
-    Float dx = playerRef.GetPositionX() - marker.GetPositionX() - (-94.0)
-    Float dy = playerRef.GetPositionY() - marker.GetPositionY() - (-85.0)
-    If dz >= -180.0 && dz <= 180.0 && RangeSquared(dx, dy) <= 122500.0
-        Return MovePlayer(0x801, 0x34, 0, 0x800, 3, true, 0.0, 0.0, 0.0, -1.0)
-    EndIf
     Return Escape()
-EndFunction
-
-; The practice yard has its own front-page button. It does not shift the original picker.
-Bool Function InYard() Global
-    Actor playerRef = Game.GetPlayer()
-    Cell yardCell = Lookup(0x800, 3) as Cell
-    Return playerRef && yardCell && playerRef.GetParentCell() == yardCell
-EndFunction
-
-Bool Function Yard() Global
-    If !Game.IsPluginInstalled("ScrapRoll.esp")
-        Debug.Notification("Scrap Yard is unavailable.")
-        Return false
-    EndIf
-    Return MovePlayer(0x801, 0x34, 0, 0x800, 3, InYard(), 0.0, 0.0, 0.0, -1.0)
 EndFunction
 
 Int Function MapCell(Int level) Global
@@ -360,6 +317,8 @@ String Function RegionName(Int number) Global
         Return "Far Harbor"
     ElseIf number == 3
         Return "Nuka-World"
+    ElseIf number == 4
+        Return "The Castle"
     EndIf
     Return ""
 EndFunction
@@ -389,6 +348,8 @@ Bool Function Region(Int number, Float diameter) Global
         Return Jump(10, true, diameter)
     ElseIf number == 3
         Return Jump(11, true, diameter)
+    ElseIf number == 4
+        Return Jump(13, true, diameter)
     EndIf
     Return false
 EndFunction
@@ -421,9 +382,6 @@ Int Function FindRoute(Float diameter, Bool reportBlocked, Bool touching) Global
         Return 0
     EndIf
     If current.IsInterior()
-        If current == (Lookup(0x800, 3) as Cell)
-            Return 100
-        EndIf
         If current == (Lookup(0x0A36EA, 0) as Cell)
             Return -1
         ElseIf current == (Lookup(0x05E62F, 0) as Cell)

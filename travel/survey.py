@@ -28,9 +28,13 @@ STARTS = [
     ("DLCNukaWorld", "Nuka-Town Market", 0x010557FE, 0x01053C58, 0, 0x010557ED, 0x01000801),
 ]
 ORIGINAL_HEADINGS = {"Red Rocket":0x10C454, "Concord":0x6623B}
+# The Castle's remote map-marker heading is on the approach road. Use the
+# dedicated courtyard heading for the fixed start and the fourth F8 option.
+CASTLE = 0x3E505
 EXTRA = {
     "DLCNukaWorld": {0x01049116, 0x01054207, 0x010549F7},
     "Fallout4": {
+        CASTLE, 0x2BCA5, 0xAB334, 0xE189, 0x237AC2,
         0x247309, *ORIGINAL_HEADINGS.values(), 0x5632D, 0x1992C, 0x12F822, 0x114670, 0x1CAD6, 0x1337EE, 0x1337F2, 0x184FD9,
         0x90E59, 0x76A38, 0xAE51C, 0x173ED9, 0x2BF21, 0x229E7, 0x43275, 0xBACFF,
         0x475DF, 0x4716C, 0x1D966, 0x1D810, 0x106D99, 0x98148, 0x2D587, 0x731A4, 0xBAFB0,
@@ -94,6 +98,18 @@ def readrows(f, pos, end, ids, world=0, cell=0):
                 "fl": hex(flags), "w": key(world), "c": key(cell),
                 "full": int.from_bytes(d.get(b"FULL", b""), "little"),
             }
+            if sig == b"CELL" and b"XCLC" in d:
+                r["grid"] = struct.unpack_from("<ii", d[b"XCLC"])
+            if sig == b"NAVM" and uid == 0x237AC2:
+                # Retain only the support triangle at the courtyard landing.
+                nav = d[b"NVNM"]
+                version, _, space, y, x, count = struct.unpack_from("<IIIhhI", nav)
+                assert (version, space, x, y) == (15, 0x3C, 11, -12)
+                start = 20 + 12 * count
+                assert struct.unpack_from("<I", nav, start)[0] > 967
+                vertices = struct.unpack_from("<3H", nav, start + 4 + 21 * 967)
+                assert max(vertices) < count
+                r["support"] = [struct.unpack_from("<3f", nav, 20 + 12 * i) for i in vertices]
             if sig in (b"REFR", b"ACHR"):
                 r["base"] = key(int.from_bytes(d[b"NAME"], "little"))
                 r["p"] = [round(v, 4) for v in struct.unpack("<6f", d[b"DATA"])]

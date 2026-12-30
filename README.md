@@ -1,5 +1,7 @@
 # Scrap Roll
 
+> **Work in progress.** [Resume on another PC](docs/HANDOFF.md) for the latest four-start change, open issues and the previous in-game test checkpoint. This branch is unfinished. The player guide below still describes the earlier location menu.
+
 **[Build from source](docs/BUILD.md) · [Add a region](docs/REGIONS.md) · [Development log](WORKLOG.md) · [GPL-3.0-only](LICENSE.txt)**
 
 This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The first location choice, **Here**, starts on the current map. Outdoor starter items stop at 92 cm. The largest starting ball is 2.90 m. While rolling, press **E** at a supported entrance. A door that is too small leaves you where you are. Hold **F7** and release it to escape if you get stuck. Each region has a building course and a terrain course. Residents, wildlife and robots can ride on the ball. Travel keeps the attachment and pickup count. The compiled scripts cleared all 1,714 groups with simulated movement. Live course testing continues.

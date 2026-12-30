@@ -150,3 +150,7 @@ The Commonwealth street filter covers 2,671 movable placements and 491 vehicles.
 
 - Replaced all four instrumentals with new performances made with OpenAI Sound. Rollout starts with a drum fill and short brass phrases. Cap Parade alternates horns and percussion. Harbor Hop uses surf guitar and organ. Orbit Soda pairs a bright synthesizer theme with fast breakbeats.
 - The four tracks keep their original playback slots of 64, 80, 84 and 96 seconds. Each game file is stereo PCM16 at 48 kHz. The release retains the same ESP and texture archive. Only the main BA2 changes.
+
+### 2026-12-31 · Mouse controls, interaction prompts and new starting locations
+
+The [handoff notes](docs/HANDOFF.md) separate the in-game mouse and HUD checkpoint from the unfinished four-start changes. The new menu uses Here, Diamond City, Goodneighbor and The Castle. The previous test still showed ball lag. The map build, active HUD and movement need further work before release.
