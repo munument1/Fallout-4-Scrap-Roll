@@ -2836,6 +2836,109 @@ def test_home_return():
             "scene_limit":25,"brief_scene_returned":True}
 
 
+def test_missing_choice():
+    """A missing menu never travels or quits. A real menu may stay open."""
+    class Missing(FieldSim):
+        visible=False
+        paused=False
+        late=None
+        def static(self,cls,fn,args):
+            if cls.lower()=="scraprollroutes" and fn=="ExtraCount":return 0
+            if cls.lower()=="utility" and fn=="IsInMenuMode":return self.paused
+            if cls.lower()=="ui" and fn=="IsMenuOpen" and args==["MessageBoxMenu"]:return self.visible
+            return super().static(cls,fn,args)
+        def method(self,obj,fn,args):
+            if fn=="Show" and obj in (0x83B,0x83C,0x836,0x837):
+                ticket=self.state["pendingChoice"]
+                assert ticket>=5000
+                if self.late:
+                    self.run('OnTimer',self.late)
+                    assert self.state["pendingChoice"]==ticket
+                for self.visible,self.paused in ((True,False),(False,True),(True,True)):
+                    self.now+=10.
+                    self.run("OnTimer",ticket)
+                    assert self.state["pendingChoice"]==ticket and self.state["confirmExit"]
+                self.visible=self.paused=False
+                self.now+=10.
+                self.run("OnTimer",ticket)
+                self.late=ticket
+                assert not self.state["pendingChoice"] and not self.state["confirmExit"]
+                assert self.state["stamp"]==self.now
+                return 1
+            if obj is self and fn in ("TravelRegion","LeaveForMenu","CloseScore"):
+                raise AssertionError("A late modal answer took effect")
+            return super().method(obj,fn,args)
+    sim=Missing()
+    for index,(phase,code) in enumerate(((6,119),(6,117),(7,117),(6,119)),1):
+        sim.state.update(phase=phase,busy=False,confirmExit=False,abort=False,closing=False,diameter=270.)
+        sim.run("OnKeyDown",code)
+        assert not sim.state["busy"] and not sim.state["returningToMenu"]
+        assert sim.state["phase"]==phase and sim.state["choiceRetries"]==index
+    return {"late_answers_ignored":4,"deliberate_pauses":12}
+
+
+def test_vault_hat():
+    """The gate scene can play during free movement in the Vault 111 airlock."""
+    item=0xFE001800
+    class Gate(FieldSim):
+        def __init__(self):
+            super().__init__()
+            self.stand=Ref(0x826)
+            self.scene.add(self.stand)
+            self.state.update(openingStep=4,phase=0,pilot=0x14,busy=False,helmet=item,
+                              hatStand=self.stand,hatOffered=True,hatTaken=False,hatPrompt=False)
+            self.equipped=False
+            self.scene_playing=True
+            self.deny=None
+        def static(self,cls,fn,args):
+            if cls.lower()=="game" and fn=="IsMovementControlsEnabled":return self.deny!="movement"
+            if cls.lower()=="game" and fn=="IsVATSPlaybackActive":return self.deny=="vats"
+            if cls.lower()=="utility" and fn=="IsInMenuMode":return self.deny=="menu"
+            return super().static(cls,fn,args)
+        def method(self,obj,fn,args):
+            if obj==0x14:
+                if fn=="GetParentCell":return 0xDD5F if self.deny=="cell" else 0x16D8
+                if fn.lower()=="getdistance":return 225.01 if self.deny=="distance" else 183.39
+                if fn=="Is3DLoaded":return self.deny!="unloaded"
+                if fn=="IsDead":return self.deny=="dead"
+                if fn=="IsInPowerArmor":return self.deny=="armor"
+                if fn=="GetSitState":return 3 if self.deny=="chair" else 0
+                if fn=="IsInScene":return self.scene_playing
+                if fn=="IsEquipped":
+                    assert args==[item]
+                    return self.equipped
+                if fn=="AddItem":
+                    assert args==[item,1,True]
+                    self.inventory[item]+=1
+                    return
+                if fn=="EquipItem":
+                    assert args[:3]==[item,False,True] and self.inventory[item]==1
+                    self.equipped=self.deny!="equip"
+                    return
+            return super().method(obj,fn,args)
+    for code in (69,13):
+        for blocked in ("distance","unloaded","dead","armor","chair","cell","movement","menu","vats"):
+            sim=Gate()
+            sim.deny=blocked
+            sim.run("OfferPartyHat")
+            sim.run("OnKeyDown",code)
+            assert not sim.inventory and not sim.equipped and not sim.stand.deleted
+            assert not sim.state["hatPrompt"] and not sim.state["takingHat"]
+        sim=Gate()
+        assert not sim.run("CanBegin")
+        sim.run("OfferPartyHat")
+        assert sim.state["hatPrompt"] and not sim.inventory
+        sim.deny="equip"
+        sim.run("OnKeyDown",code)
+        assert not sim.stand.deleted and sim.inventory[item]==1 and not sim.equipped
+        sim.deny=None
+        for _ in range(2):sim.run("OnKeyDown",code)
+        assert sim.equipped and sim.inventory[item]==1 and sim.stand.deleted
+        assert sim.state["hatTaken"] and sim.state["outfitOn"] and not sim.state["takingHat"]
+        assert not sim.state["hatStand"] and not sim.run("CanBegin")
+    return {"keys":2,"blocked":18,"retry":2,"scene_active":True}
+
+
 def test_vault_path():
     """Check the scope of the two locks and prevent a proximity or early F6 start."""
     class Vault(FieldSim):
@@ -3078,7 +3181,7 @@ def main():
     for fn in (test_data, test_projection, test_shells, test_growth, test_map_scale, test_skin_layers, test_city_approach, test_map_contacts,
                test_retention, test_district_retention, test_same_model_batches, test_large_run,
                test_trees, test_anchor, test_sweep,
-               test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_dedicated):
+               test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_vault_hat, test_missing_choice, test_dedicated):
         checks[fn.__name__[5:]] = fn()
     assert all(path.read_bytes() == RAW[k] for k, path in FILES.items()), "Build changed mid-test. Rerun."
     report = {

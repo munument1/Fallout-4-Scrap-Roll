@@ -114,6 +114,39 @@ class ReliefTests(unittest.TestCase):
                     edges[tuple(tri[i-1]),tuple(tri[i])] += 1
         self.assertEqual(edges,Counter({(b,a):count for (a,b),count in edges.items()}))
 
+    def test_world_region_has_broken_root_and_same_holes(self):
+        import harbor_city as city
+        cells={(x,y) for x in range(6) for y in range(5)}-{(1,2),(2,2),(5,3)}
+        cells.update({(7,3),(7,4),(12,0),(12,1)})
+        data=terrain(cells)
+        lot,origin=fixture(data)
+        surface=data["HarborOutcrop"][0]
+        sides=data["HarborTown"][0]
+        edge=sides[1::2,::2]
+        lot.land=surface,edge
+        depth=115.
+        base=city.BED-depth
+        result=city.close_section(data,lot,origin,base)
+        extra,uv,_=result["HarborTown"]
+        self.assertEqual(len(extra),2*len(sides)+len(surface))
+        np.testing.assert_array_equal(extra[:len(sides)],sides)
+        bottom=extra[len(sides):len(sides)+len(surface),::-1]
+        self.assertTrue(np.isclose(bottom[:,:,2].min(),base))
+        self.assertGreater(np.ptp(bottom[:,:,2]),depth*.5)
+        center=np.asarray(origin[:2])
+        d1=np.linalg.norm((bottom[:,:,:2]-center),axis=2)
+        d0=np.linalg.norm((surface[:,:,:2]-center),axis=2)
+        ratio=(1.-d1[d0>0]/d0[d0>0])/(city.BED-bottom[:,:,2][d0>0])
+        np.testing.assert_allclose(ratio,np.median(ratio),atol=1.e-10)
+        recovered=center+(bottom[:,:,:2]-center)/(1.-np.median(ratio)*(city.BED-bottom[:,:,2:]))
+        np.testing.assert_allclose(recovered,surface[:,:,:2],atol=1.e-8)
+        edges=Counter()
+        for tri in np.concatenate((surface,extra)):
+            for i in range(3):
+                edges[tuple(tri[i-1]),tuple(tri[i])]+=1
+        self.assertEqual(edges,Counter({(b,a):count for (a,b),count in edges.items()}))
+        self.assertTrue(np.abs(np.linalg.det(np.diff(uv.astype("<f2").astype(float),axis=1))).min()>0.)
+
     def test_open_land_and_tinted_terraces(self):
         cells = {(x,y) for x in range(4) for y in range(4)}
         for key in ("HarborPines","GameLandForest","HarborSalt","HarborOutcrop","GameLandAsh"):

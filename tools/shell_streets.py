@@ -481,7 +481,7 @@ def _crossing(m,w,z,water,lane,rise):
             m.beam("Amber",(x,0.,z+rise-2.),(.29*w,0.,z+4.2),lane*.195)
 
 
-def _coast(m,k):
+def _quay(m,k):
     w = m.rng.uniform(724.,1186.)
     d = w*m.rng.uniform(.72,.86)
     z = w*m.rng.uniform(.05,.078)
@@ -520,41 +520,112 @@ def _coast(m,k):
             m.box("Ruin",-.16*w,.18*d,12.,13.,z+h,37.,"Patina",taper=.5)
 
 
-def _region(m,k):
-    w = m.rng.uniform(2730.,4280.)
-    d = w*m.rng.uniform(.72,.89)
-    z = w*m.rng.uniform(.036,.05)
-    level = z-m.rng.uniform(18.,31.)
-    _inlet(m,w,d,z,level,k)
-    _ridge(m,.352*w,.174*d,z,.078*w,.22*d,m.rng.uniform(207.,404.),low=True)
-    _ridge(m,-.281*w,.294*d,z,.127*w,.185*d,m.rng.uniform(246.,393.))
-    if k in (0,3,5):
-        _ridge(m,-.30*w,-.28*d,z,.12*w,.16*d,m.rng.uniform(179.,321.),low=True)
-    _street(m,(-.198*w,-.43*d),(-.122*w,.39*d),33.,z)
-    _street(m,(-.37*w,-.028*d),(.017*w,.046*d),42.,z+.29)
-    # At kilometre scale a dark band and a grid roof represent whole streets.
-    # Only the comparatively small towers in the centre receive facade windows.
-    for i,(x,y) in enumerate(((-.261,.061),(-.071,.148),(-.093,-.118),(-.219,-.072))):
-        if i==1:
-            m.box("Slate",w*x,d*y,.104*w,.103*d,z,19.8,"Paving")
+def _fracture(m,k,region):
+    """A closed piece of a watershed, from a broken cap down to a torn root.
+
+    Elevations and rip depth are separate. The top has two folded ridges
+    divided by a drainage cut. The outer rim, exposed soil, broken basalt
+    and underside share vertices, even at the narrowest coves.
+    """
+    rng = m.rng
+    n = 20
+    w = (2600.,2870.,3140.,3550.,3890.,4310.)[k] if region else (690.,795.,878.,973.,1070.,1195.)[k]
+    w *= rng.uniform(.971,1.029)
+    aspect = rng.uniform(.68,.94)
+    # Spin the channel relative to the prevailing direction of the fracture.
+    a, phase, turn = [rng.uniform(0.,tau) for _ in range(3)]
+    wet = k in ((0,2,4,5) if region else (0,1,3,5))
+    high = (.131 if region else .167)*rng.uniform(.85,1.22)
+    drop = rng.uniform(.239,.314) if region else rng.uniform(.206,.287)
+    points = []
+    for j in range(n):
+        t = tau*(j+rng.uniform(-.21,.21))/n
+        r = (.938+.124*cos(3*t+phase)+.073*sin(5*t+turn)+rng.uniform(-.087,.087))
+        if j in (k, k+7, (k+14)%n):
+            r *= rng.uniform(.63,.83)
+        points.append((r*cos(t),r*aspect*sin(t)))
+    span = max(x for x,y in points)-min(x for x,y in points)
+    # The unit disc is used only for sampling. All dimensions below are
+    # relative to the actual width of this piece in the game world.
+    points = [(x/span,y/span) for x,y in points]
+    shade = ("Scrub","Gold","Scrub","Scrub","Gold","Scrub")[k]
+    def vertex(x,y):
+        u,v = x*cos(a)+y*sin(a), y*cos(a)-x*sin(a)
+        c = u+.071*sin(v*9+phase)+.037*cos(v*13+turn)
+        d = abs(c)
+        # Two broken ridges, gentler on the valley side than at the scarps.
+        ridge = max(0.,1.-abs(d-.224-.059*sin(9*v+turn))*(3.92 if d<.23 else 5.1))
+        ledge = max(0.,1.-abs(v-.211+.069*sin(u*8+phase))*4.8)
+        flank = .46+.32*cos(v*10+(phase if c>0 else turn))+.22*sin(14*u+turn)
+        h = max(ridge*(.45+.72*flank),.49*ledge)
+        h += rng.uniform(-.112,.152)+.097*sin(19*v+17*u+turn)
+        if wet and d<(.107 if region else .120):
+            z = drop
         else:
-            m.face("Roof" if i==2 else "Paving",_at(_rect(w*x,d*y,.104*w,.103*d),z+.18))
-    h = (212.,144.,248.,172.,262.,187.)[k]
-    base = z+19.8
-    _tower(m,-.071*w,.148*d,59.,63.,base,h,_SKY[k%4],"Glass")
-    for i,(x,y) in enumerate(((-.036,.153),(-.104,.126),(-.071,.109))):
-        m.box("Smoked" if i==1 else "Glass",x*w,y*d,49.+6.*i,51.,base,
-              m.rng.uniform(.32,.82)*h,"White" if not i else "Roof")
-    if k in (1,4):
-        _crossing(m,w,z,level,43.,126.)
-    elif k==2:
-        _flue(m,-.093*w,-.118*d,z+.18,167.,13.)
-    else:
-        m.box("Steel",.15*w,0.,.35*w,41.,z-.84,10.64,"Asphalt",under=True)
+            z = drop+.032+high*max(.03,h)
+        return x,y,z
+    rings = [[vertex(0.,0.)]*n]
+    for t in (.238,.491,.743,1.):
+        ring = []
+        for x,y in points:
+            s = t if t==1 else t+rng.uniform(-.066,.066)
+            ring.append(vertex(x*s,y*s))
+        rings.append(ring)
+    first = len(m.rows)
+    def cap(p,q,r):
+        z = [u[2]-drop for u in (p,q,r)]
+        if max(z)<.001:
+            mat = "Shoal" if not region else "Water"
+        elif min(z)<.001:
+            mat = "Sand" if sum(z)<.127 else "Rock"
+        elif sum(z)>.493 or max(z)-min(z)>.146:
+            mat = "Rock"
+        elif sum(z)<.174:
+            mat = "Scrub" if shade=="Gold" else "Gold"
+        else:
+            mat = shade
+        # All neighbouring patches of one material share a single UV chart.
+        m.face(mat,(p,q,r),[(.5+x*.66,.5-y*.66) for x,y,_ in (p,q,r)])
+    for i,outer in enumerate(rings[1:]):
+        inner = rings[i]
+        for j in range(n):
+            b,c,d,e = inner[j-1],outer[j-1],outer[j],inner[j]
+            if i and (j+i+k)%2:
+                cap(b,c,e)
+                cap(c,d,e)
+            else:
+                cap(b,c,d)
+                if i:
+                    cap(b,d,e)
+    # A narrow, ragged overhang divides the upper soil from exposed stone.
+    # Each deeper vertex is on the same ray, so neighbouring clefts can
+    # share a seam all the way down to the small offset-free root.
+    lip,base = [],[]
+    for x,y,z in rings[-1]:
+        s = rng.uniform(.873,1.054)
+        lip.append((s*x,s*y,min(z-.048,drop-rng.uniform(.022,.072))))
+        s = rng.uniform(.419,.868)
+        base.append((s*x,s*y,drop*rng.uniform(.102,.392)))
+    root = (0.,0.,0.)
+    for j in range(n):
+        m.wall("Dirt" if j%4 else "Sand",lip[j-1],lip[j],rings[-1][j],rings[-1][j-1])
+        m.wall("Rock" if (j+k)%5 else "Dirt",base[j-1],base[j],lip[j],lip[j-1])
+        m.face("Rock",(base[j],base[j-1],root),((.85,.17),(.11,.21),(.44,.96)))
+    for i in range(first,len(m.rows)):
+        pts,uv = m.rows[i]
+        m.rows[i] = (tuple((x*w,y*w,z*w) for x,y,z in pts),uv)
+
+
+def _coast(m,k):
+    _fracture(m,k,False)
+
+
+def _region(m,k):
+    _fracture(m,k,True)
 
 
 _BUILDERS = {"houses": _houses, "blocks": _blocks, "districts": _districts,
-             "coast": _coast, "region": _region}
+             "quays": _quay, "coast": _coast, "region": _region}
 
 
 def make(kind,seed):

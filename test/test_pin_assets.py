@@ -85,7 +85,7 @@ def elevation(bounds):
 def verify(report,stage):
     folder=ROOT/'build/Arcade'/MESHES
     measured=[]
-    total=walls=details=0
+    total=walls=details=fractures=0
     for key in report['stages'][stage]['names']:
         row=report['models'][key]
         if 'pickup' not in row:continue
@@ -127,6 +127,23 @@ def verify(report,stage):
                 assert visible["geology"]==18 and set(before)=={"HarborTown"} # standalone dock panel
             else:
                 assert 0 < visible["geology"] <= row["triangles"]
+                floor=visible.get("fracture_triangles",0)
+                if floor:
+                    block=after["HarborTown"][0].reshape(-1,3,3)[-visible["geology"]:]
+                    bottom=block[:floor]
+                    shell=block[floor:].reshape(-1,6,3)
+                    assert len(shell)>0 and np.isfinite(block).all()
+                    depth=shell[0,0,2]
+                    assert depth>0 and np.ptp(bottom[:,:,2])>depth*.48, key
+                    assert bottom[:,:,2].min()<.002 and bottom[:,:,2].max()<depth
+                    assert np.allclose(shell[:,[0,3,5],2],depth,atol=.002)
+                    assert np.array_equal(shell[:,0],shell[:,3])
+                    assert np.array_equal(shell[:,2],shell[:,4])
+                    # The cut and its cap meet at the same vertices, even
+                    # along separately triangulated inland water edges.
+                    underside={tuple(p) for p in bottom.reshape(-1,3)}
+                    assert all(tuple(p) in underside for p in shell[:,1:3].reshape(-1,3)),key
+                    fractures+=1
         else:
             assert visible["geology"]<=360
         assert visible["architecture"]<=400
@@ -141,6 +158,7 @@ def verify(report,stage):
     values=np.array(measured)
     if stage.endswith('Relief'):
         assert walls>=len(values)*.95 and (values[:,1]<.10).sum()<=.04*len(values)
+        assert fractures>=len(values)*.95,(stage,fractures)
         assert np.median(values[:,1])>np.median(values[:,0])
     assert total==report['stages'][stage]['mount_count']
     if stage=='City':
@@ -148,7 +166,7 @@ def verify(report,stage):
     elif stage=='Relief':
         assert details>len(values)*.45
     print(stage,dict(checked=len(measured),specialized=total,architecture=details,
-                     cut_edges=walls,median_normalized_heights=np.median(values,axis=0).round(4).tolist(),
+                     fractured_bases=fractures,cut_edges=walls,median_normalized_heights=np.median(values,axis=0).round(4).tolist(),
                      under_one_tenth_radius=(values<.1).sum(0).tolist()))
 
 

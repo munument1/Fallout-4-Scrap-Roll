@@ -173,6 +173,23 @@ class Mover(vm.Sim):
 
 
 class DriveTests(unittest.TestCase):
+    def test_reset_consumes_unmatched_pedal_edges(self):
+        c = Course()
+        c.now=1.
+        c.run("OnKeyDown",ord("A"))
+        c.run("OnKeyUp",ord("D"),.12)
+        self.assertNotEqual(c.state["pedalUp"],c.state["pedalDown"])
+        c.run("ReleasePedals")
+        self.assertEqual(c.state["pedalUp"],c.state["pedalDown"])
+        self.assertEqual(c.wheel[2:9],[0.]*7)
+        self.assertEqual(c.wheel[28:31],[0.]*3)
+        for i,ch in enumerate("WSAD",2):
+            c.now+=.25
+            c.run("OnKeyDown",ord(ch))
+            self.assertEqual(c.wheel[i],1.)
+            c.run("OnKeyUp",ord(ch),.1)
+            self.assertEqual(c.wheel[i],0.)
+
     def test_overlapping_release_cannot_rearm_a_turn(self):
         c = Course()
         c.now=1.

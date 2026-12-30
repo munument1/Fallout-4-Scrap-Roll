@@ -84,6 +84,9 @@ Bool podHint
 Int openingStep
 Bool busy
 Bool confirmExit
+Int choiceSerial
+Int pendingChoice
+Int choiceRetries
 Bool returningToMenu
 Bool abort
 Bool timed
@@ -347,6 +350,7 @@ EndFunction
 
 Event Actor.OnPlayerLoadGame(Actor akSender)
     returningToMenu = false
+    pendingChoice = 0
     confirmExit = false
     overlayPath = ""
     hudLoading = false
@@ -369,7 +373,9 @@ Event OnQuestShutdown()
 EndEvent
 
 Event OnTimer(Int id)
-    If id == 1
+    If id >= 5000
+        CheckChoice(id)
+    ElseIf id == 1
         WatchStart()
     ElseIf id == 2 && phase == 1
         Contact()
@@ -606,6 +612,21 @@ Function WakeInVault(MQ101QuestScript intro)
     busy = false
 EndFunction
 
+Bool Function CanWearVaultHat()
+    ; The gate announcement can keep the pilot in a scene while the player
+    ; walks freely. Equipping this one optional item never advances the quest.
+    If !pilot || openingStep != 4 || phase != 0 || busy || !hatStand || !helmet || hatTaken || takingHat
+        Return false
+    EndIf
+    If pilot.GetParentCell() != Game.GetForm(0x16D8) || !pilot.Is3DLoaded() || pilot.GetDistance(hatStand) > 225.0
+        Return false
+    EndIf
+    If !Game.IsMovementControlsEnabled() || Utility.IsInMenuMode() || Game.IsVATSPlaybackActive()
+        Return false
+    EndIf
+    Return !pilot.IsDead() && !pilot.IsInPowerArmor() && pilot.GetSitState() == 0
+EndFunction
+
 Function OfferPartyHat()
     If !helmet || hatTaken || takingHat || !pilot || pilot.GetParentCell() != Game.GetForm(0x16D8)
         Return
@@ -627,17 +648,14 @@ Function OfferPartyHat()
         hatOffered = true
         outfitOn = pilot.IsEquipped(helmet)
     EndIf
-    If !hatPrompt && hatStand && !takingHat && pilot.GetDistance(hatStand) <= 225.0 && CanBegin()
+    If !hatPrompt && CanWearVaultHat()
         hatPrompt = true
         Debug.Notification("E    Take and wear the Scrap Roll Party Hat")
     EndIf
 EndFunction
 
 Function TakePartyHat()
-    If takingHat || hatTaken || !hatStand || !helmet || phase != 0 || !CanBegin()
-        Return
-    EndIf
-    If pilot.GetParentCell() != Game.GetForm(0x16D8) || pilot.GetDistance(hatStand) > 225.0 || openingStep != 4 || takingHat
+    If !CanWearVaultHat() || takingHat || hatTaken || !hatStand
         Return
     EndIf
     takingHat = true
@@ -887,7 +905,49 @@ Bool Function ReachMap(Int level, Int entry, Int region = 1)
     Return true
 EndFunction
 
+Int Function WatchChoice()
+    ; A dropped MessageBoxMenu must never leave the clock and controls
+    ; suspended. Use a fresh timer id so an old answer cannot affect a retry.
+    choiceSerial += 1
+    Int ticket = 5000+choiceSerial
+    pendingChoice = ticket
+    StartTimer(7.5,ticket)
+    Return ticket
+EndFunction
+
+Bool Function AnswerChoice(Int ticket)
+    If ticket != pendingChoice
+        Return false
+    EndIf
+    pendingChoice = 0
+    CancelTimer(ticket)
+    Return true
+EndFunction
+
+Function CheckChoice(Int ticket)
+    If ticket != pendingChoice || !confirmExit || !busy || abort || closing
+        Return
+    EndIf
+    If Utility.IsInMenuMode() || UI.IsMenuOpen("MessageBoxMenu")
+        If ticket == pendingChoice
+            StartTimer(2.0,ticket)
+        EndIf
+        Return
+    EndIf
+    Float now = Utility.GetCurrentRealTime()
+    If ticket != pendingChoice || !confirmExit || !busy || abort || closing
+        Return
+    EndIf
+    pendingChoice = 0
+    choiceRetries += 1
+    stamp = now
+    confirmExit = false
+    busy = false
+    Debug.Notification("Menu unavailable. Please try again.")
+EndFunction
+
 Int Function PickRegion()
+    Int request = pendingChoice
     Int box = 0x83B
     If ScaleMap(diameter) > 0
         box = 0x83C
@@ -895,6 +955,9 @@ Int Function PickRegion()
     Int count = ScrapRollRoutes.ExtraCount()
     While !abort && !closing && phase == 6
         Int n = Ask(box)
+        If pendingChoice != request
+            Return 0
+        EndIf
         If n != 5 || count == 0
             If n >= 1 && n <= 4
                 Return n
@@ -904,6 +967,9 @@ Int Function PickRegion()
         Int page = 0
         While page >= 0 && page*6 < count && phase == 6 && !abort && !closing
             n = Ask(0x870+page)
+            If pendingChoice != request
+                Return 0
+            EndIf
             If n <= 0
                 page -= 1
             ElseIf n == 7 && (page+1)*6 < count
@@ -932,7 +998,11 @@ Function RegionMenu()
     ReleasePedals()
     emergency = false
     Int token = generation
+    Int ticket = WatchChoice()
     Int n = PickRegion()
+    If !AnswerChoice(ticket)
+        Return
+    EndIf
     Utility.Wait(0.22)
     If generation != token || phase != 6 || abort || closing
         confirmExit = false
@@ -1929,6 +1999,16 @@ Function ReleasePedals()
         steering[28] = 0.0
         steering[29] = 0.0
         steering[30] = 0.0
+        ; Recenter and modal choices consume the old key state. Never carry
+        ; an unpaired down or up edge across a reset or a world transfer.
+        If pedalDown && pedalUp && keyReleasedAt
+            Int k = 2
+            While k < 6
+                pedalUp[k] = pedalDown[k]
+                keyReleasedAt[k] = 0.0
+                k += 1
+            EndWhile
+        EndIf
         pedalStart = Utility.GetCurrentRealTime()
     EndIf
 EndFunction
@@ -4237,6 +4317,7 @@ Function StopAll()
         Return
     EndIf
     closing = true
+    pendingChoice = 0
     confirmExit = false
     busy = true
     abort = true
@@ -4676,11 +4757,15 @@ Function AskToLeave()
     emergency = false
     Int prior = phase
     Int token = generation
+    Int ticket = WatchChoice()
     Int answer = -1
     If prior == 6
         answer = Ask(0x836)
     Else
         answer = Ask(0x837)
+    EndIf
+    If !AnswerChoice(ticket)
+        Return
     EndIf
     ; Let Enter release before resuming. A late reply cannot touch another run.
     Utility.Wait(0.24)

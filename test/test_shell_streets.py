@@ -19,8 +19,10 @@ FAMILY = {
     "houses": ((12,22), (5,24)),
     "blocks": ((40,80), (15,55)),
     "districts": ((150,300), (40,170)),
-    "coast": ((600,1300), (100,300)),
-    "region": ((2500,4500), (310,750)),
+    "quays": ((600,1300), (100,300)),
+    # Fracture depth includes the torn keel beneath the land surface.
+    "coast": ((600,1300), (235,625)),
+    "region": ((2500,4500), (950,2150)),
 }
 
 
@@ -108,6 +110,32 @@ class StreetTemplates(unittest.TestCase):
                     count,vertices,size = struct.unpack_from("<IHI",shape,offset)
                     self.assertEqual(count,len(p))
                     self.assertEqual(size,28*vertices+6*count)
+
+    def test_fractured_land(self):
+        # Check the visible rim as geometry. The shared underside must come
+        # to a broken point, with no flat plate under the raised surface.
+        for family in ("coast","region"):
+            for seed in range(12):
+                with self.subTest(family=family,seed=seed):
+                    p,_=streets.make(family,seed)
+                    pts,idx=np.unique(p.reshape(-1,3),axis=0,return_inverse=True)
+                    idx=idx.reshape(-1,3)
+                    a,b=idx.ravel(),np.roll(idx,-1,axis=1).ravel()
+                    edges=len(pts)*a+b
+                    self.assertEqual(len(np.unique(edges)),len(edges))
+                    np.testing.assert_array_equal(np.sort(edges),np.sort(len(pts)*b+a))
+                    self.assertEqual(len(pts)-len(edges)//2+len(idx),2)
+                    v=np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0])
+                    self.assertGreater(np.einsum("ij,ij",v,p[:,0]),0.)
+                    self.assertEqual(int((pts[:,2]==0).sum()),1)
+                    width=np.ptp(pts[:,0])
+                    self.assertGreater(np.ptp(pts[:,2]),.32*width)
+                    crown=p[:140]
+                    self.assertTrue((v[:140,2]>0.).all())
+                    self.assertGreater(np.ptp(crown[:,:,2]),.092*width)
+                    rim=crown[-40::2,1,:]
+                    radii=np.linalg.norm(rim[:,:2]-rim[:,:2].mean(0),axis=1)
+                    self.assertGreater(np.ptp(radii),.11*width)
 
     def test_no_duplicate_surfaces(self):
         for name in FAMILY:

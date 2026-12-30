@@ -133,6 +133,13 @@ def mantle(i):
     h=np.bincount(inv,depth)/np.bincount(inv)
     amplitude=min(.075,max(.031,.185*width/diameter))
     radial=RADIUS*(1.006+amplitude*h)
+    if GATES[i]>=4210.:
+        # Fold ridges through cube seams in 3D. The split shoreline still
+        # follows the source elevation texture at the smaller scale.
+        x,y,z=sphere.T
+        band=np.sin(8*x-3*z+1.2*np.sin(7*y))+.59*np.sin(13*y+5*z-2*x)
+        fault=1.-np.abs(np.sin(12*z+3*y+1.4*np.sin(8*x)))
+        radial+=RADIUS*(.041*(.5+.314*band)+.032*fault**2)
     xyz=sphere*radial[:,None]
     mesh=xyz[faces]
     flat=np.cross(mesh[:,1]-mesh[:,0],mesh[:,2]-mesh[:,0])
@@ -150,14 +157,14 @@ def mantle(i):
     return material,(mesh,tex,normals),radial,amplitude
 
 
-@lru_cache(maxsize=1)
-def templates():
+@lru_cache(maxsize=2)
+def templates(terrain=False):
     objects=[]
-    for family in FAMILIES:
+    for family in (FAMILIES[6:] if terrain else FAMILIES[:7]):
         small=family in FAMILIES[:3]
         maker=shell_objects.make if small else shell_streets.make
         for seed in range(16 if small else 12):
-            p,q=maker(family,seed)
+            p,q=maker('quays' if not terrain and family=='coast' else family,seed)
             extent=np.ptp(p,axis=(0,1))
             sides=np.cross(p[:,1]-p[:,0],p[:,2]-p[:,0])
             areas=np.linalg.norm(sides,axis=1)
@@ -180,12 +187,13 @@ def scatter():
 def details(i,radial):
     diameter=scale(i)[0]
     factor=RADIUS*2/diameter
-    candidates=[row for row in templates() if .032<=row[2]/diameter<=.207 and row[3]*factor**2>.00145]
+    terrain=GATES[i]>=4210.
+    candidates=[row for row in templates(terrain) if .032<=row[2]/diameter<=.207 and row[3]*factor**2>.00145]
     if not candidates:
         raise ValueError(f"Missing in-scale details for {diameter}")
     # Bias toward a size legible at the expected camera distance. Do not
     # resize individual trucks, houses or bridges to force them to fit.
-    weights=np.asarray([np.exp(-2.1*np.log(row[2]/(.117*diameter))**2) for row in candidates])
+    weights=np.asarray([np.exp(-2.1*np.log(row[2]/((.161 if terrain else .117)*diameter))**2) for row in candidates])
     weights/=weights.sum()
     direction,closest=scatter()
     rows=[]
@@ -200,19 +208,33 @@ def details(i,radial):
         for attempt in range(12):
             family,seed,width,_,p,q,flat=candidates[rng.choice(len(candidates),p=weights)]
             tilt=min(48.,24.+4.*attempt)
+            if terrain:
+                tilt=48.+min(14.,attempt*3.)
             rot=frame@kit.rz(rng.uniform(-180.,180.))@kit.rx(rng.uniform(-tilt,tilt))@kit.ry(rng.uniform(-12.,12.))
             xy=p@rot.T*factor
             up=xy@axis
             rise=np.ptp(up)
-            depth=min(7.7,.65*rise)
+            depth=min(10.85,.82*rise) if terrain else min(7.7,.65*rise)
             # Solve the radial intersection, including the lateral span.
             # At least one point actually enters the innermost support.
             lateral_sq=(xy*xy).sum(2)-up*up
-            seat=(np.sqrt(64.12**2-lateral_sq)-up).max()
+            seat_r=64.12
+            if terrain:
+                # Measure the actual welded contact under the deepest point
+                # so a small piece can bed into a raised fold without sinking.
+                nearest_idx=np.unravel_index(up.argmin(),up.shape)
+                normal=unit(xy[nearest_idx]+radial[base]*axis)
+                foot=np.argmax(topology()[0]@normal)
+                seat_r=max(64.12,radial[foot]-.64)
+            seat=(np.sqrt(seat_r**2-lateral_sq)-up).max()
             anchor=min(radial[base]+depth-up.max(),seat)
+            if terrain:
+                # Keep the full irregular silhouette inside the bounds used
+                # for the round carrier, including longer off-axis teeth.
+                anchor=min(anchor,(np.sqrt(81.45**2-lateral_sq)-up).min())
             points=xy+anchor*axis
             radii=np.linalg.norm(points,axis=2)
-            assert radii.min()<64.13
+            assert radii.min()<seat_r+.01
             if radii.max()>radial[base]+.45:
                 visible+=1
                 break

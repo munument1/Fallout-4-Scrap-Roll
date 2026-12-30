@@ -84,21 +84,39 @@ def foundation():
 
 
 def close_section(mounted,lot,origin,base_z):
-    """Extrude the surveyed banks and reuse their own exact footprint below.
+    """Break away a block of earth along the exact surveyed group boundary.
 
-    A large basin can have hundreds of shore edges, small islands and internal
-    lakes. Reversing the original triangulation retains each opening without
-    guessing a new triangulation for that complicated outline.
+    Every vertex on the lower skin moves toward a common apex below the
+    section. Projected back along those rays, each triangle has its original
+    footprint. This leaves even thin necks, lake holes and separate islands
+    intact. The upper map and its contact locations never move.
     """
-    import harbor_pin_relief as relief
+    from harbor_pin_relief import TILES
     top,wall=lot.land
-    floor=top[:,::-1].copy()
-    floor[:,:,2]=base_z
+    xyz=top.reshape(-1,3)
+    xy=xyz[:,:2]
+    center=(xy.min(0)+xy.max(0))*.5
+    span=max(np.ptp(xy,axis=0))
+    depth=BED-base_z
+    assert span>0 and depth>0
+    # Coherent variation across repeated corners, including islands. A
+    # deeper displaced root and small ridges break the cut on long banks.
+    offset=np.sin(center[0]*.0103+center[1]*.0021)
+    def fault(points):
+        x,y=((points-center)/span).T
+        crease=np.abs(np.sin(9*x+4*y+1.42*np.sin(5*y+offset)))
+        grain=np.sin(32*y-13*x+offset)+.5*np.cos(51*x+18*y-offset)
+        return -.82*(x*x+y*y)+.24*crease+.089*grain+.163*np.sin(3*x+6*y)
+    v=fault(xy)
+    lo,delta=v.min(),max(1.e-7,np.ptp(v))
+    taper=.191+.034*offset
+    def breakaway(points):
+        f=np.clip(1.-.62*((lo+delta)-fault(points))/delta,.38,1.)
+        return np.column_stack((points-(points-center)*(taper*f[:,None]),BED-depth*f))
+    floor=breakaway(xy).reshape(top.shape)[:,::-1]
     a,b=wall.transpose(1,0,2).copy()
     a[:,2]=b[:,2]=BED
-    c,d=b.copy(),a.copy()
-    c[:,2]=d[:,2]=base_z
-    # The exposed side faces the right-hand side of a CCW perimeter.
+    c,d=breakaway(b[:,:2]),breakaway(a[:,:2])
     side=np.stack((a,d,c,a,c,b),axis=1).reshape(-1,3,3)
     points=np.concatenate((floor,side))
     local=(points-origin).astype('f4').astype(float)
@@ -106,16 +124,18 @@ def close_section(mounted,lot,origin,base_z):
     lengths=np.linalg.norm(normals,axis=1)
     if not (lengths>.001).all():
         raise ValueError("Degenerate district base")
-    assert (normals[:len(floor),2]<0).all()
+    # An undercut can face sideways. Check winding against the apex
+    # instead of rejecting an overhang by the sign of its Z normal.
+    apex=np.r_[center,BED-depth/taper]-origin
+    assert (np.einsum("ij,ij->i",normals[:len(floor)],apex-local[:len(floor),0])>0).all()
     normals=np.repeat((normals/lengths[:,None])[:,None,:],3,axis=1)
-    # Use a full repeat on the side with a continuous vertical phase. A single
-    # slab has no duplicate upward cap hidden below the original shoreline.
-    from harbor_pin_relief import TILES
     def tex(tile,uv):
         return (TILES[tile]+np.asarray(uv))/(8,4)
-    bottomUV=tex("Slate",((.05,.93),(.95,.93),(.49,.07)))
-    walls=tex("Rock",((.04,.04),(.04,.96),(.96,.96),(.04,.04),(.96,.96),(.96,.04)))
-    uv=np.concatenate((np.tile(bottomUV,(len(floor),1,1)),np.tile(walls,(len(a),1)).reshape(-1,3,2)))
+    bottomUV=tex("Rock",((.05,.93),(.95,.93),(.49,.07)))
+    walls=np.tile(np.array(((.04,.04),(.04,.96),(.96,.96),(.04,.04),(.96,.96),(.96,.04))),(len(a),1,1))
+    walls[:,1,1]=.04+.92*(BED-d[:,2])/depth
+    walls[:,2,1]=walls[:,4,1]=.04+.92*(BED-c[:,2])/depth
+    uv=np.concatenate((np.tile(bottomUV,(len(floor),1,1)),tex("Rock",walls).reshape(-1,3,2)))
     out=dict(mounted)
     more=points,uv,normals
     old=out.get("HarborTown")
@@ -207,6 +227,8 @@ def mount_copy(plan,lot,name,data,origin):
     result.treatment=dict(architecture=int(detail_count),geology=int(depth),
                           vertical_scale=round(zscale,6),base_depth=round(lift*zscale,5),
                           deck_underside=round(tuck*zscale,5))
+    if level=='Relief' and lot.land is not None:
+        result.treatment['fracture_triangles']=len(lot.land[0])
     return result
 
 

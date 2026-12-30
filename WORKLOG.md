@@ -66,3 +66,10 @@
 - Every building group has to score before its region opens. Boston has 963 lots and 160 regions, Far Harbor has 239 and 51, and Nuka-World has 267 and 34. Only the Commonwealth gates Earth. A direction and distance help find the last group.
 - Kept the small core orange. At 9 m and above, choose among 41 measured covers with raised surface detail. Each includes 116 embedded pieces alongside the separate mounted pickups. Enabled shadow reception for the custom building atlas.
 - In a compiled Papyrus regression with simulated engine calls, all 1,714 groups and 13 Earth targets scored once. Enter restored every group on replay. A physical game run is in progress. The earlier shortcut to 24 m mentioned above is no longer in the menu.
+
+### Fractured coastlines and input recovery
+
+- Gave the last two surface stages a torn cross section with deep ridges, strata and tapering roots. The fracture starts at 4,210 m. Earlier surface models retain their geometry.
+- Reshaped the underside of 241 mounted land pieces across all three regions. Coastlines, interior holes, placement and pickup radii stay in place. Four standalone structures in the Commonwealth stay free of soil.
+- Let the player equip the lift hat during a Vault announcement. Release held steering when switching areas or recovering from a stuck position. Time out a missing travel or exit dialog without applying a late reply.
+- Added regression checks for closed meshes, stable shorelines and the input changes. The live test on the preceding revision reached 177 of 239 groups in Far Harbor before a travel prompt went missing.

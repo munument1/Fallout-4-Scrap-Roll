@@ -2,7 +2,7 @@
 
 **[Build from source](docs/BUILD.md) · [Add a region](docs/REGIONS.md) · [Development log](WORKLOG.md) · [GPL-3.0-only](LICENSE.txt)**
 
-This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The starting size now stops at 2.90 m. Each of the three worlds has a building course and a terrain course. A compiled-script run with simulated movement cleared every group, finished Earth and restored all the maps. Live testing is in progress.
+This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The starting size now stops at 2.90 m. Each of the three worlds has a building course and a terrain course. A compiled-script run with simulated movement cleared every group, finished Earth and restored all the maps. The live test has reached Far Harbor's miniature course. A complete live run is still in progress.
 
 **A dedicated game for Mod Organizer 2 · Fallout 4 · Windows · Keyboard and mouse**
 
@@ -66,7 +66,7 @@ Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17
 | F3 | Toggle the original soundtrack |
 | F4 | Toggle the green party hat while rolling. You keep your character's face and clothes |
 | F6 | Ask to end the round and return to the main menu. While idle outside the vault, summon a missing ball |
-| Tap F7 | Recenter the camera while the clock keeps running |
+| Tap F7 | Recenter the camera and clear steering input while the clock keeps running |
 | Hold F7 for at least one second, then release | Return to the map landing or escape to open ground |
 | F8 | Travel between regions, return to Scrap Yard or resume the map for your size |
 | Enter | Take the hat, open setup, finish Free Play or Scavenge early, or set up another round after dismissing the result |
@@ -113,7 +113,7 @@ The [travel guide](docs/LOCATIONS.md) lists every start, supported door and size
 
 ## View or escape
 
-**Tap F7** if a wall pushes the camera into the ball. The view briefly switches to first person, then returns to third person. If you are still stuck, **hold F7 for at least one second and release it**.
+**Tap F7** if a wall pushes the camera into the ball or if the ball keeps turning after you release a key. The view briefly switches to first person, then returns to third person. If you are still stuck, **hold F7 for at least one second and release it**.
 
 - On a miniature map you return to its landing.
 - Elsewhere, a ball of 9 m or more goes to Scrap Yard. Smaller balls and balls leaving the yard go to Starlight Drive-In. Hold and release F7 again near that landing to reach Scrap Yard.

@@ -56,6 +56,8 @@ Each city and regional map keeps its own tally. A lot can include a group of bui
 
 Outside the six lot maps the course can supply up to 16 loose targets at a time. The ball displays up to 20 actual recent pickups. Older pieces sink in stages, with extra priority for long or large objects. At 9 m, a visual cover of smaller objects starts to fill in between them. The collision surface stays round underneath. At any one time the game draws a single combined cover, with 116 modeled details and a displacement surface sampled from the matching height sheet. As the ball grows it switches among 41 versions.
 
+From **4.21 km**, the surface carries pieces of coast and later whole regions. Their tops follow uneven ridges, gullies and inlets. The broken ledge and tapered rock underneath form one closed piece. These are original models in two size ranges. The stage still uses the region boundaries and contacts described below to decide what you collect.
+
 ## How the maps were made
 
 Boston Streets and Greater Boston use the installed Commonwealth terrain, water, building placements and road survey. The original model and material paths resolve against local game archives. Far Harbor and Nuka-World use their respective installed terrain and placement records. The latter maps have original miniature structures, including the island's observatory and Nuka-World's coaster and monorail.
