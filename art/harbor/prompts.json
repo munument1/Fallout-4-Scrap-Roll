@@ -132,5 +132,25 @@
     "file": "StreetbedSpecular.png",
     "sha256": "410a6796f0ab2c177690c1ddaae6db65f5df3c7a0d245a9154fbfa89a780d096",
     "input": "Streetbed.png"
+  },
+  "Outcrop": {
+    "tool": "OpenAI ImageGen",
+    "prompt": "Create a brand-new square seamless tileable detailed videogame landscape albedo, a single uncropped texture, straight-down orthographic, edge to edge, for the distant rocky highlands of a northeastern American postindustrial coastal landscape. At the scale of an actual 85-by-85 metre stretch of rough glacially carved upland, there should be hundreds to thousands of extremely small details, NEVER a close-up of a few stones. A muted, understated late autumn palette of weathered **warm gray granite**, occasional quartz vein, subtle ochre lichen, dry umber leaf litter, scattered buff dead grasses and nearly olive scrub. Broken worn rock ledges with tiny fine parallel fissures and mineral streaks loosely follow a northeast grain, interleaved with darker irregular areas of eroded gritty woodland soil and small uneven mats of dead brush. Think detailed terrestrial surveying aerial photo, minute high-frequency detail with broad natural value distribution and low-contrast macro variation. Some distinct large elongated stone slabs among the fine alluvium and cracks but avoid repeating piles of stones, stony grids, tile rows, pavers, regular stripes or a conspicuous central feature. Balanced neutral mid-dark value, natural subtle hue variation, NO cast shadows, directional highlights, nor ambient occlusion, pure non-metallic base color under soft flat uniform illumination. All four edges must tile horizontally and vertically with equal detail. Single contiguous landscape material, no swatch sheet, NO text, frames, paths, roads, water, houses, sky, trees, mountains in perspective, people, clouds or icons. Strictly overhead and flat. Output square at largest available resolution.",
+    "file": "Outcrop.png",
+    "sha256": "a47f66b44fa7655c98df5596c33fe61e385012e561661dd7d7010d7bedff12e5"
+  },
+  "OutcropNormal": {
+    "tool": "OpenAI ImageGen",
+    "prompt": "Transform the supplied original Outcrop texture into a matching game material tangent-space NORMAL MAP only. The output must remain exactly square. Preserve every location, size, angle and outline of each stone slab, each raised edge, moss patch, flake, pebble and crack from the reference, all the way to its four edges, absolutely registered to the source. A single frame, true tangent-space RGB normal data for DirectX games, smooth slopes in deeper rock, broken ledges with restrained angular detail, much finer grain in dry dirt and woodland grass. Base surface near RGB(128,128,252), X encoded in red, Y in green with down-facing normals greener, upward normals less green, Z mostly blue. Neutral level surfaces lavender periwinkle blue and raised stone lips read subtly pink, cyan and blue at a medium-low normal intensity. Do not repeat the color albedo, no grayscale relief lighting, no dirt color, no retouching of the layout, no text, margins, shadows, panels, gradient wash or seams. Exact square technical normal-map pass only.",
+    "file": "OutcropNormal.png",
+    "sha256": "ed817ac8e827a6182971a2c93e0318e61360c418c1ecb0cabe3c61fad2ff073f",
+    "input": "Outcrop.png"
+  },
+  "OutcropSpecular": {
+    "tool": "OpenAI ImageGen",
+    "prompt": "Create a precise PBR packed specular and gloss material data texture from this supplied original Outcrop granite terrain map, exactly matching every ridge, stone silhouette, tiny leaf pile, moss patch, fracture, orientation and crop in the source. Return an edge-to-edge square matching single-pass technical game bitmap. Red channel is specular strength, green channel is gloss, blue channel everywhere pure zero. Restrained DARK muted two-channel detail. Dry dirt and dead grass are almost black with a slight warm brown cast (red 15–25 green 10–20 blue 0); rough granite slabs are low-reflecting dim dull olive (red 37–57 green 43–64 blue 0), sparse exposed mineral flecks a slightly lighter muted yellow olive (red 65 green 69 blue 0). The rocky soil is rough, dark and matte with very fine material variation. Preserve the exact overhead layout of the source. No baked lighting, no ambient occlusion, highlights, text, text labels, frames, split view or watermarks. No photographic albedo colors, no purple normal map. Pure registered technical RG data on zero-blue.",
+    "file": "OutcropSpecular.png",
+    "sha256": "98446e0bd2f4a4c1a2d4d51a0ea2e5fc3047c059c59bcd214f82f53856bc92d3",
+    "input": "Outcrop.png"
   }
 }

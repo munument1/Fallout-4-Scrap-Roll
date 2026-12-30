@@ -72,7 +72,7 @@ The Boston maps use the Commonwealth's horizontal units. Boston Streets multipli
 
 The 539-unit sedan spans 8.42 paving squares on either map. Its visible silhouette spans about 8.38 squares. The road panel is about 3.79 times the sedan's 196-unit width. These are map measurements. The diameter on the HUD follows the growth scale above.
 
-Along a natural boundary, new points lie on the original slope inside a triangle. Opaque vertex colors bring the adjoining materials closer in brightness. The waterline, lot perimeter and the pavement's repeat distances stay fixed.
+Along a natural boundary, new points lie on the original slope inside a triangle. Opaque vertex colors bring the adjoining materials closer in brightness. The waterline, lot perimeter and the pavement's repeat distances stay fixed. On ridges you can see wider bands of exposed stone interspersed with smaller outcrops. The large rock sheet spans 6,144 native units, or 1,704 units in Boston Streets and 624 in Greater Boston, before gentle variations in the direction of the grain. Only natural ground receives that UV variation. At the estuary, the shallows darken near the edge of deeper water.
 
 ### Earth
 

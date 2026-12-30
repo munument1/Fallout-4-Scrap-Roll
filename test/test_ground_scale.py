@@ -87,6 +87,27 @@ def registration():
                     assert list(strings(bgsm, 63, 3)) == [
                         f"ScrapRoll/{name}_{ch}.dds" for ch in "dns"], name
     print("Streetbed registration passed for 3 sheets, 4 materials and 12 DDS mip chains", flush=True)
+    surface = report["materials"]["HarborOutcrop"]
+    extent = None
+    for channel,suffix in zip("dns", ("", "Normal", "Specular")):
+        key = "Outcrop"+suffix
+        item = provenance[key]
+        assert item["file"]==key+".png" and item["prompt"].strip()
+        if channel!="d":
+            assert item["input"]=="Outcrop.png"
+        source = "art/harbor/"+item["file"]
+        info = surface["maps"][channel]
+        assert info["source"]==source and info["file"]=="ScrapRoll/HarborOutcrop_"+channel+".dds"
+        assert report["sources"][source]["sha256"]==item["sha256"]
+        read(ROOT/source,item["sha256"])
+        with Image.open(ROOT/source) as im:
+            extent = extent or im.size
+            assert im.size == extent == tuple(report["sources"][source]["size"])
+            assert info["window"]==[0,0,*extent]
+            tex = im.convert("RGB").resize((1024,1024), Image.Resampling.LANCZOS)
+            data = read(DATA/"Textures"/info["file"],info["sha256"])
+            assert data==dds(seamless(tex),71 if channel=="d" else 83)
+    print("Outcrop registration passed for all 3 channels and their mipmaps",flush=True)
 
 
 def surfaces(raw, origin, shades):
@@ -124,7 +145,7 @@ def surfaces(raw, origin, shades):
         assert struct.unpack_from("<i", shape, 96)[0] == -1
         if colored:
             assert name not in REPEATS and name not in {
-                "HarborWater","HarborShoal","HarborPaving","HarborAsphalt",
+                "HarborWater","HarborPaving","HarborAsphalt",
                 "GameLandBrick","GameLandAsphalt"}
             assert struct.unpack_from("<II",shader,16) == (0x80400201,0x21)
             tints = np.ndarray((nv,4), "u1", shape, 146, (stride,1))
@@ -179,6 +200,7 @@ def geometry(boards, stage):
     count = sum(row[1] for row in shades)
     materials = set(row[0] for row in shades)
     assert count > 0 and {"HarborRidge", "HarborRock", "GameLandForest"} <= materials
+    assert {"HarborOutcrop","HarborShoal"} <= materials
     assert any(k.startswith("GameLandL") for k in materials)
     assert any(row[2]<row[3] for row in shades)
     print(f"{stage}   opaque shaded faces {count}   materials {len(materials)}",flush=True)

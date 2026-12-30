@@ -2,7 +2,7 @@
 
 **[Build from source](docs/BUILD.md) · [Add a region](docs/REGIONS.md) · [Development log](WORKLOG.md) · [GPL-3.0-only](LICENSE.txt)**
 
-This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The full course and the two expansion routes are still being tested.
+This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. An in-game trial from 24 m in Boston Streets reached Greater Boston and Earth, collected Boston at 29.46 km and returned to the main menu. The full 18 cm route and release checks are in progress.
 
 **A dedicated game for Mod Organizer 2 · Fallout 4 · Windows · Keyboard and mouse**
 

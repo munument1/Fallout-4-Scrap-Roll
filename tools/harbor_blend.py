@@ -116,6 +116,9 @@ _SWATCH = {
     "HarborRock": (97, 92, 89),
     "HarborDirt": (113, 101, 93),
     "HarborRidge": (127, 119, 115),
+    # Outcrop uses the daylight response of the rock family and the mean
+    # of the new illustration. The original calibration card predates it.
+    "HarborOutcrop": (94, 83, 70),
     "HarborPines": (127, 104, 93),
     "HarborCinder": (74, 68, 65),
     "HarborSalt": (148, 140, 137),
@@ -137,6 +140,28 @@ _SWATCH = {
 }
 
 
+def estuary(points,faces,tags,water,gains):
+    """Fade the shallow-water color into the channel at a shared boundary.
+
+    The deep water remains unmodified. Only the vertex gains on the shoal
+    side are affected. Width, position, normal and source UV stay intact.
+    """
+    shallow = np.flatnonzero(water & (tags=="HarborShoal"))
+    ocean = np.flatnonzero(water & (tags=="HarborWater"))
+    if not len(shallow) or not len(ocean):
+        return
+    ring = faces[shallow]
+    weight = np.zeros(len(points))
+    weight[faces[ocean]] = 1.
+    for _ in range(2):
+        under = weight[ring].max(1)*.48
+        for column in ring.T:
+            np.maximum.at(weight,column,under)
+    # Relative RGB measured on either side of the same channel from above.
+    scale = (np.array((57.,82.,112.))/np.array((73.,104.,119.)))**(1./_RESPONSE)
+    gains[shallow] = 1.-weight[ring,None]*(1.-scale)
+
+
 def shade(stage,prepared):
     """Match the brightness and hue of neighboring patches at shared corners.
 
@@ -147,8 +172,10 @@ def shade(stage,prepared):
     """
     points,faces,tags,uv,normals,water = prepared
     ids = np.flatnonzero(~water & ~np.isin(tags,list(HARD)))
+    gains = np.ones_like(normals)
+    estuary(points,faces,tags,water,gains)
     if not len(ids):
-        return prepared
+        return points,faces,tags,uv,np.concatenate((normals,gains),axis=2),water
     shapes = faces[ids]
     keys,inv = np.unique(tags[ids],return_inverse=True)
     swatch = np.asarray([_SWATCH["LOD" if k.startswith("GameLandL") else k]
@@ -164,7 +191,6 @@ def shade(stage,prepared):
     wave = (.037*np.sin(.00064*x+.00013*y)*np.cos(.00040*y-.00027*x)
             +.024*np.sin(.00032*y-.00021*x)+.021*np.sin(.00101*x+.00076*y))
     ratio = (corners/swatch[inv,None,:])**(1./_RESPONSE)*(.93+wave[shapes,None])
-    gains = np.ones_like(normals)
     gains[ids] = np.clip(ratio,.22,1.)
     shaded = np.concatenate((normals,gains),axis=2)
     return points,faces,tags,uv,shaded,water

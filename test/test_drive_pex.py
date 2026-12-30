@@ -192,6 +192,36 @@ class DriveTests(unittest.TestCase):
         c.run("OnKeyUp",ord("D"),.43)
         self.assertEqual(c.state["pedalUp"],c.state["pedalDown"])
 
+    def test_duplicate_long_release_allows_another_28_holds(self):
+        c = Course()
+        for i in range(36):
+            c.now = i*2.35+.25
+            c.run("OnKeyDown",ord("W"))
+            self.assertEqual(c.wheel[2],1.)
+            c.now += 1.965
+            c.run("OnKeyUp",ord("W"),1.965)
+            if i==7:
+                c.run("OnKeyUp",ord("W"),1.965)
+            self.assertEqual(c.wheel[2],0.)
+        self.assertEqual(c.state["discardedReleases"],1)
+        self.assertEqual(c.state["pedalDown"][2],36)
+        self.assertEqual(c.state["pedalDown"],c.state["pedalUp"])
+
+    def test_old_or_duplicate_release_does_not_steal_a_later_turn(self):
+        c = Course()
+        c.now=2.
+        c.run("OnKeyUp",ord("D"),.11)
+        c.now+=1.
+        c.run("OnKeyDown",ord("D"))
+        self.assertEqual(c.wheel[5],1.)
+        c.now+=.15
+        c.run("OnKeyUp",ord("D"),.15)
+        pending=c.wheel[30]
+        c.run("OnKeyUp",ord("D"),.15)
+        self.assertEqual(c.wheel[30],pending)
+        self.assertEqual(c.state["pedalDown"],c.state["pedalUp"])
+        self.assertEqual(c.state["discardedReleases"],2)
+
     def test_short_turn_between_samples_is_applied_once(self):
         c=Course()
         c.run("OnKeyDown",ord("D"))

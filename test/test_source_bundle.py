@@ -20,7 +20,7 @@ class Sources(unittest.TestCase):
 
     def test_inputs_and_exclusions(self):
         self.assertEqual(set(self.files), sb.SOURCE | set(sb.SHARED))
-        self.assertEqual(len([name for name in self.files if name.endswith(".png")]), 46)
+        self.assertEqual(len([name for name in self.files if name.endswith(".png")]), 49)
         for key in self.files:
             self.assertIn(Path(key).suffix, {".md", ".py", ".json", ".txt", ".png", ".wav", ".mp3", ".in", ".psc"})
             self.assertNotIn(key.split("/")[0], {"build", "dist", "qa", "standalone", "src", "static_scan"})

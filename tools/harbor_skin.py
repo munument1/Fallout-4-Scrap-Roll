@@ -25,6 +25,7 @@ _TRIS = 19000
 _DRAWS = 16
 _NEW = {
     # Native repeat distances and grain directions for each illustrated scan.
+    "HarborOutcrop": (6144., -.19),
     "HarborRidge": (1260., .45), "HarborPines": (1260., -.36),
     "HarborCinder": (1260., .74), "HarborSalt": (1260., -.59),
     "HarborBasin": (1260., .16), "HarborWeeds": (1260., -.18),
@@ -202,6 +203,11 @@ def _regions(surface, catalog):
     labels[neutral & (fleck < .19)] = "HarborFlagstone"
     labels[neutral & (fleck >= .19)] = "HarborFooting"
     labels[local & basin & (fleck > -.4)] = "HarborBasin"
+    # Near the horizon a single view can span dozens of small rock repeats.
+    # Vary the handover on both maps but keep surveyed granite and LOD tiles.
+    stone = np.isin(labels, ("HarborRock","HarborRidge"))
+    wide = (edge > ground.PLAY-1960.+1320.*front) | (front-.26*fleck>.27)
+    labels[stone & wide] = "HarborOutcrop"
     labels = _smooth_labels(surface, labels)
     assert not np.any((labels == _LOD) & (edge <= ground.PLAY))
     return labels
@@ -253,6 +259,18 @@ def _atlas(surface, catalog, points, faces, source, tags, uv, level):
         uv[ids] = tex[good]*(1., -1.)
 
 
+def grain(coords):
+    """Bend geological strata in native XY using two area-preserving shears.
+
+    Each displacement depends only on the other axis. Both shears have
+    determinant one. The same location gets the same phase on both boards.
+    """
+    u,v = np.moveaxis(coords,-1,0)
+    x = u + 2040.*np.sin(v/5580.+.73) + 304.*np.sin(v/1430.-.45)
+    y = v + 1740.*np.sin(x/4940.-1.42) + 270.*np.sin(x/1220.+1.30)
+    return np.stack((x,y),axis=-1)
+
+
 def _repeats(stage, catalog, points, faces, tags, uv):
     defaults = SimpleNamespace(points=points, stage=stage)
     for name in np.unique(tags):
@@ -261,6 +279,9 @@ def _repeats(stage, catalog, points, faces, tags, uv):
         ids = np.flatnonzero(tags == name)
         if name in ground.MATERIALS:
             tex = ground._uv(defaults, ground.MATERIALS.index(name))[faces[ids]]
+            if name in ("HarborRock", "HarborScrub", "HarborDirt", "HarborSand"):
+                pitch = ground.PITCH[ground.MATERIALS.index(name)]
+                tex = grain(tex*(pitch/kit.SIZE[name]))*(kit.SIZE[name]/pitch)
         else:
             if name in _NEW:
                 pitch, angle = _NEW[name]
@@ -271,6 +292,8 @@ def _repeats(stage, catalog, points, faces, tags, uv):
                 angle = 0. if key == "asphalt" else .49
             c, s = math.cos(angle), math.sin(angle)
             xy = ground.native_xy(stage, points[faces[ids], :2])
+            if name in _NEW and name not in ground.STREET_PITCH:
+                xy = grain(xy)
             tex = xy @ ((c, -s), (s, c)) * (kit.SIZE[name]/pitch)
         # Model.face wraps at the triangle centroid. Check the same values
         # that reach the NIF writer, including any long thin coastal triangles.

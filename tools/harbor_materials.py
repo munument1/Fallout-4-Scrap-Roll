@@ -153,7 +153,34 @@ def add_streetbed(report):
                     print(f'{k:<18}  512 x  512 | D/N/S OK',flush=True)
 
 
+def add_outcrop(report):
+    """Supply a complete 6,144-unit rocky slope with one registered map set."""
+    from materials import verify_dds, material_files
+    k = "HarborOutcrop"
+    dims = (1024,1024)
+    entry = report["materials"][k] = {"maps":{}}
+    extent = None
+    for i,suffix in enumerate(("", "Normal","Specular")):
+        src = ART/("Outcrop"+suffix+".png")
+        rel = src.relative_to(ROOT).as_posix()
+        with Image.open(src) as im:
+            extent = extent or im.size
+            assert im.size==extent and im.width==im.height and im.width>=1024
+            report["sources"][rel] = {"sha256":sha(src),"size":list(im.size),
+                                      "trace":"art/harbor/prompts.json"}
+            fmt = 71 if i==0 else 83
+            tex = seamless(im.convert("RGB").resize(dims,Image.Resampling.LANCZOS))
+            path = maps(k)[i]
+            file = put(DATA/"Textures"/path,dds(tex,fmt))
+            entry["maps"]["dns"[i]] = {"source":rel,"file":path,"window":[0,0,*im.size],
+                                       **verify_dds(file,dims,fmt)}
+    entry["bgsm"] = sha(put(DATA/"Materials"/MOD/(k+".bgsm"),bgsm(k)))
+    assert material_files(k)==maps(k)
+    print(f'{k:<18} 1024 x 1024 | D/N/S OK',flush=True)
+
+
 def add(report):
+    add_outcrop(report)
     add_streetbed(report)
     add_regions(report)
     add_estuary(report)

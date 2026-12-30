@@ -56,6 +56,8 @@ Int[] pedalDown
 Int[] pedalUp
 Float[] pedalSpan
 Float pedalStart
+Float[] keyReleasedAt
+Int discardedReleases
 Float[] steering
 Form[] clothes
 Perk veil
@@ -1778,7 +1780,13 @@ Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
     If !wheel || !pushed || !lifted || !steeringActive
         Return false
     EndIf
+    Float[] releasedAt = keyReleasedAt
     If down
+        If lifted[slot] > pushed[slot] && Utility.GetCurrentRealTime()-releasedAt[slot] > 0.68
+            ; An expired orphan cannot cancel the next real press.
+            lifted[slot] = pushed[slot]
+            discardedReleases += 1
+        EndIf
         pushed[slot] += 1
         inputCount += 1
         If pushed[slot] > lifted[slot]
@@ -1798,16 +1806,24 @@ Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
             wheel[slot] = 0.0
         EndIf
     Else
+        Float released = Utility.GetCurrentRealTime()
+        If lifted[slot] >= pushed[slot]
+            ; An unmatched long hold, a duplicate release or a menu key
+            ; cannot be the end of a short press still waiting in the VM.
+            If duration > 0.60 || duration <= 0.0 || busy || confirmExit || duration > released-pedalStart+0.012 || (releasedAt[slot] > 0.0 && released-releasedAt[slot] < 0.065)
+                If lifted[slot] > pushed[slot] && (duration > 0.60 || released-releasedAt[slot] > 0.68)
+                    lifted[slot] = pushed[slot]
+                EndIf
+                discardedReleases += 1
+                Return true
+            EndIf
+            ; Retain at most one early edge for each key, never a debt
+            ; that grows on every subsequent press.
+            lifted[slot] = pushed[slot]
+        EndIf
+        releasedAt[slot] = released
         lifted[slot] += 1
         Bool early = lifted[slot] > pushed[slot]
-        If early && (busy || confirmExit || duration > Utility.GetCurrentRealTime()-pedalStart+0.012)
-            ; A press from before the current driving session cannot pair
-            ; with a new turn. Leave any paired in-flight event untouched.
-            If lifted[slot] > pushed[slot]
-                lifted[slot] -= 1
-            EndIf
-            Return true
-        EndIf
         Bool active = wheel[slot] > 0.0
         wheel[slot] = 0.0
         pedalSpan[slot] = duration
@@ -1830,7 +1846,7 @@ Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
             EndIf
         EndIf
         ; The VM can defer a pending press for several frames. A release
-        ; already recorded for that press stays paired until it arrives.
+        ; may pair with one matching short press during the next 680 ms.
         If lifted[slot] < pushed[slot]
             lifted[slot] = pushed[slot]
         EndIf
@@ -1871,6 +1887,8 @@ Function SetSteering(Bool starting)
         pedalDown = new Int[6]
         pedalUp = new Int[6]
         pedalSpan = new Float[6]
+        keyReleasedAt = new Float[6]
+        discardedReleases = 0
         steering = new Float[31]
         steering[0] = pilot.GetAngleZ()
         steering[1] = 1.0

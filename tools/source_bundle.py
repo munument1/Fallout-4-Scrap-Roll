@@ -40,7 +40,8 @@ SOURCE = {
     *(f"art/harbor/{a}.png" for a in ("Masonry","Tower","Coast","Paving","Industry","Wharf",
         "Enamel","Vacant","Upland","Lowland","Normal","Specular","FacadesNormal","FacadesSpecular",
         "TerrainNormal","TerrainSpecular","Estuary","EstuaryNormal","EstuarySpecular",
-        "Streetbed","StreetbedNormal","StreetbedSpecular")),
+        "Streetbed","StreetbedNormal","StreetbedSpecular",
+        "Outcrop","OutcropNormal","OutcropSpecular")),
     *(f"art/{a}_{k}.png" for a in ("block", "green", "gym", "junk", "roll", "yard") for k in "dns"),
     *(f"papyrus/ScrapRoll{a}.psc" for a in ("Run", "Data", "Drive", "Motion", "Hud", "Labels", "Lod", "Lots")),
     *(f"travel/{a}.py" for a in ("build", "build_arcade", "build_routes", "routes", "survey", "verify_routes")),
@@ -128,7 +129,7 @@ def verify_inputs(files):
         elif not key.startswith("audio/"):
             data.decode("utf8")
     artwork=json.loads(files["art/harbor/prompts.json"])
-    require(len(artwork)==22,"Incomplete harbor artwork record")
+    require(len(artwork)==25,"Incomplete harbor artwork record")
     for name, item in artwork.items():
         require(item["file"]==name+".png" and item["prompt"] and
                 item["sha256"]==sha256(files["art/harbor/"+name+".png"]).hexdigest(),

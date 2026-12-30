@@ -100,9 +100,11 @@ Use case: precise-object-edit. Input is an original full-bleed square game textu
 
 ## Harbor streets, terrain and facades
 
-The 22 PNGs in [harbor](harbor/) were generated with OpenAI ImageGen for this project. [Generation records](harbor/prompts.json) include the prompt and SHA-256 digest for every sheet. The city color atlas uses Masonry, Tower, Coast, Paving, Industry, Wharf, Enamel and Vacant. Normal and Specular cover the first six sheets. FacadesNormal and FacadesSpecular supply the two right-hand columns. Upland and Lowland match TerrainNormal and TerrainSpecular by quadrant. Estuary, EstuaryNormal and EstuarySpecular supply the two water surfaces after comparison with the game at Walden Pond.
+The 25 PNGs in [harbor](harbor/) were generated with OpenAI ImageGen for this project. [Generation records](harbor/prompts.json) include the prompt and SHA-256 digest for every sheet. The city color atlas uses Masonry, Tower, Coast, Paving, Industry, Wharf, Enamel and Vacant. Normal and Specular cover the first six sheets. FacadesNormal and FacadesSpecular supply the two right-hand columns. Upland and Lowland match TerrainNormal and TerrainSpecular by quadrant. Estuary, EstuaryNormal and EstuarySpecular supply the two water surfaces after comparison with the game at Walden Pond.
 
 Streetbed supplies tar repairs, concrete sidewalk slabs, herringbone brick paving and broken foundations. ImageGen produced StreetbedNormal and StreetbedSpecular from the same color sheet. All three maps use matching quadrant boundaries and crops. Road fragments, sidewalk survey markers and the dominant native landscape category select the surfaces. Both Boston maps retain their separate terrain and shoreline samples.
+
+Outcrop covers broad bands of exposed rock on the hills and the outer ridges. ImageGen supplied its corresponding OutcropNormal and OutcropSpecular maps. The full sheet spans 6,144 native units before local UV variation. Two smooth shears break up repeated patterns on natural surfaces. Streets and open water retain their original projection. Vertex tints soften changes between neighboring materials on land and on the shallow side of the estuary.
 
 ### Ground scale
 

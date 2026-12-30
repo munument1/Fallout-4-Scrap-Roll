@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 import harbor_blend as blend
 import harbor_ground as ground
+import harbor_skin as skin
 import kit
 from nif import Nif
 
@@ -78,6 +79,29 @@ class TerrainTests(unittest.TestCase):
             # The brighter material is attenuated toward the darker one.
             self.assertLess(gains[0,0].mean(),gains[0,1].mean())
             self.assertGreater(gains[1,0].mean(),gains[0,0].mean())
+
+    def test_grain_is_continuous_and_area_preserving(self):
+        samples = np.array([[0.,0.],[3140.,-521.],[-71142.,2047.],[6153.,43555.]])
+        def project(stage):
+            cx,cy,k=ground.TRANSFORM[stage]
+            return skin.grain(ground.native_xy(stage,(samples-(cx,cy))*k))
+        np.testing.assert_allclose(project("City"),project("Relief"),atol=1.e-8)
+        x,y=np.eye(2)*.01
+        jac=np.stack([(skin.grain(samples+h)-skin.grain(samples-h))/.02 for h in (x,y)],axis=1)
+        np.testing.assert_allclose(np.linalg.det(jac),1.,atol=1.e-7)
+        self.assertGreater(np.ptp(jac[:,0,1]),.1)
+
+    def test_shoal_only_matches_deep_water_on_the_shared_edge(self):
+        source=fixture(("HarborWater","HarborShoal"))
+        source[-1][:]=True
+        result=blend.finish("Relief",None,source,12300./14.)
+        for index in (0,1,2,3,5):
+            np.testing.assert_array_equal(source[index],result[index])
+        gains=result[4][:,:,3:]
+        np.testing.assert_array_equal(gains[0],1.)
+        np.testing.assert_allclose(gains[1,0],gains[1,1])
+        self.assertTrue((gains[1,0]<gains[1,2]).all())
+        self.assertTrue((gains[1,2]<1.).all())
 
     def test_renderer_receives_single_opaque_surface(self):
         pts,faces,tags,uv,n,_=blend.finish("City",None,fixture(),12300./14.)
