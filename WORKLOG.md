@@ -109,3 +109,8 @@
 
 - The first-run notes now explain the Vault 111 shortcut, optional party hat and ball menu. Removed the extra Pip-Boy notification from the mod. The starting quest, doors and equipment are unchanged.
 - Live checks on the preceding build confirmed two directly attached creatures, a clothed Wastelander picked up with forward motion and a pre-placed Goodneighbor Drifter. The direct pickups used the actors on the course. The resident used a temporary character based on the original. A wall can still obstruct the camera in town.
+
+### Retry the orange ball at the surface elevator
+
+- A Nora test reached Vault 111's exterior with the hat equipped and both departure stages complete. The elevator briefly took control back after Scrap Roll entered the surface phase. The ball never appeared during the 48-second check.
+- The surface phase now permits another attempt until a ball is successfully placed. F6 remains available if the player needs a replacement. The new compiled-script test reproduces the failure in the preceding build. It covers a late scene, a failed placement and a successful retry, then checks that the timer leaves exactly one ball waiting for interaction.

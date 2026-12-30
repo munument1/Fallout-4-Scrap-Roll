@@ -815,6 +815,8 @@ Function WatchStart()
         Float y = pilot.GetPositionY() - 90487.0
         Float z = pilot.GetPositionZ()
         If x*x + y*y < 518400.0 && z > 8840 && z < 9150 && CanBegin()
+            ; Stage 5 unlocks the surface controls. The elevator scene can
+            ; briefly reclaim input between CanBegin and Summon.
             If openingStep == 0 || (openingStep == 4 && departure && departure.IsStageDone(6) && departure.IsStageDone(10))
                 openingStep = 5
                 Destroy(hatStand)
@@ -822,6 +824,8 @@ Function WatchStart()
                 If hatOffered && helmet
                     outfitOn = pilot.IsEquipped(helmet)
                 EndIf
+            EndIf
+            If openingStep == 5 && !vaultSeen
                 Summon(true)
             EndIf
         EndIf
@@ -856,7 +860,6 @@ Function Summon(Bool vault)
         x = -88518.0
         y = 90385.0
         z = 9030.0
-        vaultSeen = true
     EndIf
     beacon = pilot.PlaceAtMe(LocalForm(0x810),1,false,true,true)
     If !beacon
@@ -867,6 +870,9 @@ Function Summon(Bool vault)
     beacon.SetPosition(x,y,z)
     beacon.SetAngle(0,0,angle)
     beacon.EnableNoWait(false)
+    If vault
+        vaultSeen = true
+    EndIf
     phase = 1
     abort = false
     busy = false

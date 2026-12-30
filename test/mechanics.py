@@ -3058,6 +3058,69 @@ def test_vault_hat():
     return {"keys":2,"blocked":18,"retry":2,"scene_active":True}
 
 
+def test_surface_retry():
+    """An elevator scene can reclaim control between the check and placement."""
+    class Landing(Sim):
+        def __init__(self):
+            self.timers=[]
+            self.checks=self.placed=0
+            self.orbs=[]
+            self.ready=True
+            super().__init__()
+            self.timers.clear()
+            self.position=(-88744.,90515.,8963.)
+            self.state.update(openingStep=4,phase=0,pilot=0x14,busy=False)
+        def static(self,cls,fn,args):
+            if cls.lower()=="game" and fn=="IsMovementControlsEnabled":return True
+            if cls.lower()=="game" and fn=="IsVATSPlaybackActive":return False
+            if cls.lower()=="utility" and fn=="IsInMenuMode":return False
+            return super().static(cls,fn,args)
+        def method(self,obj,fn,args):
+            if obj is self:
+                if fn=="Installed":return True
+                if fn=="LoadDisplay":return
+                if fn=="StartTimer":
+                    self.timers.append(args[1])
+                    return
+            if obj==0x1CC2A and fn=="IsStageDone":return self.ready and args[0] in (6,10)
+            if obj==0x14:
+                if fn=="GetParentCell":return 0xDEAD
+                if fn=="GetWorldSpace":return 0x3C
+                if fn=="Is3DLoaded":return True
+                if fn=="IsInScene":
+                    self.checks+=1
+                    return self.checks==2
+                if fn in ("IsDead","IsInPowerArmor"):return False
+                if fn=="GetSitState":return 0
+                if fn=="PlaceAtMe":
+                    self.placed+=1
+                    if self.placed==1:return None
+                    self.orbs.append(Ref(0x810))
+                    return self.orbs[-1]
+            if obj in self.orbs and fn in ("SetScale","SetPosition","SetAngle","EnableNoWait"):
+                if fn=="SetPosition":assert args==[-88518.,90385.,9030.]
+                return
+            return super().method(obj,fn,args)
+    s=Landing()
+    s.ready=False
+    s.run("WatchStart")
+    assert s.state["openingStep"]==4 and not s.placed and s.timers==[1]
+    s.ready=True
+    s.checks=0
+    s.timers.clear()
+    for attempts in (0,1):
+        s.run("WatchStart")
+        assert s.placed==attempts and not s.state["vaultSeen"] and not s.state["busy"]
+        assert s.state["phase"]==0 and not s.state["beacon"] and s.timers==[1]
+        s.timers.clear()
+    s.run("WatchStart")
+    assert s.state["phase"]==1 and s.state["openingStep"]==5 and s.state["vaultSeen"]
+    assert s.placed==2 and s.state["beacon"] is s.orbs[0] and s.timers==[2]
+    s.run("WatchStart")
+    assert len(s.orbs)==1 and s.timers==[2]
+    print("Surface retry passed for a late scene and one failed placement. One idle ball.")
+
+
 def test_vault_path():
     """Check the scope of the two locks and prevent a proximity or early F6 start."""
     class Vault(FieldSim):
@@ -3696,7 +3759,7 @@ def main():
     for fn in (test_data, test_actor_contacts, test_projection, test_shells, test_growth, test_map_scale, test_skin_layers, test_city_approach, test_map_contacts,
                test_retention, test_district_retention, test_same_model_batches, test_large_run,
                test_trees, test_anchor, test_sweep,
-               test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):
+               test_scavenge, test_camera, test_recenter, test_hud_sync, test_takeoff, test_wait_view, test_supervision, test_field_queue, test_tiny_rolloff, test_score_cutoff, test_clock, test_yard_replay, test_home_return, test_selection, test_vault_path, test_surface_retry, test_vault_hat, test_door_key, test_missing_choice, test_dedicated):
         checks[fn.__name__[5:]] = fn()
     assert all(path.read_bytes() == RAW[k] for k, path in FILES.items()), "Build changed mid-test. Rerun."
     report = {
