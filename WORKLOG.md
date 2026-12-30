@@ -73,3 +73,9 @@
 - Reshaped the underside of 241 mounted land pieces across all three regions. Coastlines, interior holes, placement and pickup radii stay in place. Four standalone structures in the Commonwealth stay free of soil.
 - Let the player equip the lift hat during a Vault announcement. Release held steering when switching areas or recovering from a stuck position. Time out a missing travel or exit dialog without applying a late reply.
 - Added regression checks for closed meshes, stable shorelines and the input changes. The live test on the preceding revision reached 177 of 239 groups in Far Harbor before a travel prompt went missing.
+
+### F8 dialog checks
+
+- Updated the test runner to execute the compiled menu watchdog during clean builds. An unrecognized method in that runner interrupted the first source build after the input change.
+- Verified 2, 7 and 72 destination configurations, including a missing prompt, a lost nested menu, cancellation, delayed answers and a normal retry. These are compiled-script tests with simulated engine calls.
+- In a fresh Fallout 4 test as Nate, walked from the cryopod via the Pip-Boy, door controls and hat stand to the lift. Started Time Attack at 18 cm on the surface. The F6 question held the clock at 172 seconds. A second F6 ended the round with 12 items and a 29.61 cm ball. Confirming the result returned to the main menu. The separate test profile was closed and its settings restored.

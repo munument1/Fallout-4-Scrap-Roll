@@ -881,6 +881,9 @@ class F8(Sim):
         self.shown=[]
         self.answers=[]
         self.after_show={}
+        self.clock=123.
+        self.timers={}
+        self.timer_events=[]
         self.probe=None
         self.effects=[]
         self.addons["scraproll.esp"]=0x30000000
@@ -891,6 +894,14 @@ class F8(Sim):
 
     def quest_call(self,fn,*args):
         return self.run("scraprollrun",fn,args)
+
+    def expire_choice(self):
+        """Deliver one scheduled event. Papyrus decides whether to rearm it."""
+        ticket=self.quest["pendingChoice"]
+        self.clock+=self.timers.pop(ticket)
+        self.timer_events.append(("fire",ticket))
+        self.quest_call("OnTimer",ticket)
+        return ticket
 
     def static(self,cls,fn,args):
         if self.probe is not None:
@@ -903,7 +914,10 @@ class F8(Sim):
             if fn=="IsInMenuMode":
                 return self.states.get(fn,False)
             if fn=="GetCurrentRealTime":
-                return 123.
+                return self.clock
+        if cls.lower()=="ui" and fn=="IsMenuOpen":
+            assert args==["MessageBoxMenu"]
+            return self.states.get("MessageBoxMenu",False)
         return super().static(cls,fn,args)
 
     def method(self,who,fn,args):
@@ -913,6 +927,9 @@ class F8(Sim):
             self.shown.append(key)
             assert self.answers, ("Unexpected message",hex(key))
             answer=self.answers.pop(0)
+            # A latent Show() can yield to OnTimer before the answer arrives.
+            if callable(answer):
+                answer=answer(self)
             assert 0<=answer<len(self.buttons[key]), (hex(key),answer,self.buttons[key])
             self.quest.update(self.after_show)
             self.after_show.clear()
@@ -920,9 +937,20 @@ class F8(Sim):
         if who is self:
             if fn=="RegisterForKey":
                 self.registered.append(args[0])
+            elif fn=="StartTimer":
+                seconds,ticket=args
+                assert ticket==self.quest["pendingChoice"]==5000+self.quest["choiceSerial"]
+                assert ticket>5000 and not self.timers and self.quest["busy"] and self.quest["confirmExit"]
+                self.timers[ticket]=seconds
+                self.timer_events.append(("start",ticket,seconds))
+            elif fn=="CancelTimer":
+                ticket,=args
+                assert ticket in self.timers and self.quest["pendingChoice"]==0
+                del self.timers[ticket]
+                self.timer_events.append(("cancel",ticket))
             elif fn in ("PickRegion","RegionMenu","TravelRegion","Ask","LocalForm",
                         "ScaleMap","CourseMap","BoardID","BoardLabel","Cleared","ReachMap",
-                        "MapTitle","ReleasePedals"):
+                        "MapTitle","ReleasePedals","WatchChoice","AnswerChoice","CheckChoice"):
                 return self.quest_call(fn,*args)
             elif fn in ("PauseWorkers","HideDisplay","BeginCover","ClearField","LoadDisplay",
                         "ReadyField","Hint","EndCover","StartRolling","StopAll"):
@@ -943,6 +971,9 @@ class F8(Sim):
         def progress():
             return tuple(self.quest[k] for k in ("diameter","volume","elapsed","collected"))
         before=progress()
+        serial=self.quest["choiceSerial"]
+        event=len(self.timer_events)
+        assert not self.timers and self.quest["pendingChoice"]==0
         # Run the compiled ReleasePedals as part of the menu path. Simulate
         # a held key and moving wheel without resetting the stored heading.
         steering=[38.,1.]+[1.]*7+[0.]*22
@@ -950,6 +981,14 @@ class F8(Sim):
         self.quest_call("OnKeyDown",119)
         if self.shown:
             assert steering[:2]==[38.,1.] and steering[2:9]==[0.]*7, steering
+            assert self.quest["choiceSerial"]==serial+1
+            if not any(map(callable,answers)):
+                # All pages of one dialog share a single consumed ticket.
+                ticket=5000+serial+1
+                assert self.timer_events[event:]==[("start",ticket,7.5),("cancel",ticket)]
+        else:
+            assert self.quest["choiceSerial"]==serial and len(self.timer_events)==event
+        assert not self.timers and self.quest["pendingChoice"]==0
         assert not self.answers and progress()==before
         assert self.quest["phase"]==6 and not self.quest["busy"] and not self.quest["confirmExit"]
         return self.shown
@@ -1052,10 +1091,64 @@ def exercise_addons(s, rows):
     s.states.clear()
 
 
+def check_choice_timer(quest,routes,buttons):
+    """Exercise the compiled watchdog while the engine dialog is suspended."""
+    s=F8(quest,routes,buttons)
+    s.place(0x6623E)
+    def visible(menu):
+        ticket=menu.quest["pendingChoice"]
+        assert ticket==5001 and menu.timers=={ticket:7.5}
+        # Either engine observation can outlast a prompt's initial timeout.
+        for flag in ("IsInMenuMode","MessageBoxMenu"):
+            menu.states[flag]=True
+            assert menu.expire_choice()==ticket
+            del menu.states[flag]
+            assert menu.timers=={ticket:2.} and menu.quest["pendingChoice"]==ticket
+            assert menu.quest["busy"] and menu.quest["confirmExit"]
+            assert not menu.messages and not menu.quest["choiceRetries"]
+        return 0
+    assert s.choose(visible)==[0x83B]
+    assert s.timer_events[-1]==("cancel",5001) and s.quest["stamp"]==s.clock
+    assert not s.quest_call("AnswerChoice",5001)  # already consumed
+
+    lost=[]
+    def dropped(menu):
+        ticket=menu.expire_choice()
+        lost.append(ticket)
+        assert not menu.timers and menu.quest["pendingChoice"]==0
+        assert not menu.quest["busy"] and not menu.quest["confirmExit"]
+        assert menu.quest["stamp"]==menu.clock and menu.quest["choiceRetries"]==len(lost)
+        # A late More or Back must not open another page after the timeout.
+        return 0 if menu.shown[-1]>=0x870 else (5 if 0x870 in buttons else 1)
+    waits=s.waits
+    assert s.choose(dropped)==[0x83B]
+    if 0x870 in buttons:
+        assert s.choose(5,dropped)==[0x83B,0x870]
+    assert len(s.messages)==len(lost) and s.waits==waits
+    assert not s.moves and not s.effects and not s.quest["regionVisits"]
+
+    def retry(menu):
+        current=menu.quest["pendingChoice"]
+        assert current>lost[-1]
+        # A queued old event and an old response cannot consume the new timer.
+        for old in [5001,*lost]:
+            menu.quest_call("OnTimer",old)
+            assert not menu.quest_call("AnswerChoice",old)
+            assert menu.quest["pendingChoice"]==current and menu.timers=={current:7.5}
+            assert menu.quest["busy"] and menu.quest["confirmExit"]
+        return 1
+    assert s.choose(retry)==[0x83B] and s.moves==[STARS]
+    assert s.timer_events[-1]==("cancel",lost[-1]+1)
+    assert s.quest["regionVisits"]==1 and s.quest["choiceRetries"]==len(lost)
+    assert len(s.messages)==len(lost)
+    return {"rearms":2,"timeouts":len(lost),"stale_pairs":1+len(lost),"retry_landings":1}
+
+
 def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
     quest,routes=Pex(quest_bytes),Pex(route_bytes)
     assert quest.name=="ScrapRollRun" and routes.name=="ScrapRollRoutes"
     buttons=read_travel_menu(plugin,rows)
+    watchdog=check_choice_timer(quest,routes,buttons)
     s=F8(quest,routes,buttons)
     s.quest_call("Bind")
     assert s.registered.count(119)==1 and s.invoke("ExtraCount")==len(rows)
@@ -1082,7 +1175,7 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
     stale.answers=[1]
     stale.quest_call("OnKeyDown",119)
     assert stale.shown==[0x83B] and not stale.moves and not stale.effects
-    assert not stale.quest["confirmExit"]
+    assert not stale.quest["confirmExit"] and not stale.timers and not stale.quest["pendingChoice"]
     if rows:
         assert s.choose(5,0,0)==[0x83B,0x870,0x83B] and not s.effects
         if len(rows)>6:
@@ -1190,7 +1283,7 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
             assert s.invoke("InMap",board) and s.quest["courseRegion"]==region
             assert s.quest["mapLevel"]==tier and s.quest["site"]==title
             s.quest["boardTaken"][board]=1
-    return {"key":119,"compiled_destinations":len(rows),"extra_pages":(len(rows)+5)//6,
+    return {"key":119,"choice_timer":watchdog,"compiled_destinations":len(rows),"extra_pages":(len(rows)+5)//6,
             "dlc_matrix_success":accepted,"dlc_matrix_missing":refused,"resume_checks":7,
             "regional_board_landings":len(MAPS),
             "missing_board_checks":4,
