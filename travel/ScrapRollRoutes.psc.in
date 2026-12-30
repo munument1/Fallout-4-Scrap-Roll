@@ -1,0 +1,438 @@
+Scriptname ScrapRollRoutes Hidden
+; This file is generated from verified game records by build_routes.py.
+; The route helpers use only stock game calls.
+
+Int Function Count() Global
+    Int total = 10
+    If Game.IsPluginInstalled("DLCCoast.esm")
+        total += 1
+    EndIf
+    If Game.IsPluginInstalled("DLCNukaWorld.esm")
+        total += 2
+    EndIf
+    Return total
+EndFunction
+
+Int Function Slot(Int index) Global
+    If index < 0 || index >= Count()
+        Return -1
+    EndIf
+    If index >= 10 && !Game.IsPluginInstalled("DLCCoast.esm")
+        Return index + 1
+    EndIf
+    Return index
+EndFunction
+
+String Function Label(Int index) Global
+    Int number = Slot(index)
+@LABELS@
+    Return ""
+EndFunction
+
+Form Function Lookup(Int fid, Int addon) Global
+    If addon == 1
+        If Game.IsPluginInstalled("DLCCoast.esm")
+            Return Game.GetFormFromFile(fid, "DLCCoast.esm")
+        EndIf
+    ElseIf addon == 2
+        If Game.IsPluginInstalled("DLCNukaWorld.esm")
+            Return Game.GetFormFromFile(fid, "DLCNukaWorld.esm")
+        EndIf
+    ElseIf addon == 3
+        If Game.IsPluginInstalled("ScrapRollYard.esp")
+            Return Game.GetFormFromFile(fid, "ScrapRollYard.esp")
+        EndIf
+@EXTRA_LOOKUP@
+    ElseIf addon == 0
+        Return Game.GetForm(fid)
+    EndIf
+    Return None
+EndFunction
+
+ObjectReference Function Anchor(Int fid, Int baseId, Int addon) Global
+    ObjectReference target = Lookup(fid, addon) as ObjectReference
+    If !target || target.IsDeleted() || target.IsDisabled()
+        Return None
+    EndIf
+    ; All selected door and marker base types are from Fallout4.esm.
+    If target.GetBaseObject() != Game.GetForm(baseId)
+        Return None
+    EndIf
+    Return target
+EndFunction
+
+Bool Function PairOpen(Int outerId, Int outerBase, Int innerId, Int innerBase, Int addon) Global
+    ObjectReference outer = Anchor(outerId, outerBase, addon)
+    If !outer || outer.IsLocked()
+        Return false
+    EndIf
+    ObjectReference inner = Anchor(innerId, innerBase, addon)
+    Return inner && !inner.IsLocked()
+EndFunction
+
+Float Function RangeSquared(Float dx, Float dy) Global
+    Return dx * dx + dy * dy
+EndFunction
+
+Bool Function Landed(Actor playerRef, WorldSpace targetWorld, Cell targetCell, Float x, Float y, Float z) Global
+    Cell current = playerRef.GetParentCell()
+    If !current || !current.IsAttached() || !playerRef.Is3DLoaded()
+        Return false
+    EndIf
+    If targetCell
+        If current != targetCell || !current.IsInterior()
+            Return false
+        EndIf
+    ElseIf !targetWorld || current.IsInterior() || playerRef.GetWorldSpace() != targetWorld
+        Return false
+    EndIf
+    Float dz = playerRef.GetPositionZ() - z
+    If dz > 240.0 || dz < -240.0
+        Return false
+    EndIf
+    Return RangeSquared(playerRef.GetPositionX() - x, playerRef.GetPositionY() - y) <= 90000.0
+EndFunction
+
+Bool Function MovePlayer(Int refId, Int baseId, Int worldId, Int cellId, Int addon, Bool leaving, Float dx, Float dy, Float dz, Float facing) Global
+    If !Game.IsPluginInstalled("ScrapRollArcade.esp")
+        Return false
+    EndIf
+    Actor playerRef = Game.GetPlayer()
+    ObjectReference target = Anchor(refId, baseId, addon)
+    If !playerRef || !target
+        Return false
+    EndIf
+    If playerRef.IsInScene() || playerRef.IsDead() || playerRef.IsBleedingOut() || playerRef.IsUnconscious() || playerRef.GetSitState() != 0
+        Return false
+    EndIf
+    If !Game.IsMovementControlsEnabled() || Game.IsVATSPlaybackActive() || (!leaving && playerRef.IsInCombat())
+        Return false
+    EndIf
+    If baseId != 0x34 && !leaving && target.IsLocked()
+        Return false
+    EndIf
+    WorldSpace destWorld
+    Cell destCell
+    If cellId != 0
+        destCell = Lookup(cellId, addon) as Cell
+        If !destCell
+            Return false
+        EndIf
+    Else
+        destWorld = Lookup(worldId, addon) as WorldSpace
+        If !destWorld
+            Return false
+        EndIf
+    EndIf
+    Float expectedX = target.GetPositionX() + dx
+    Float expectedY = target.GetPositionY() + dy
+    Float expectedZ = target.GetPositionZ() + dz
+    ; The dedicated wrapper checks entrance triggers, calls the guarded player MoveTo,
+    ; then refreshes temporary primitives after the loading screen.
+    ScrapRollArcade.Warp(target.GetFormID(), dx, dy, dz, leaving, facing)
+    Int attempts = 0
+    While attempts < 45
+        If Landed(playerRef, destWorld, destCell, expectedX, expectedY, expectedZ)
+            Return true
+        EndIf
+        Utility.Wait(0.1)
+        attempts += 1
+    EndWhile
+    Return false
+EndFunction
+
+; The numbers are fixed destinations after Slot() has resolved the DLC order.
+; A new landing is checked before anchor resolution or the Arcade preflight.
+Bool Function Allowed(Int number, Float diameter) Global
+    If number == 0
+        Return true
+    ElseIf !(diameter > 0.0)
+        Return false
+    ElseIf number == 4 || number == 5 || number == 10 || number == 11
+        Return diameter < @TOWN_LIMIT@.0
+    ElseIf number == 8
+        Return diameter < 9.0
+    ElseIf number == 9
+        Return diameter <= 1.30
+    ElseIf number == 12
+        Return diameter <= 1.60
+    EndIf
+    Return number == 1 || number == 2 || number == 3 || number == 6 || number == 7
+EndFunction
+
+Bool Function Jump(Int number, Bool leaving, Float diameter = 0.45) Global
+    If !leaving && !Allowed(number, diameter)
+        If number == 12
+            Debug.Notification("Nuka-Town Market has a 1.60 m entrance limit.")
+        ElseIf number == 9
+            Debug.Notification("DC Security Office has a 1.30 m entrance limit.")
+        ElseIf number == 8
+            Debug.Notification("The Institute requires a ball under 9 m.")
+        ElseIf number == 4 || number == 5 || number == 10 || number == 11
+            Debug.Notification("Town entry requires a ball under @TOWN_LIMIT@ m.")
+        EndIf
+        Return false
+    EndIf
+@JUMPS@
+    Return false
+EndFunction
+
+; Compatibility entry for existing callers that have no ball yet.
+Bool Function Go(Int index) Global
+    Return GoAtSize(index, 0.45)
+EndFunction
+
+Bool Function GoAtSize(Int index, Float diameter) Global
+    Int number = Slot(index)
+    If number == 0
+        ScrapRollArcade.Prepare()
+        Return true
+    EndIf
+    Return Jump(number, false, diameter)
+EndFunction
+
+Bool Function Escape() Global
+    If Anchor(0x000FBA50, 0x34, 0)
+        Return Jump(3, true)
+    ElseIf Anchor(0x0006623E, 0x34, 0)
+        Return Jump(1, true)
+    ElseIf Anchor(0x001647E8, 0x34, 0)
+        Return Jump(2, true)
+    EndIf
+    Return false
+EndFunction
+
+; Manual F7 only. Large balls need a clear camera and a separate cell.
+; Smaller balls can also reach the yard from the outdoor recovery point.
+Bool Function Emergency(Float diameter) Global
+    Actor playerRef = Game.GetPlayer()
+    If !playerRef || !Game.IsPluginInstalled("ScrapRollYard.esp")
+        Return Escape()
+    EndIf
+    Cell current = playerRef.GetParentCell()
+    If !current || !current.IsAttached() || !playerRef.Is3DLoaded()
+        Return Escape()
+    EndIf
+    If diameter >= 9.0 && !InYard() && Anchor(0x801, 0x34, 3)
+        Return MovePlayer(0x801, 0x34, 0, 0x800, 3, true, 0.0, 0.0, 0.0, -1.0)
+    EndIf
+    If current.IsInterior()
+        Return Escape()
+    EndIf
+    WorldSpace commonwealth = Lookup(0x3C, 0) as WorldSpace
+    If !commonwealth || playerRef.GetWorldSpace() != commonwealth
+        Return Escape()
+    EndIf
+    ObjectReference marker = Anchor(0x000FBA50, 0x34, 0)
+    If !marker || marker.GetWorldSpace() != commonwealth
+        Return Escape()
+    EndIf
+    Float dz = playerRef.GetPositionZ() - marker.GetPositionZ() - (@STAR_Z@)
+    ; Measure the second press from the actual recovery point.
+    Float dx = playerRef.GetPositionX() - marker.GetPositionX() - (@STAR_X@)
+    Float dy = playerRef.GetPositionY() - marker.GetPositionY() - (@STAR_Y@)
+    If dz >= -180.0 && dz <= 180.0 && RangeSquared(dx, dy) <= 122500.0
+        Return MovePlayer(0x801, 0x34, 0, 0x800, 3, true, 0.0, 0.0, 0.0, -1.0)
+    EndIf
+    Return Escape()
+EndFunction
+
+; The practice yard has its own front-page button. It does not shift the original picker.
+Bool Function InYard() Global
+    Actor playerRef = Game.GetPlayer()
+    Cell yardCell = Lookup(0x800, 3) as Cell
+    Return playerRef && yardCell && playerRef.GetParentCell() == yardCell
+EndFunction
+
+Bool Function Yard() Global
+    If !Game.IsPluginInstalled("ScrapRollYard.esp")
+        Debug.Notification("Scrap Yard is unavailable.")
+        Return false
+    EndIf
+    Return MovePlayer(0x801, 0x34, 0, 0x800, 3, InYard(), 0.0, 0.0, 0.0, -1.0)
+EndFunction
+
+Int Function MapCell(Int level) Global
+    If level == 1
+        Return 0x1000
+    ElseIf level == 2
+        Return 0x1300
+    ElseIf level == 3
+        Return 0x1600
+    EndIf
+    Return 0
+EndFunction
+
+Bool Function InMap(Int level) Global
+    Int targetId = MapCell(level)
+    If targetId == 0
+        Return false
+    EndIf
+    Cell target = Lookup(targetId,3) as Cell
+    Return target && target == Game.GetPlayer().GetParentCell()
+EndFunction
+
+Bool Function ToMap(Int level, Int entry) Global
+    Int targetId = MapCell(level)
+    If targetId == 0 || entry < 0 || entry > 2 || (level == 3 && entry > 0)
+        Return false
+    EndIf
+    Return MovePlayer(targetId+1+entry,0x34,0,targetId,3,true,0.0,0.0,0.0,-1.0)
+EndFunction
+
+Int Function ExtraCount() Global
+    Return @ADDITIONS@
+EndFunction
+
+String Function RegionName(Int number) Global
+@REGION_NAMES@
+    EndIf
+    Return ""
+EndFunction
+
+; An extension must supply its own persistent stock heading in its own
+; exterior world. Never send the player to a disabled, wrong or missing ref.
+Bool Function RegionalLanding(Int refId, Int worldId, Int addon, Float dx, Float dy, Float dz, Float heading) Global
+    If addon < 4
+        Return false
+    EndIf
+    ObjectReference mark = Anchor(refId,0x34,addon)
+    WorldSpace w = Lookup(worldId,addon) as WorldSpace
+    If !mark || !w || mark.GetWorldSpace() != w
+        Return false
+    EndIf
+    Return MovePlayer(refId,0x34,worldId,0,addon,true,dx,dy,dz,heading)
+EndFunction
+
+; F8 always uses exterior landings. It is independent of the F2 door caps.
+Bool Function Region(Int number, Float diameter) Global
+    If !(diameter > 0.0)
+        Return false
+    EndIf
+@REGION_GO@
+    EndIf
+    Return false
+EndFunction
+
+; Positive room numbers enter. Negative numbers exit. The 100 range crosses worlds.
+; Nearest never advertises a denied entry, so F2 can keep the live course intact.
+Int Function Nearest(Float diameter) Global
+    Return Candidate(diameter, false)
+EndFunction
+
+Int Function Candidate(Float diameter, Bool reportBlocked) Global
+    Actor playerRef = Game.GetPlayer()
+    If !playerRef
+        Return 0
+    EndIf
+    Cell current = playerRef.GetParentCell()
+    If !current || !current.IsAttached()
+        Return 0
+    EndIf
+    If current.IsInterior()
+        If current == (Lookup(0x800, 3) as Cell)
+            Return 100
+        EndIf
+@INTERIORS@
+        Return 0
+    EndIf
+    WorldSpace currentWorld = playerRef.GetWorldSpace()
+    If !currentWorld
+        Return 0
+    EndIf
+    ; From the city tier onward the mainland has no inbound destinations.
+    ; Keep the interior, market and hub return branches available.
+    If diameter >= @TOWN_LIMIT@.0 && currentWorld == (Lookup(0x3C, 0) as WorldSpace)
+        Return 0
+    EndIf
+    Float x = playerRef.GetPositionX()
+    Float y = playerRef.GetPositionY()
+    Float z = playerRef.GetPositionZ()
+    Float dist = 0.0
+    Float closest = 3240001.0
+    Float closestLocked = 3240001.0
+    Int best = 0
+    Int oversize = 0
+    Int fallback = 0
+@EXTERIORS@
+    ; A valid city entrance or outbound route takes priority over a small doorway.
+    If best != 0
+        Return best
+    ElseIf fallback != 0
+        Return fallback
+    ElseIf reportBlocked
+        Return oversize
+    EndIf
+    Return 0
+EndFunction
+
+String Function NameForRoute(Int number) Global
+@ROUTENAMES@
+    Return ""
+EndFunction
+
+String Function RouteLabel(Float diameter) Global
+    Return NameForRoute(Nearest(diameter))
+EndFunction
+
+Bool Function Door(Int number, Float diameter) Global
+@DOORS@
+    Return false
+EndFunction
+
+Bool Function Route(Float diameter) Global
+    ; A direct request still reports blocked doors and size limits.
+    Return RouteChoice(0, diameter)
+EndFunction
+
+Bool Function FollowRoute(Int expected, Float diameter) Global
+    ; F2 must have advertised a route before preparing the move.
+    If expected == 0
+        Return false
+    EndIf
+    Return RouteChoice(expected, diameter)
+EndFunction
+
+Bool Function RouteChoice(Int expected, Float diameter) Global
+    ; Recheck eligibility after preparation. Never substitute a different door
+    ; or the town exit for the route the player selected.
+    Int number = Candidate(diameter, expected == 0)
+    If expected != 0 && number != expected
+        Return false
+    EndIf
+    If number == 0
+        If diameter >= @TOWN_LIMIT@.0
+            Debug.Notification("Entrances closed at @TOWN_LIMIT@ m. Hold F7 to escape.")
+        ElseIf diameter >= 9.0
+            Debug.Notification("Town entrances only. Hold F7 to escape.")
+        Else
+            Debug.Notification("No nearby route.")
+        EndIf
+        Return false
+    ElseIf number == 100
+        Return Escape()
+    ElseIf number == 111
+        ; Leave by the east door while there is room in the lane. Keep the
+        ; town gate for bigger balls or a missing roadside marker.
+        If diameter > 0.0 && diameter < 3.50
+            If @MARKET_EXIT@
+                Return true
+            EndIf
+        EndIf
+        If Jump(11, true, diameter)
+            Return true
+        EndIf
+        Return Escape()
+    ElseIf number == 113
+        Return Jump(11, false, diameter)
+    ElseIf number > 100
+        Return Jump(number - 100, false, diameter)
+    ElseIf number < 0
+        If Door(number, diameter)
+            Return true
+        EndIf
+        ; The exterior may have disappeared or been displaced after entry.
+        Return Escape()
+    EndIf
+    Return Door(number, diameter)
+EndFunction

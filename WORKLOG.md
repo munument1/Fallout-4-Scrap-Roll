@@ -30,7 +30,15 @@
 - The new terrain builds use 203 path bindings, with registered, original art for additional soil, stone and vegetation materials. The two elevated roads are fitted separately at Mass Bay Medical Center.
 - Verified 22,629 single and paired child placements in the generated yard. An isolated launch showed the ball collecting four lots, a group of active LOD parents and a normal result screen. Movement across the street was slower than expected in this trial. Lighting, stability of the camera and frame times still need work.
 
-### Work in progress
+### Scale and surface detail
 
-- Testing a fixed-size pilot, independent steering and a third-person view. The first keyboard test confirmed that mouse orbit could leave the heading unchanged. Acceleration and input timing still need work.
-- The original regional prototype reached its 16 km threshold in a live run. The transfer to Earth needs a successful repeat before release.
+- Registered paving, asphalt, brick and foundation materials to the Commonwealth grid. Each surface keeps the same phase and physical size on both maps. A 64-unit paving slab measures 17.75 map units in Boston Streets and 6.50 in Greater Boston. A 539-unit car spans about 8.4 slabs on either map.
+- Kept detailed landscape materials in the playable area and restricted distant terrain atlases to the outer scenery. Checked the twelve street texture mip chains and the written UV coordinates for all eight map and material combinations.
+- Placed 7,088 installed model references in the street scene and 6,731 in the regional scene, grouped into 963 and 700 collectible lots. Of those placements, 9,159 have a matching lower-detail model. The builder reads the assets from the local installation.
+- Switched lot contact tests to a spatial grid. Rolling now sweeps the space between two positions. A collected lot stays hidden at both detail levels. Movement on the raised camera support uses continuous translation.
+
+### Dedicated profile and testing
+
+- Added the Full build tools, source art, music, character controls, region routing, camera, scoring and offline checks. Use a separate Mod Organizer 2 profile with local saves.
+- In separate 1024 × 576 trials before the latest surface pass, the street and regional courses collected 39 and 36 lots. The measured averages were 57.0 and 56.6 frames per second over short routes. Hardware, background activity and camera direction affect these measurements.
+- A direct Earth trial passed the Boston threshold, collected the final target and returned to the main menu. An uninterrupted trip from the smaller maps through Earth still needs verification.

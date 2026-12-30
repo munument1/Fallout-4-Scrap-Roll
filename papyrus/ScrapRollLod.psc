@@ -149,6 +149,67 @@ Function Tick(Form[] cache, ObjectReference ball, Float radius) Global
     EndWhile
 EndFunction
 
+; An aligned local ID table lets a surveyed cell retire an old pair without
+; fetching every reference's world position from the VM. Keep compact slots
+; in exactly the same order as Evict. Only ScanField touches this table.
+Function ForgetKey(Form[] cache, Int[] keys, Int i) Global
+    If keys && i >= 3 && i < 35
+        Int last = cache.Find(None,3)-1
+        If last < 3 || last > 34
+            last = 34
+        EndIf
+        keys[i] = keys[last]
+        keys[last] = 0
+    EndIf
+EndFunction
+
+; Distances are to the current centre. The exit band is deliberately wider
+; than the entry band so a short reverse does not churn the same street.
+; Spare budget goes to the closest missing district first.
+Int Function IndexedTick(Form[] cache, Int[] keys, Int[] localIDs, Float[] distSq, Int count, Float reach, Int prefix) Global
+    If !cache || !cache[0] || !keys || !localIDs || !distSq
+        Return 0
+    EndIf
+    Int moves = 0
+    Int i = 3
+    While i < 35 && cache[i] && cache[0] && moves < 1
+        Int hitAt = localIDs.Find(keys[i],0)
+        If hitAt < 0 || hitAt >= count
+            ForgetKey(cache,keys,i)
+            Recede(cache,i)
+            moves += 1
+        Else
+            i += 1
+        EndIf
+    EndWhile
+    Int free = cache.Find(None,3)
+    While cache[0] && moves < 2 && free >= 3 && free < 35
+        Int best = -1
+        Float closest = reach*reach
+        i = 0
+        While i < count
+            If localIDs[i] > 0 && distSq[i] <= closest && keys.Find(localIDs[i],3) < 0
+                best = i
+                closest = distSq[i]
+            EndIf
+            i += 1
+        EndWhile
+        If best < 0
+            Return moves
+        EndIf
+        Int key = localIDs[best]
+        ObjectReference found = Game.GetForm(prefix+key+8192) as ObjectReference
+        If found && cache[0] && cache.Find(found,3) < 0 && Approach(cache,found,free)
+            keys[free] = key
+            free += 1
+        Else
+            localIDs[best] = 0
+        EndIf
+        moves += 1
+    EndWhile
+    Return moves
+EndFunction
+
 Function Hide(Form[] cache, ObjectReference lot) Global
     If !lot
         Return

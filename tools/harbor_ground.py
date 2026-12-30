@@ -24,8 +24,14 @@ SURVEY_BOUNDS = (-188416, -192512, 172032, 167936)
 EDGE, PLAY, SEA = 17800., 12300., 2.8
 MATERIALS = ("HarborWater", "HarborSand", "HarborScrub",
              "HarborRock", "HarborDirt", "HarborPaving", "HarborShoal")
-PITCH = (1680., 795., 1110., 990., 915., 735., 1680.)
-ANGLE = (.17, -.58, .42, -.19, .26, .095, .17)
+# Periods in the source Commonwealth, before either board transform.
+# A 512-unit sidewalk is four 128-unit kit sections. Six 64-unit squares,
+# a repaired stretch of road and an exposed foundation keep their dimensions
+# when the player changes maps. The water and scrub follow the source briefs.
+STREET_PITCH = {"HarborTarSeal":640., "HarborFlagstone":384.,
+                "HarborHerringbone":96., "HarborFooting":768.}
+PITCH = (1260., 1750., 1750., 1750., 1120., 512., 1260.)
+ANGLE = (.17, -.58, .42, -.19, .26, 0., .17)
 for _key in MATERIALS:
     kit.SIZE.setdefault(_key, 1.)
 
@@ -429,15 +435,21 @@ def _normals(surface, points, water):
     return norm
 
 
+def native_xy(stage, xy):
+    cx, cy, k = TRANSFORM[stage]
+    return np.asarray(xy, dtype=float)/k + (cx, cy)
+
+
 def _uv(surface, k):
-    x, y = surface.points[:, 0], surface.points[:, 1]
+    # Measure the grain in the same world as the car and street survey.
+    # Anchor at the Commonwealth origin, not each course's southwest corner.
+    x, y = native_xy(surface.stage, surface.points[:, :2]).T
     c, s = math.cos(ANGLE[k]), math.sin(ANGLE[k])
     u, v = c * x + s * y, -s * x + c * y
-    if k != 5:
-        u += 21 * np.sin(y / 640.) + 14 * np.sin((x + y) / 470.)
-        v += 26 * np.cos(x / 770.)
-    pitch = PITCH[k] * (1. if surface.stage == "City" else .84)
-    return np.column_stack((u, v)) * (kit.SIZE[MATERIALS[k]] / pitch)
+    if k not in (0,5,6):
+        u += 74. * np.sin(y / 2290.) + 51. * np.sin((x + y) / 1690.)
+        v += 94. * np.cos(x / 2780.)
+    return np.column_stack((u, v)) * (kit.SIZE[MATERIALS[k]] / PITCH[k])
 
 
 def make(stage, survey):

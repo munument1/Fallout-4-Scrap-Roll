@@ -1,0 +1,71 @@
+Scriptname ScrapRollArcade Hidden
+
+; This file is compiled only into the separate profile. These changes persist in its save.
+; The generator checks the SHA-256 and type of each vanilla record before expanding the table.
+Bool Function Prepare() Global
+    If !Game.IsPluginInstalled("ScrapRollArcade.esp")
+        Return false
+    EndIf
+    FormList permit = Game.GetFormFromFile(0x800, "ScrapRollArcade.esp") as FormList
+    If !permit || permit.GetSize() != 8
+        Return false
+    EndIf
+    Int[] refs = new Int[19]
+    Int[] bases = new Int[19]
+@TARGETS@
+    Int i = 0
+    ObjectReference obj
+    ; All persistent entries must match before the first change.
+    While i < 8
+        obj = permit.GetAt(i) as ObjectReference
+        If !obj || obj.IsDeleted() || obj.GetFormID() != refs[i] || obj.GetBaseObject() != Game.GetForm(bases[i])
+            Return false
+        EndIf
+        i += 1
+    EndWhile
+    i = 0
+    While i < refs.Length
+        If i < 8
+            obj = permit.GetAt(i) as ObjectReference
+        Else
+            ; Temporary primitives may be unresolved until their cell loads.
+            obj = Game.GetForm(refs[i]) as ObjectReference
+        EndIf
+        If obj && !obj.IsDeleted() && obj.GetBaseObject() == Game.GetForm(bases[i]) && !obj.IsDisabled()
+            If i < 8
+                obj.Disable(false)
+            Else
+                obj.DisableNoWait(false)
+            EndIf
+        EndIf
+        If i < 5 && (!obj || !obj.IsDisabled())
+            Return false
+        EndIf
+        i += 1
+    EndWhile
+
+    ; The physical gate is an independent unscripted DOOR. Never activate it.
+    ObjectReference gate = Game.GetForm(0x00077A87) as ObjectReference
+    If gate && !gate.IsDeleted() && !gate.IsDisabled() && gate.GetBaseObject() == Game.GetForm(0x00077A88)
+        If gate.IsLocked()
+            gate.Lock(false, false)
+        EndIf
+        If gate.Is3DLoaded() && gate.GetOpenState() == 3
+            gate.SetOpen(true)
+        EndIf
+    EndIf
+    Return true
+EndFunction
+
+Function Warp(Int destination, Float offsetX, Float offsetY, Float offsetZ, Bool leaving, Float facing) Global
+    ; A verified gate bypass is required for every landing in the Diamond City world.
+    Bool intoCity = destination == 0x0001CAD7 || destination == 0x00001642 || destination == 0x00001402
+    If !leaving || intoCity
+        Bool ready = Prepare()
+        If intoCity && !ready
+            Return
+        EndIf
+    EndIf
+    ScrapRollTravel.Warp(destination, offsetX, offsetY, offsetZ, leaving, facing)
+    Prepare()
+EndFunction

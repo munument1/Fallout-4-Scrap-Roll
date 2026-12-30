@@ -18,8 +18,9 @@ ASPHALT, CONCRETE, RUST, WOOD, PAVING, STEEL, WHITE = (
     "HarborAsphalt", "HarborConcrete", "HarborRust", "HarborWood",
     "HarborPaving", "HarborSteel", "HarborWhite",
 )
-TILE = {ASPHALT: 935., CONCRETE: 490., RUST: 420., WOOD: 405.,
-        PAVING: 722., STEEL: 510., WHITE: 390.}
+TAR,FLAGS,BOND,LOT = ("HarborTarSeal","HarborFlagstone","HarborHerringbone","HarborFooting")
+TILE = {**ground.STREET_PITCH, ASPHALT: 935., CONCRETE: 490., RUST: 420., WOOD: 405.,
+        PAVING: ground.PITCH[5], STEEL: 510., WHITE: 390.}
 AMBER = "HarborTown"
 kit.SIZE.setdefault(AMBER,1.)
 for _key in TILE:
@@ -72,6 +73,7 @@ class _Deck:
         self.counts = {}
         self.stubs = []
         self.streets = defaultdict(list)
+        self.bearings = set()
 
     def choose(self, name):
         self.name = name
@@ -190,7 +192,12 @@ class _Deck:
             uv = [(s,-t) for s,t in _tile("Amber",pts,None)]
         else:
             pitch = kit.SIZE[mat]/(TILE[mat]*self.scale)
-            uv = [(p[cols[0]]*pitch, p[cols[1]]*pitch) for p in pts]
+            if not wall:
+                # Surveyed roads and terrain share a source-space texture origin.
+                uv = [((p[0]+self.cx*self.scale)*pitch,
+                       (p[1]+self.cy*self.scale)*pitch) for p in pts]
+            else:
+                uv = [(p[cols[0]]*pitch, p[cols[1]]*pitch) for p in pts]
         name, model = self.name, self.mesh
         n = len(pts)-2
         # Also enforces the smaller vertex limit when every corner splits.
@@ -292,7 +299,7 @@ def _street(d):
         # cuboids or copied rubble geometry.
         pts = [(x0+w*.23,y0), (x1,y0+h*d.salt*.41),
                (x1-w*.14,y1), (x0,y1-h*.27)]
-        d.face(CONCRETE if d.salt<.19 else ASPHALT,
+        d.face(LOT if d.salt<.29 else TAR,
                [(*d.xy(u,v),z) for u,v in pts])
         return
     if junction:
@@ -329,14 +336,19 @@ def _street(d):
         if raised and "curb" not in e:
             d.slab(a,b,ASPHALT,CONCRETE,5.5)
         else:
-            d.ribbon(mat,a,b)
+            surface = mat
+            if mat == ASPHALT and (compact or junction or d.salt < .58):
+                surface = TAR
+            elif mat == PAVING:
+                surface = LOT if p.kit=="dirt" else FLAGS
+            d.ribbon(surface,a,b)
         if cross:
             for j in range(7):
                 d.ribbon(WHITE,a,b,-.85+j*.25,-.74+j*.25,.64)
         elif not junction and mat==ASPHALT:
             if "sw" in e or (d.fine and not compact and "rural" not in e and w>405):
                 for lo,hi in ((-1.13,-.978),(.978,1.13)):
-                    d.ribbon(CONCRETE,a,b,lo,hi,.38)
+                    d.ribbon(FLAGS,a,b,lo,hi,.38)
             if not compact and w>=610 and d.salt>.13 and "end" not in e:
                 # Faded, interrupted center lines leave broken junctions clear.
                 d.ribbon(WHITE,_between(a,b,.09),_between(a,b,.71),-.026,.026,.78)
@@ -422,7 +434,9 @@ def _walks(d,survey):
         a,b = [d.section(f,h*.461,lift) for f in path]
         bump = max(0.,z+1.8-(a[4]+b[4])*.5)
         a,b = _raised(a,bump),_raised(b,bump)
-        mat = PAVING if park and "cor" in e else RUST if "brick" in e else CONCRETE
+        mat = CONCRETE if curb else FLAGS
+        if "brick" in e or "college" in e or (park and "cor" not in e):
+            mat = BOND
         d.ribbon(mat,a,b)
         if d.fine and (curb or park) and w>=335:
             d.ribbon(STEEL if curb else PAVING,a,b,-1.,-.72,.55)
@@ -823,10 +837,12 @@ def traffic_seats(stage,survey,terrain,bounds):
     return result
 
 
-def _pylon(d,c,top,bridge=False):
+def _pylon(d,c,top,bridge=False,owner=None):
     foot = d.height(*c[:2])
     if top-foot<155.*d.vertical or _hospital(d,c):
         return
+    if max(abs(c[0]),abs(c[1]))<ground.EDGE:
+        d.bearings.add(owner if owner is not None else d.p.ref)
     w = hypot(c[2],c[3])
     shaft = .28 if bridge else .38
     d.post(c,0.,w*shaft,w*.135,top-c[4],min(foot-.5,ground.SEA),CONCRETE)
@@ -981,7 +997,7 @@ def _freeway(d):
         r = _nearest(d,d.ox,d.oy,p.world_bounds[5],"pillar")
         if r and r[0]<=385.:
             c = r[6]
-            _pylon(d,c,c[4]-45.*d.vertical)
+            _pylon(d,c,c[4]-45.*d.vertical,owner=r[1].p.ref)
         else:
             # A broken remnant ends at its surveyed height, below the deck.
             foot = d.height(d.ox,d.oy)
@@ -1004,6 +1020,101 @@ def _freeway(d):
         a,b = [d.section(f, min(150,h*.47),3.42,True) for f in frames]
         d.slab(a,b,CONCRETE,STEEL,4.1)
         return
+
+
+def _below(d,span,x,y,z):
+    """Nearest actual deck under this point, if there is a lower crossing."""
+    cell = int(x//d.pitch),int(y//d.pitch)
+    nearest = None
+    for other,_,_,a,b in d.grid.get(cell,()):
+        if other is span:
+            continue
+        hit = _plane(a,b,x,y)
+        if hit and hit[0]<z-54.*d.vertical and (nearest is None or hit[0]>nearest[0]):
+            nearest = hit[0],a,b
+    return nearest
+
+
+def _ramp_seat(d,span,deck,depth):
+    """Prefer a clear central footing. Never pierce a lower traffic lane."""
+    choices = []
+    for fraction in (.5,.38,.62,.26,.74,.15,.85,.06,.94):
+        u = fraction*(len(deck)-1)
+        j = int(u)
+        a,b = deck[j:j+2]
+        c = _between(a,b,u-j)
+        x,y,_,_,z = c
+        if max(abs(x),abs(y))>=ground.EDGE-30*d.scale or _hospital(d,c):
+            continue
+        seat = _plane(a,b,x,y)
+        if not seat:
+            continue
+        c = (*c[:4],seat[0])
+        clearance = seat[0]-depth-d.height(x,y)
+        if clearance<42.*d.vertical:
+            continue
+        cross = _below(d,span,x,y,seat[0])
+        # Reserve a pier-width clearance even when the axis narrowly misses
+        # another roadway. This also avoids landing inside street junctions.
+        overlap = any(_below(d,span,*_edge(c,t)) for t in (-.23,.23))
+        score = (bool(cross),overlap,d.paved(x,y),clearance<155.*d.vertical,abs(fraction-.5))
+        choices.append((score,c,cross,a,b))
+    if choices:
+        return min(choices,key=lambda v:v[0])
+
+
+def _ramp_column(d,c,height,bottom,*,edge=False):
+    """A small tapered concrete stem with a flared bearing at the slab."""
+    w = min(hypot(*c[2:4]),382.*d.scale)
+    arm = .085 if edge else .23
+    leg = .11 if edge else .145
+    top = height+14.*d.vertical
+    if top-bottom<.2:
+        return
+    d.post(c,0.,arm*w,leg*w,top-c[4],bottom,CONCRETE)
+    if d.fine and not edge:
+        d.post(c,0.,.87*w,.16*w,top-c[4],max(bottom,height-53.*d.vertical),STEEL)
+        # Two rust-stained corbels brace the wider hammerhead.
+        for side in (-1,1):
+            a,b = _edge(c,side*.18),_edge(c,side*.69)
+            _line(d,RUST,(*a[:2],max(bottom,height-169.*d.vertical)),
+                  (*b[:2],height-31.*d.vertical),.045*w)
+
+
+def _brace_gaps(d):
+    """Complete isolated elevated fragments after all surveyed columns have run.
+
+    Existing ramps, joins, slope, traffic planes and broken ends are immutable.
+    Paired ramps receive short bearings at their outer rails. Free-standing
+    ones get a ground pier. The medical center itself spans its approach.
+    """
+    for ref,span in d.spans.items():
+        if ref in d.bearings:
+            continue
+        deck = span.lower or span.sections
+        if _hospital(d,_between(deck[0],deck[-1],.5)):
+            continue
+        depth = d.vertical*(68. if span.ramp else 93.)
+        pick = _ramp_seat(d,span,deck,depth)
+        if not pick:
+            continue
+        _,c,cross,a,b = pick
+        if cross is None:
+            bed = min(ground.SEA,d.height(*c[:2])-.4)
+            _ramp_column(d,c,c[4]-depth,bed)
+        else:
+            # A support dropping through the centerline of the lower level
+            # would block it. Test the surveyed edges of the two profiles.
+            for side in (-.944,.944):
+                x,y,_ = _edge(c,side)
+                hit = _plane(a,b,x,y)
+                if not hit:
+                    continue
+                low = _below(d,span,x,y,hit[0])
+                bed = low[0] if low else min(ground.SEA,d.height(x,y))
+                c1 = x,y,c[2],c[3],hit[0]
+                _ramp_column(d,c1,hit[0]-depth,bed-1.,edge=True)
+        d.bearings.add(ref)
 
 
 def _truss(d, a, b, tall):
@@ -1264,6 +1375,8 @@ def make(stage, survey, terrain):
     if airport:
         d.choose("Wharf")
         _airport(d,airport)
+    d.choose("Expressway")
+    _brace_gaps(d)
     d.choose("Roads")
     _links(d)
     _walks(d,survey)

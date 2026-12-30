@@ -24,11 +24,12 @@ _LOD = "Atlas"
 _TRIS = 19000
 _DRAWS = 16
 _NEW = {
-    # Local tile pitch and grain direction for each illustrated terrain.
-    "HarborRidge": (1170., .45), "HarborPines": (980., -.36),
-    "HarborCinder": (1280., .74), "HarborSalt": (1030., -.59),
-    "HarborBasin": (895., .16), "HarborWeeds": (940., -.18),
-    "HarborWaste": (705., .33), "HarborFlood": (1020., -.45),
+    # Native repeat distances and grain directions for each illustrated scan.
+    "HarborRidge": (1260., .45), "HarborPines": (1260., -.36),
+    "HarborCinder": (1260., .74), "HarborSalt": (1260., -.59),
+    "HarborBasin": (1260., .16), "HarborWeeds": (1260., -.18),
+    "HarborWaste": (1260., .33), "HarborFlood": (1260., -.45),
+    **{name:(period,0.) for name,period in ground.STREET_PITCH.items()},
 }
 for _key in _NEW:
     kit.SIZE.setdefault(_key, 1.)
@@ -164,11 +165,17 @@ def _regions(surface, catalog):
     fleck = (.72*_patch(a, b, 4900., -.51, 263)
              + .43*_patch(a, b, 2680., .76, 101)
              + .21*_patch(a, b, 1410., 1.61, 43))
-    atlas = land & (front < .04 + .12*urban - .16*salt - .19*basin - .07*rock)
+    # Long-range terrain atlases look soft at street level. Keep them in
+    # the landscape beyond the edge and use full landscape layers wherever
+    # the player can roll. Vary the start of the distant band with relief.
+    edge = np.max(np.abs(xy), axis=1)
+    apron = 560. + 500.*np.clip(front, -.8, .8)
+    detail = urban & ~salt & ~rock & (edge <= ground.PLAY+apron)
+    atlas = land & (edge > ground.PLAY+apron) & (front < .31 + .04*urban - .13*salt - .1*rock)
     labels[atlas] = _LOD
     local = land & ~atlas
     # High-detail strata below streets, salt pans and split ridge tops.
-    fine = local & (fleck < -.09)
+    fine = local & (fleck < np.where(urban,-.07,.055))
     for key in catalog.tiles:
         labels[fine & (family == key)] = "GameLand" + key.title()
     # Brick debris is generally a small overlay on a larger rubble base.
@@ -183,8 +190,21 @@ def _regions(surface, catalog):
     labels[illustration & (family == "mud")] = "HarborFlood"
     labels[illustration & urban] = "HarborWaste"
     labels[illustration & ash] = "HarborCinder"
+    # Follow the native LAND type first. Broken plots are visible beneath a
+    # collected building. Brick lanes and concrete plazas read as separate
+    # surfaces, with the same coordinates in City and Relief. Native patches
+    # and all water borders keep their installed texture sampling.
+    lots = local & detail & ~fine & ~ash & ~basin
+    labels[lots & (family == "asphalt")] = "HarborTarSeal"
+    labels[lots & (family == "brick")] = "HarborHerringbone"
+    labels[lots & (family == "rubble")] = "HarborFooting"
+    neutral = lots & (base == 5) & ~np.isin(family, ("asphalt","brick","rubble"))
+    labels[neutral & (fleck < .19)] = "HarborFlagstone"
+    labels[neutral & (fleck >= .19)] = "HarborFooting"
     labels[local & basin & (fleck > -.4)] = "HarborBasin"
-    return _smooth_labels(surface, labels)
+    labels = _smooth_labels(surface, labels)
+    assert not np.any((labels == _LOD) & (edge <= ground.PLAY))
+    return labels
 
 
 def _lod_key(tile, normal):
@@ -247,11 +267,11 @@ def _repeats(stage, catalog, points, faces, tags, uv):
             else:
                 key = name.removeprefix("GameLand").lower()
                 _bind(name, catalog.tiles[key])
-                pitch = 680. if key in ("rubble", "brick", "asphalt") else 890.
+                pitch = 512. if key in ("rubble", "brick", "asphalt") else 1024.
                 angle = 0. if key == "asphalt" else .49
-            pitch *= 1. if stage == "City" else .84
             c, s = math.cos(angle), math.sin(angle)
-            tex = points[faces[ids], :2] @ ((c, -s), (s, c)) * (kit.SIZE[name]/pitch)
+            xy = ground.native_xy(stage, points[faces[ids], :2])
+            tex = xy @ ((c, -s), (s, c)) * (kit.SIZE[name]/pitch)
         # Model.face wraps at the triangle centroid. Check the same values
         # that reach the NIF writer, including any long thin coastal triangles.
         size = kit.SIZE[name]

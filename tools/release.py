@@ -1,0 +1,629 @@
+"""Validate a staged Scrap Roll build and publish reproducible, data-root MO2 archives.
+
+From the project root, run python -I -B -S tools/release.py after staging the build.
+The public folder contains exactly one Full game ZIP. Use --internal for test fixtures.
+This script never starts a game or reads a game installation.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from hashlib import sha256
+import io
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import struct
+import sys
+import tempfile
+import wave
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "tools"))
+try:
+    from contact import SKINS, pins
+    from shutters import files as transitions
+    from nif import Nif
+    from pex import Pex
+finally:
+    del sys.path[0]
+
+VERSION = "0.1.0"
+DATE = (2026, 12, 28, 0, 0, 0)
+OUTPUTS = tuple(f"ScrapRoll-{VERSION}-{variant}.zip" for variant in ("Core", "Full", "CatalogBuilder"))
+SUMS = "SHA256SUMS.txt"
+CORE = ("ScrapRollQuiet.esl", "ScrapRollCostume.esl", "ScrapRollArcade.esp",
+        "ScrapRollYard.esp", "ScrapRoll.esp")
+EXTRA = ("ScrapRollExtras.esp", "ScrapRollAtlas.esp")
+BASE = ("Fallout4.esm",)
+DLC = ("DLCRobot.esm", "DLCworkshop01.esm", "DLCCoast.esm", "DLCworkshop02.esm",
+       "DLCworkshop03.esm", "DLCNukaWorld.esm")
+MASTERS = {**dict.fromkeys(CORE, BASE), EXTRA[0]: BASE + DLC, EXTRA[1]: BASE + EXTRA[:1]}
+TYPES = dict(zip(CORE + EXTRA, (
+    "PERK", "ARMO ARMA", "FLST", "STAT REGN CELL REFR FLST", "ACTI QUST FLST RFCT MESG MUST MUSC ARTO",
+    "FLST", "KYWD FLST RFCT ARTO")))
+SCRIPTS = ("Arcade", "Data", "Drive", "Hud", "Labels", "Lod", "Lots", "Motion", "Routes", "Run", "Travel")
+PEX = tuple(f"Scripts/ScrapRoll{kind}.pex" for kind in SCRIPTS)
+TRACKS = (("Rollout",64),("CapParade",80),("HarborHop",84),("OrbitSoda",96))
+MUSIC = tuple(f"Music/ScrapRoll/{name}.wav" for name,_ in TRACKS)
+POSES = tuple(f"Meshes/Actors/Character/Animations/MT/{path}/PoseA_Idle1.hkx" for path in
+              ("Neutral/HoldingBaby", "Confident/Female/HoldingBaby", "Confident/Female/HoldingBaby/Scared"))
+BUILDER = ("BuildCatalog.py", "extensions/__init__.py", "extensions/catalog.py", "extensions/screen.py",
+           "extensions/make_extras.py", "extensions/core_ids.json", "extensions/README.md",
+           "tools/atlas.py", "tools/contact.py")
+GUIDES = ("README.md", "LICENSE.txt", "docs/REGIONS.md", "docs/LOCATIONS.md", "docs/PLAYTEST.md", "docs/SCALE.md", "travel/SAFETY.md")
+LOOSE = re.compile(r"(?:Meshes/ScrapRoll/(?:Wear/)?[A-Za-z0-9_]+\.nif|Materials/ScrapRoll/[A-Za-z0-9_]+\.bgsm"
+                   r"|Textures/ScrapRoll/[A-Za-z0-9_]+_[dns]\.dds)\Z")
+REQUIRED = {*CORE, *POSES, *PEX, *MUSIC, "Interface/ScrapRollIris.swf", "Interface/ScrapRollTransit.swf"}
+PROBES = {"grid", "maptest", "measure", "spinfx", "effecttest", "axisread", "posefx", "readpose", "switchview", "solidtest", "lineup", "tryview", "rollingprobe", "slideprobe", "snapslide"}
+
+
+class InvalidBuild(ValueError):
+    """The staged files cannot safely be released."""
+
+
+def require(ok, message):
+    if not ok:
+        raise InvalidBuild(message)
+
+
+def canonical(name):
+    """ZIP paths are portable relative names, never Windows device paths or alternate streams."""
+    parts = name.split("/")
+    require(all(re.fullmatch(r"[\w.-]+", part, re.ASCII) and not part.endswith(".")
+                and not re.fullmatch(r"(?i:con|prn|aux|nul|(?:com|lpt)[0-9])", part.split(".")[0])
+                for part in parts), f"Invalid ZIP path {name!r}")
+    return name
+
+
+def simple(path):
+    info = path.lstat()
+    require(not stat.S_ISLNK(info.st_mode) and not getattr(info, "st_file_attributes", 0) & 0x400,
+            f"Refusing link or reparse point {path}")
+    if stat.S_ISDIR(info.st_mode):
+        return False
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1, f"Refusing linked or special file {path}")
+    return True
+
+
+def read(path):
+    require(simple(path) and path.resolve() == path, f"Expected a plain project file {path}")
+    data = path.read_bytes()
+    require(data, f"Empty file {path}")
+    return data
+
+
+def inventory(root, *, expanded=False):
+    """Validate names before reading any staged payloads. Reject unexpected files."""
+    require(not simple(root) and root.resolve() == root, f"Invalid input directory {root}")
+    files = {}
+
+    def visit(folder):
+        for path in folder.iterdir():
+            key = canonical(path.relative_to(root).as_posix())
+            if not simple(path):
+                visit(path)
+                continue
+            approved = key in EXTRA or (not expanded and (key in REQUIRED or LOOSE.fullmatch(key)))
+            require(approved, f"Unapproved staged file {key}")
+            files[key] = path
+
+    visit(root)
+    require(len(files) == len({k.casefold() for k in files}), "Case-insensitive path collision")
+    missing = (set(EXTRA) if expanded else REQUIRED) - files.keys()
+    require(not missing, f"Missing staged files {sorted(missing)}")
+    require(len(files.keys() & set(EXTRA)) != 1, "Extras and Atlas must be staged together")
+    return files
+
+
+def fields(body):
+    """Our generators only emit ordinary, uncompressed subrecords."""
+    pos = 0
+    while pos < len(body):
+        tag, length = struct.unpack_from("<4sH", body, pos)
+        pos += 6
+        require(pos + length <= len(body) and tag != b"XXXX", f"Truncated or oversized field {tag!r}")
+        yield tag.decode("ascii"), body[pos:pos+length]
+        pos += length
+
+
+def plugin(name, blob):
+    tag, size, flags, fid = struct.unpack_from("<4sIII", blob)
+    light = name.endswith(".esl")
+    require(tag == b"TES4" and not fid and flags == (0x201 if light else 0), f"Invalid header in {name}")
+    header = list(fields(blob[24:24+size]))
+    masters = tuple(v.decode("ascii") for k, v in header if k == "MAST")
+    require(masters == tuple(x + "\0" for x in MASTERS[name]), f"Wrong masters in {name}")
+    require(dict(header)["CNAM"] == b"Party1Noodle\0", f"Unexpected author in {name}")
+    version, count, next_id = struct.unpack("<fII", dict(header)["HEDR"])
+    records = {}
+    groups = 0
+
+    def visit(pos, end, depth):
+        nonlocal groups
+        require(depth <= 8, f"Excessive group nesting in {name}")
+        while pos < end:
+            kind, n, flags, form = struct.unpack_from("<4sIII", blob, pos)
+            kind = kind.decode("ascii")
+            last = pos + n + (0 if kind == "GRUP" else 24)
+            require(pos + 24 <= last <= end, f"Damaged group or record in {name}")
+            if kind == "GRUP":
+                groups += 1
+                visit(pos + 24, last, depth + 1)
+            else:
+                local = form & 0xFFFFFF
+                require(depth and form >> 24 == len(masters) and 0x800 <= local < next_id
+                        and (not light or local < 4096) and local not in records,
+                        f"Override, duplicate or invalid FormID in {name} ({form:08X})")
+                require(flags in (0, {"PERK": 4, "REFR": 0x400}.get(kind, 0))
+                        or (name==CORE[3] and kind=="REFR" and 0xA000<=local<0xC000 and flags==0xC00),
+                        f"Unexpected flags in {name}")
+                records[local] = (kind, list(fields(blob[pos+24:last])))
+            pos = last
+
+    visit(24 + size, len(blob), 0)
+    require(version == 1 and groups + len(records) == count, f"Invalid record count in {name}")
+    require({t for t, _ in records.values()} == set(TYPES[name].split()), f"Wrong record types in {name}")
+    return records
+
+
+def sub(records, fid, kind):
+    actual, values = records[fid]
+    require(actual == kind, f"Expected {kind} at {fid:06X}")
+    return dict(values)
+
+
+def formlist(records, fid):
+    sub(records, fid, "FLST")
+    return [struct.unpack("<I", v)[0] for k, v in records[fid][1] if k == "LNAM"]
+
+
+def models(plugins, kit):
+    """Resolve custom model paths, while leaving installed-game assets as references."""
+    quiet, costume, arcade, yard, main = (plugins[name] for name in CORE)
+    require(sub(quiet, 0x800, "PERK")["EDID"] == b"ScrapRollQuietRound\0" and
+            len(formlist(arcade, 0x800)) == 8 and
+            sub(yard, 0x800, "CELL")["EDID"] == b"ScrapRollYard01\0", "Invalid arcade support forms")
+    require(b"ScrapRollRun" in sub(main, 0x800, "QUST")["VMAD"], "Missing quest script")
+    playlist = sub(main, 0x850, "MUSC")
+    order = b"".join(struct.pack("<I", 0x01000851+i) for i in range(len(MUSIC)))
+    require(playlist["TNAM"] == order and playlist["FNAM"] == struct.pack("<I", 0x2e),
+            "Wrong music playlist or playback flags")
+    for i, key in enumerate(MUSIC):
+        track = sub(main,0x851+i,"MUST")
+        require(track["ANAM"] == ("Data\\" + key.replace("/", "\\") + "\0").encode()
+                and track["CNAM"] == struct.pack("<I", 0x6ed7e048) and "LNAM" not in track
+                and track["FLTV"] == struct.pack("<f",TRACKS[i][1]), f"Wrong track or individual loop {key}")
+    require(sub(main,0x826,"ACTI")["MODL"]==b"ScrapRoll\\HatStand.nif\0","Missing Vault hat stand")
+    ids = json.loads(kit["extensions/core_ids.json"])["items"]
+    require(sub(main, 0x825, "ACTI")["MODL"] == b"ScrapRoll\\Pivot.nif\0", "Missing stationary socket basis")
+    junk = formlist(main, 0x860)
+    require(sorted(junk) == sorted(int(row["form"], 16) for row in ids), "Catalog builder junk IDs are stale")
+    refs, effects = formlist(main, 0x861), formlist(main, 0x862)
+    require(len(refs) == len(effects) >= len(junk) > 0, "Wrong display table lengths")
+    for model, effect in zip(refs, effects):
+        require(model >> 24 == effect >> 24 == 1, "External display reference")
+        actor = sub(main, model & 0xFFFFFF, "ACTI")
+        art, shader, flags = struct.unpack("<3I", sub(main, effect & 0xFFFFFF, "RFCT")["DATA"])
+        require(art >> 24 == 1 and not shader and flags == 4 and
+                sub(main, art & 0xFFFFFF, "ARTO")["MODL"] == actor["MODL"], "Unmatched display effect")
+    equip = sub(costume, 0x800, "ARMO")
+    worn = sub(costume, 0x802, "ARMA")
+    require(equip["BOD2"] == worn["BOD2"] == b"\x01\x00\x01\x00" and
+            equip.get("MOD2") == b"ScrapRoll\\Wear\\HelmetGO.nif\0" and
+            worn["MOD2"] == worn["MOD3"] == b"ScrapRoll\\Wear\\Helmet.nif\0", "Incorrect wearable hat")
+    board = json.loads(read(ROOT / "qa/boards.json"))
+    custom = set()
+    installed = set()
+    expected_children = Counter()
+    for idx,(stage,slots) in enumerate((("City",3),("Relief",3),("Earth",1))):
+        start=0x1000+0x300*idx
+        here=sub(yard,start,"CELL")
+        require(here["EDID"]==("ScrapRoll"+stage+"01\0").encode() and
+                len(here["XCLL"])==136, f"Missing {stage} course")
+        entry_z=(768.,576.,0.)[idx]+8.
+        coc=sub(yard,start+4,"REFR")
+        require(coc["NAME"]==struct.pack("<I",0x32) and
+                struct.unpack("<6f",coc["DATA"])[2]==entry_z,f"Invalid {stage} camera landing")
+        for n in range(slots):
+            entry=sub(yard,start+1+n,"REFR")
+            require(entry["NAME"]==struct.pack("<I",0x34) and
+                    struct.unpack("<6f",entry["DATA"])[2]==entry_z,f"Missing {stage} entry {n}")
+        lots,paired=[],[]
+        fixed=0
+        for name in board["stages"][stage]["names"]:
+            row=board["models"][name]
+            if "pickup" in row:
+                base=0x4000+idx*0x1000+row["pickup"]["index"]
+                lots.append(base+0x01000000)
+                ref=base+0x2000
+                require(sub(yard,ref,"REFR")["NAME"]==struct.pack("<I",lots[-1]),"Unmatched lot parent")
+                require(sub(yard,base+0x4000,"STAT")["MODL"]==("ScrapRoll\\"+name+".nif\0").encode(),
+                        f"Incorrect moving model {name}")
+                custom.add(base+0x4000)
+                for item in row.get("instances",()):
+                    if "near" in item and (not paired or paired[-1]!=lots[-1]):
+                        paired.append(lots[-1])
+                        for delta in (0x4000,0x6000):
+                            require(sub(yard,ref+delta,"REFR")["NAME"]==struct.pack("<I",0x34),
+                                    f"Missing LOD parent for {name}")
+                    for slot in ("model","near") if "near" in item else ("model",):
+                        path=item[slot]
+                        require(path.casefold().endswith(".nif") and ".." not in path and
+                                not path.startswith("/") and ":" not in path and "\\" not in path,
+                                "Unsafe installed model reference")
+                        installed.add(path)
+                        parent=lots[-1]+0x2000
+                        if "near" in item:
+                            parent+=0x4000 if slot=="near" else 0x6000
+                        expected_children[parent,path]+=1
+            else:
+                base=(start+8 if stage=="Earth" else 0x2000+0x100*idx)+fixed
+                fixed+=1
+            plate=row.get("plate",name)
+            require(sub(yard,base,"STAT")["MODL"]==("ScrapRoll\\"+plate+".nif\0").encode(),
+                    f"Stale scenery {name}")
+            custom.add(base)
+        require(1<=fixed<=32, f"Unexpected stationary count for {stage}")
+        if idx<2:
+            require(lots and sorted(lots)==formlist(yard,0x1A01+idx),f"Invalid lot table for {stage}")
+            require(paired and sorted(paired)==formlist(yard,0x1A11+idx),f"Invalid LOD table for {stage}")
+    external={fid+0x01000000:dict(values)["MODL"][:-1].decode().replace("\\","/")
+              for fid,(tag,values) in yard.items() if tag=="STAT" and fid not in custom}
+    require(len(external)==len(installed) and set(external.values())==installed,"Unmapped installed references")
+    actual_children=Counter()
+    for tag,fields_ in yard.values():
+        if tag!="REFR":
+            continue
+        refs_=dict(fields_)
+        fid=struct.unpack("<I",refs_["NAME"])[0]
+        if fid in external:
+            parent,flags=struct.unpack("<II",refs_["XESP"])
+            require(flags==0,"Child must follow its lot")
+            actual_children[parent,external[fid]]+=1
+    require(actual_children==expected_children,"Mismatched native enable groups")
+    paths = set()
+    for kind, entries in (*costume.values(), *yard.values(), *main.values()):
+        for key, value in entries:
+            if key not in ("MOD2", "MOD3", "MODL") or kind == "ARMO" and key == "MODL":
+                continue
+            if value.lower().startswith(b"scraproll\\"):
+                require(value.endswith(b".nif\0"), "Invalid Scrap Roll model path")
+                path = canonical("Meshes/" + value[:-1].decode("ascii").replace("\\", "/"))
+                if Path(path).stem in SKINS and kind == "ACTI":
+                    require(b"ScrapRollDrive" in dict(entries).get("VMAD", b""), f"No driver for {path}")
+                paths.add(path)
+    require(all(f"Meshes/ScrapRoll/{skin}.nif" in paths for skin in (*SKINS, "Pin", "Pivot")), "Missing ball forms")
+    return paths
+
+
+def expanded_checks(plugins, files, summary):
+    extras, atlas = (plugins[name] for name in EXTRA)
+    for name, key in zip(EXTRA, ("matching_catalog", "sha256")):
+        require(sha256(files[name]).hexdigest() == summary[key], f"{name} does not match the generated pair")
+    rows = sum(len(formlist(extras, i)) for i in (0x800, 0x802, 0x803, 0x804))
+    require(rows == summary["rows"] and all(len(formlist(atlas, i)) == rows for i in (0x810, 0x811, 0x812)),
+            "Incomplete atlas index")
+    require([len(formlist(atlas, 0x820 + i)) for i in range(17)] == summary["choices"],
+            "Wrong catalog tier sizes")
+    counts = Counter(kind for kind, _ in atlas.values())
+    require(counts["ARTO"] == counts["RFCT"] == summary["mapped"], "Missing catalog effects")
+
+
+def script_checks(files):
+    """Compare compiled methods to shipping sources so no appended test hook escapes."""
+    require(__debug__, "Run with Python assertions enabled for the Papyrus reader")
+    classes = {}
+    calls = set()
+    for key in PEX:
+        name = Path(key).stem
+        kind = name.removeprefix("ScrapRoll")
+        script = Pex(files[key])
+        expected = {"Run": "Quest", "Drive": "ObjectReference"}.get(kind, "ScriptObject")
+        require(script.name == name and script.parent == expected and
+                script.header == [name + ".psc", "Party1Noodle", "ScrapRoll"], f"Wrong class or metadata in {key}")
+        directory = "travel" if kind in ("Arcade", "Routes", "Travel") else "papyrus"
+        source = ROOT / directory / (name + (".psc.in" if kind == "Arcade" else ".psc"))
+        declarations = re.findall(r"(?im)^\s*(?:\w+(?:\[\])?\s+)?(?:Function|Event)\s+([\w.]+)\s*\(",
+                                  read(source).decode("utf8"))
+        declared = {n if "." not in n else "::remote_" + n.replace(".", "_") for n in declarations}
+        methods = {fn.casefold() for fn in script.functions}
+        require(declared == set(script.functions) and not methods & PROBES,
+                f"Diagnostic or stale methods in {key} {sorted(declared ^ set(script.functions))}")
+        classes[name.casefold()] = methods
+        for _, _, _, instructions in script.functions.values():
+            for op, args in instructions:
+                if op == "CallStatic" and args[0].casefold().startswith("scraproll"):
+                    calls.add((args[0].casefold(), args[1].casefold()))
+    for cls, method in calls:
+        require(method in classes.get(cls, set()), f"Unresolved script call {cls}.{method}")
+
+
+def verify_nodes(mesh, skin):
+    by_name = {}
+    for kind, data in zip(mesh.types, mesh.b):
+        if kind == "NiNode":
+            title = mesh.str[struct.unpack_from("<I", data)[0]]
+            if title.startswith("SRPin") or title == "REF_ATTACH_NODE":
+                require(title not in by_name, f"Repeated {title} on {skin}")
+                by_name[title] = data[16:68]
+    points = list(pins(SKINS[skin]))
+    points.append(("REF_ATTACH_NODE", (0, 0, 0), (1, 0, 0, 0, 1, 0, 0, 0, 1)))
+    require(len(by_name) == len(points), f"Missing attachment node on {skin}")
+    for label, position, basis in points:
+        require(by_name.get(label) == struct.pack("<13f", *position, *basis, 1.), f"{skin} has wrong {label}")
+
+
+DISTRICTS = frozenset("RowHouses CityBlock RailYard Ballpark HarborPier OldTown Waterfront Downtown Peninsula Borough MetroCore BostonLand BrickMill StateDome ClockTower GlassSpire SkyBridge HarborIsles CharlesBend QuarryRidge CoastalCape BlueHills MetroDelta".split())
+
+
+def mesh_checks(files, paths):
+    mats = set()
+    for key in sorted(paths):
+        require(key in files, f"Missing model {key}")
+        mesh = Nif(files[key])
+        require((mesh.ver, mesh.uv, mesh.bs, mesh.endian) == (0x14020007, 12, 130, 1)
+                and mesh.exp[0] == b"Party1Noodle\0" and mesh.foot == struct.pack("<2I", 1, 0)
+                and mesh.write() == mesh.raw, f"Unexpected NIF format or provenance in {key}")
+        require(mesh.types[0] == "NiNode" and not any(t.lower().startswith("bhk") for t in mesh.types),
+                f"Unexpected collision or root type in {key}")
+        names = {canonical(s.replace("\\", "/")) for s in mesh.str if s.lower().endswith(".bgsm")}
+        require(names and all(LOOSE.fullmatch(m) for m in names), f"Unrecognized materials in {key}")
+        stem = Path(key).stem
+        if stem in SKINS:
+            verify_nodes(mesh, stem)
+            skin = "Orange" if stem in ("Core", "CoreLarge") else stem
+            require(names == {f"Materials/ScrapRoll/{skin}.bgsm"}, f"Wrong ball appearance in {key}")
+        elif stem in ("Pin", "Pivot"):
+            if stem == "Pivot":
+                verify_nodes(mesh, "CoreLarge")
+            require(mesh.types.count("BSTriShape") == 1 and
+                    struct.unpack_from("<I", mesh.b[1], 108)[0] == 8 and
+                    abs(struct.unpack_from("<f", mesh.b[1], 64)[0] - .003125) < 1e-7,
+                    "Expected the collisionless eight-triangle effect carrier")
+        else:
+            origin = "standalone/Data" if "/Wear/" in key else "build/Districts" if stem in DISTRICTS else "build/Data"
+            require(mesh.raw == read(ROOT / origin / key), f"Stale model {key}")
+        mats.update(names)
+    return mats
+
+
+def dds_size(key, data):
+    h, w, _, _, levels = struct.unpack_from("<5I", data, 12)
+    block = 8 if key.endswith("_d.dds") else 16
+    require(data[:8] == b"DDS |\0\0\0" and data[84:88] == b"DX10"
+            and struct.unpack_from("<5I", data, 128) == (71 if block == 8 else 83, 3, 0, 1, 0)
+            and 0 < w <= 8192 and 0 < h <= 8192 and levels == max(h, w).bit_length(),
+            f"Invalid DDS header or mip count in {key}")
+    total = 148
+    for i in range(levels):
+        total += block * max(1, ((h >> i) + 3) // 4) * max(1, ((w >> i) + 3) // 4)
+    require(total == len(data), f"Wrong BC mip payload size in {key}")
+    return w, h
+
+
+def material_checks(files, mats):
+    maps = set()
+    metadata=json.loads(read(ROOT / "qa/materials.json"))["materials"]
+    for key in sorted(mats):
+        require(key in files, f"Missing material {key}")
+        material = files[key]
+        require(material.startswith(b"BGSM\x02\0\0\0") and material == read(ROOT / "build/Data" / key),
+                f"Invalid or stale BGSM {key}")
+        stem=Path(key).stem
+        desc=metadata[stem] if stem.startswith("GameLand") else None
+        if desc:
+            require(desc.get("runtime") and sha256(material).hexdigest()==desc["bgsm"],f"Unknown source {key}")
+            paths=[desc["maps"][channel]["file"] for channel in "dns"]
+        else:
+            paths = [f"ScrapRoll/{stem}_{channel}.dds" for channel in "dns"]
+        require(all(path.encode() + b"\0" in material for path in paths) and
+                material.lower().count(b".dds") == len(paths),f"Incorrect texture links in {key}")
+        sizes = set()
+        for channel,path in zip("dns",paths):
+            tex = "Textures/" + path
+            if desc and desc["maps"][channel].get("installed"):
+                require(re.fullmatch(r"(?i)(?:landscape/[\w/.-]+|terrain/commonwealth/commonwealth\.[48]\.-?\d+\.-?\d+)\.dds",path)
+                        and ".." not in path and tex not in files,f"Invalid installed link {path}")
+                continue
+            require(tex in files and files[tex] == read(ROOT / "build/Data" / tex), f"Missing or stale map {tex}")
+            sizes.add(dds_size(tex, files[tex]))
+            maps.add(tex)
+        require(len(sizes) <= 1 and (desc or sizes), f"Texture layout mismatch for {key}")
+    return maps
+
+
+def media_checks(files):
+    for key in POSES:
+        src = "pose/OptionalTall/Data" if "/Scared/" in key else "pose/Data"
+        clip = files[key]
+        require(clip.startswith(bytes.fromhex("57 e0 e0 57 10 c0 c0 10"))
+                and b"hkaSplineCompressedAnimation" in clip and clip == read(ROOT / src / key),
+                f"Missing, invalid or stale push animation {key}")
+    for key,(name,seconds) in zip(MUSIC,TRACKS,strict=True):
+        track = files[key]
+        require(track == read(ROOT / f"audio/{name}.wav") and len(track) == 8 + struct.unpack_from("<I", track, 4)[0],
+                f"Invalid or stale master for {name}")
+        with wave.open(io.BytesIO(track), "rb") as wav:
+            require(wav.getparams()[:5] == (2, 2, 48000, seconds*48000, "NONE")
+                    and len(wav.readframes(wav.getnframes())) == 4 * wav.getnframes(), f"Wrong audio format or duration for {name}")
+
+
+def load(*, allow_missing_readme=False):
+    """Create a single snapshot for both game packages. Validate dependency closure."""
+    paths = inventory(ROOT / "build/Arcade")
+    expanded = inventory(ROOT / "build/Expanded", expanded=True)
+    files = {key: read(path) for key, path in paths.items()}
+    for key, path in expanded.items():
+        value = read(path)
+        require(key not in files or files[key] == value, f"Stale staged catalog {key}")
+        files[key] = value
+    kit = {key: read(ROOT / key) for key in BUILDER}
+    for key, source in kit.items():
+        if key.endswith(".py"):
+            compile(source, key, "exec")
+    plugins = {key: plugin(key, files[key]) for key in MASTERS}
+    summary = json.loads(read(ROOT / "extensions/display/atlas-summary.json"))
+    expanded_checks(plugins, files, summary)
+    refs = models(plugins, kit)
+    mats = mesh_checks(files, refs)
+    maps = material_checks(files, mats)
+    unused = files.keys() - REQUIRED - set(EXTRA) - refs - mats - maps
+    require(not unused, f"Unreferenced assets {sorted(unused)}")
+    script_checks(files)
+    media_checks(files)
+    for name,content in transitions().items():
+        require(files[name]==content,f"Unexpected transition {name}")
+    for key in GUIDES:
+        path = ROOT / key
+        if path.exists() or key != "README.md" or not allow_missing_readme:
+            files[key] = read(path)
+            files[key].decode("utf8")
+    for key, source in paths.items():
+        require(files[key] == read(source), f"Input changed during validation. Restage {key}")
+    core = {key: value for key, value in files.items() if key not in EXTRA}
+    return dict(zip(OUTPUTS, (core, files, kit)))
+
+
+def order(files):
+    names = sorted((canonical(key) for key in files), key=str.casefold)
+    require(len(names) == len({name.casefold() for name in names}), "Duplicate case-insensitive filename")
+    return names
+
+
+def write_zip(path, files):
+    with zipfile.ZipFile(path, "x") as archive:
+        for name in order(files):
+            info = zipfile.ZipInfo(name, DATE)
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            archive.writestr(info, files[name], compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+
+
+def check_zip(path, expected):
+    with zipfile.ZipFile(path) as archive:
+        require(archive.namelist() == order(expected) and not archive.comment, f"Wrong contents in {path.name}")
+        for entry in archive.infolist():
+            name = entry.filename
+            require(entry.date_time == DATE and entry.create_system == 3 and
+                    entry.external_attr == 0o100644 << 16 and entry.compress_type == zipfile.ZIP_DEFLATED and
+                    not entry.extra and not entry.comment and entry.file_size == len(expected[name]),
+                    f"Unexpected ZIP metadata in {name}")
+            require(archive.read(entry) == expected[name], f"Changed ZIP payload {name}")
+
+
+def checksums(folder):
+    return "".join(f"{sha256(read(folder / name)).hexdigest()}  {name}\n" for name in OUTPUTS).encode("ascii")
+
+
+def verify(folder, packages):
+    for name, expected in packages.items():
+        check_zip(folder / name, expected)
+    require(read(folder / SUMS) == checksums(folder), "Checksum list does not match the archives")
+
+
+def destination(path, preview):
+    out = Path(os.path.abspath(ROOT / path))
+    require(out.resolve() == out and not out.is_symlink(), f"Refusing linked output directory {out}")
+    require(not preview or not out.is_relative_to(ROOT / "dist"), "Use --allow-missing-readme only for previews")
+    require(not any(out.is_relative_to(ROOT / entry) for entry in
+                    ("build/Arcade", "build/Expanded", "standalone", "extensions", "tools", "test")),
+            "Release output cannot be inside a build input")
+    require(not any((root / "Fallout4.esm").exists() or (root / "Fallout4.exe").exists()
+                    for root in (out, *out.parents)), "Choose a directory outside the game")
+    if out.exists():
+        require(not simple(out), f"Expected an output directory {out}")
+    for name in (*OUTPUTS, SUMS):
+        file = out / name
+        if file.exists() or file.is_symlink():
+            require(simple(file), f"Refusing non-file output {file}")
+    return out
+
+
+def publish(folder, packages):
+    """Finish all archive readbacks before replacing any existing release files."""
+    folder = destination(folder, "README.md" not in packages[OUTPUTS[0]])
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".scrap-roll-", dir=folder) as tmp:
+        stage = Path(tmp)
+        for name in OUTPUTS:
+            write_zip(stage / name, packages[name])
+        (stage / SUMS).write_bytes(checksums(stage))
+        verify(stage, packages)
+        # Preserve the previous set if e.g. a mod manager has an archive locked.
+        previous = stage / "previous"
+        previous.mkdir()
+        updated = []
+        try:
+            for name in (*OUTPUTS, SUMS):
+                target = folder / name
+                if target.exists():
+                    (previous / name).write_bytes(read(target))
+                os.replace(stage / name, target)
+                updated.append(name)
+            verify(folder, packages)
+        except BaseException:
+            for name in reversed(updated):
+                old = previous / name
+                if old.exists():
+                    os.replace(old, folder / name)
+                else:
+                    (folder / name).unlink()
+            raise
+
+
+def full_release(folder, packages, check=False):
+    """The only public artifact is the complete MO2 download."""
+    name = OUTPUTS[1]
+    payload = packages[name]
+    folder = destination(folder, "README.md" not in payload)
+    if folder.is_dir():
+        unexpected = {p.name for p in folder.iterdir()} - {name}
+        require(not unexpected, f"Choose a clean directory for the Full download. Found {unexpected}")
+    target = folder / name
+    if not check:
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".full-") as t:
+            tmp = Path(t) / name
+            write_zip(tmp, payload)
+            check_zip(tmp, payload)
+            os.replace(tmp, target)
+    check_zip(target, payload)
+    require({p.name for p in folder.iterdir()} == {name}, "Unexpected download files")
+    return sha256(read(target)).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, help="Output directory relative to this project.")
+    parser.add_argument("--internal", action="store_true", help="Write developer fixtures under build/verification.")
+    parser.add_argument("--check", action="store_true", help="Check existing archives without writing files.")
+    parser.add_argument("--allow-missing-readme", action="store_true",
+                        help="Permit a preview outside dist before the root README is ready.")
+    args = parser.parse_args()
+    try:
+        folder = destination(args.out or Path("build/verification" if args.internal else "dist"), args.allow_missing_readme)
+        require(not args.internal or not folder.is_relative_to(ROOT / "dist"), "Keep internal fixtures out of dist")
+        packages = load(allow_missing_readme=args.allow_missing_readme)
+        if not args.internal:
+            digest = full_release(folder, packages, args.check)
+            print(f"{digest}  {OUTPUTS[1]}")
+            return
+        if args.check:
+            verify(folder, packages)
+        else:
+            publish(folder, packages)
+        for name, files in packages.items():
+            print(f"Verified {name} ({len(files)} files, {(folder / name).stat().st_size:,} bytes)")
+        print(read(folder / SUMS).decode("ascii"), end="")
+    except (AssertionError, KeyError, IndexError, OSError, ValueError, SyntaxError, EOFError,
+            struct.error, zipfile.BadZipFile, wave.Error) as exc:
+        parser.error(f"Invalid stage or archive. {exc}")
+
+
+if __name__ == "__main__":
+    main()

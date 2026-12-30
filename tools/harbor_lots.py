@@ -416,7 +416,9 @@ class Plan:
             self.features.append(obj)
 
     def arrange(self):
+        import harbor_accents
         self.specials()
+        harbor_accents.register(self)
         self.houses()
         self.traffic()
         self.vegetation()

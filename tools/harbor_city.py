@@ -137,6 +137,7 @@ def groups(xy):
 
 
 def _land_chunk(lot,faces,points,uv,normals,tags,indices,edges):
+    import harbor_coast
     # Keep every drawn face and its smoothed corner normal. Only the
     # perimeter of a bite receives a vertical edge down to the tidal bed.
     for k in np.unique(tags[indices]):
@@ -161,13 +162,16 @@ def _land_chunk(lot,faces,points,uv,normals,tags,indices,edges):
     good=np.linalg.norm(np.cross(pair[:,1]-pair[:,0],pair[:,2]-pair[:,0]),axis=1)>.003
     good&=abs(np.linalg.det(np.diff(tx.astype(np.float16).astype(float),axis=1)))>1e-12
     if good.any():
-        lot.add("HarborRock",(pair[good],tx[good],normals[good]))
+        tx=harbor_coast.town("HarborRock",tx,np.full(len(a),2))
+        lot.add("HarborTown",(pair[good],tx[good],normals[good]))
 
 
 def cut_ground(lots_by_key,prepared):
+    import harbor_coast
     points,faces,tags,uv,normals,water=prepared
     centres=points[faces,:2].mean(1)
     working=np.flatnonzero(~water & (np.max(abs(centres),axis=1)<=ground.PLAY))
+    tags,uv=harbor_coast.land(points,faces,tags,uv,working,PITCH)
     size=np.array([kit.SIZE[k] for k in tags])
     uv=uv*(1.,-1.)/size[:,None,None]
     uv-=np.floor(uv.mean(1))[:,None,:]
@@ -188,12 +192,14 @@ def cut_ground(lots_by_key,prepared):
     bed=kit.Model("MapReliefTidalBed")
     bed.phase=kit.V(0.,0.)
     edge=ground.PLAY+840.
-    bed.face("HarborWater",[(-edge,-edge,BED),(edge,-edge,BED),(edge,edge,BED),(-edge,edge,BED)],
-             [(0.,0.),(16.,0.),(16.,16.),(0.,16.)])
+    from types import SimpleNamespace
+    corners=np.asarray([(-edge,-edge,BED),(edge,-edge,BED),(edge,edge,BED),(-edge,edge,BED)])
+    bed.face("HarborWater",corners,ground._uv(SimpleNamespace(stage="Relief",points=corners),0))
     return bed
 
 
 def cut_roads(lots_by_key,models):
+    import harbor_coast
     rim=defaultdict(list)
     for m in models:
         for k,arr in m.tris():
@@ -203,12 +209,17 @@ def cut_roads(lots_by_key,models):
             extent=[len(a)-2 for a,_,_ in batches]
             xy=np.repeat(xy,extent,axis=0)
             assert len(xy)==len(arr[0])
+            # Surface tiling follows Commonwealth dimensions on both maps.
+            # Fitting long street faces into an atlas slot would stretch them.
+            real_surface=k in ground.STREET_PITCH or k in ("HarborAsphalt","HarborPaving")
+            town=None if real_surface else harbor_coast.town(k,arr[1],extent)
             for key,rows in groups(xy):
-                piece=tuple(a[rows] for a in arr)
                 if key is None:
-                    rim[k].append(piece)
+                    rim[k].append(tuple(a[rows] for a in arr))
+                elif real_surface or harbor_coast.keep_repeat(m.name,k,arr[1][rows],arr[2][rows]):
+                    lots_by_key[(0,*key)].add(k,tuple(a[rows] for a in arr))
                 else:
-                    lots_by_key[(0,*key)].add(k,piece)
+                    lots_by_key[(0,*key)].add("HarborTown",(arr[0][rows],town[rows],arr[2][rows]))
     if rim:
         yield Packed("MapReliefRim",chunks(rim))
 

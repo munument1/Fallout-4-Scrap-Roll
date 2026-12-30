@@ -19,8 +19,8 @@ EXTRA = {"Enamel": ("Amber","Port","Mint","Vermilion"),
 TILES = {name: (2*(n%3)+i%2, 2*(n//3)+i//2)
          for n, row in enumerate(SHEETS.values()) for i, name in enumerate(row)}
 TILES.update({name: (6+i%2,2*n+i//2) for n,row in enumerate(EXTRA.values()) for i,name in enumerate(row)})
-REPEAT = ("Water", "Sand", "Scrub", "Rock", "Dirt", "Paving", "Asphalt",
-          "Concrete", "Rust", "Wood", "Steel", "White", "Shoal")
+REPEAT = ("Sand", "Scrub", "Rock", "Dirt", "Paving", "Asphalt",
+          "Concrete", "Rust", "Wood", "Steel", "White")
 
 
 def color_atlas(size=256, extra=False):
@@ -87,8 +87,76 @@ def add_regions(report):
                 print(f'{k:<18}  512 x  512 | D/N/S OK', flush=True)
 
 
+def add_estuary(report):
+    """Register the two sea materials separately from the small prop atlas."""
+    from materials import verify_dds, material_files
+    dims=(1024,1024)
+    for i,channel in enumerate("dns"):
+        src=ART/("Estuary"+("","Normal","Specular")[i]+".png")
+        rel=src.relative_to(ROOT).as_posix()
+        with Image.open(src) as im:
+            assert im.width==2*im.height
+            report["sources"][rel]={"sha256":sha(src),"size":list(im.size),
+                                     "trace":"art/harbor/prompts.json"}
+            for j,k in enumerate(("HarborWater","HarborShoal")):
+                slot=report["materials"].setdefault(k,{"maps":{}})
+                slot["crop"]=[j,0]
+                n=im.height
+                window=(j*n+14,14,(j+1)*n-14,n-14)
+                texture=seamless(im.crop(window).convert("RGB").resize(dims,Image.Resampling.LANCZOS))
+                path=maps(k)[i]
+                fmt=71 if i==0 else 83
+                file=put(DATA/"Textures"/path,dds(texture,fmt))
+                slot["maps"][channel]={"source":rel,"file":path,"window":window,
+                                        **verify_dds(file,dims,fmt)}
+                if i==2:
+                    slot["bgsm"]=sha(put(DATA/"Materials"/MOD/(k+".bgsm"),bgsm(k)))
+                    assert material_files(k)==maps(k)
+                    print(f'{k:<18} 1024 x 1024 | D/N/S OK',flush=True)
+
+
+STREETBED = ("TarSeal", "Flagstone", "Herringbone", "Footing")
+
+
+def add_streetbed(report):
+    """Pack the three registered ground scans without resynthesizing either response."""
+    from materials import verify_dds, material_files
+    dims = (512,512)
+    extent = None
+    for i, (channel, suffix) in enumerate(zip("dns", ("", "Normal", "Specular"))):
+        src = ART/("Streetbed"+suffix+".png")
+        rel = src.relative_to(ROOT).as_posix()
+        with Image.open(src) as im:
+            assert im.width == im.height and im.width >= 1024
+            if extent is None:
+                extent = im.size
+            assert im.size == extent, "Ground response must share color registration"
+            report["sources"][rel] = {"sha256":sha(src),"size":list(im.size),
+                                      "trace":"art/harbor/prompts.json"}
+            edge = im.width//2
+            for n, tile in enumerate(STREETBED):
+                k = "Harbor"+tile
+                x, y = n%2, n//2
+                # Keep the old slab joints. Cut a narrow inset only to avoid
+                # picking up a neighboring quadrant in the first mip levels.
+                crop = (x*edge+6, y*edge+6, (x+1)*edge-6, (y+1)*edge-6)
+                source = im.crop(crop).convert("RGB").resize(dims,Image.Resampling.LANCZOS)
+                slot = report["materials"].setdefault(k,{"maps":{}, "crop":[x,y]})
+                path = maps(k)[i]
+                fmt = 83 if i else 71
+                file = put(DATA/"Textures"/path, dds(seamless(source),fmt))
+                slot["maps"][channel] = {"source":rel,"file":path,"window":crop,
+                                         **verify_dds(file,dims,fmt)}
+                if i == 2:
+                    slot["bgsm"] = sha(put(DATA/"Materials"/MOD/(k+".bgsm"),bgsm(k)))
+                    assert material_files(k) == maps(k)
+                    print(f'{k:<18}  512 x  512 | D/N/S OK',flush=True)
+
+
 def add(report):
+    add_streetbed(report)
     add_regions(report)
+    add_estuary(report)
     from materials import verify_dds, material_files
     sources = {}
     for sheet in [*SHEETS, *EXTRA, "Normal", "Specular", "FacadesNormal", "FacadesSpecular"]:

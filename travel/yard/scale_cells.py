@@ -41,29 +41,33 @@ def atmosphere(space):
                      (144,158,180),(77,94,120),(121,144,165)]
         near,far,clip,maximum=30500.,63500.,72000.,.14
     else:
-        ambient,direct,fog=(97,108,117),(216,188,152),(122,166,191)
-        directional=[(109,119,139),(92,102,110),(99,113,125),(93,111,120),
-                     (127,144,163),(72,86,95),(104,122,141)]
-        near,far,clip,maximum=10100.,40300.,56000.,.66
+        ambient,direct,fog=(147,155,166),(215,196,172),(141,166,188)
+        directional=[(150,155,167),(133,142,158),(152,161,177),(146,155,171),
+                     (187,196,207),(102,104,109),(149,161,177)]
+        near,far,clip,maximum=5600.,21000.,53000.,.91
     b=rgb(*ambient)+rgb(*direct)+rgb(*fog)
-    b+=P("<ffIIfff",near,far,315,48,.74,clip,1.)
+    b+=P("<ffIIfff",near,far,315,48 if space else 65,.74,clip,1.)
     b+=b"".join(rgb(*c) for c in directional)
-    b+=P("<f",1.)+rgb(*(fog if space else (183,202,214)))+P("<fffIff",maximum,near,far,0,0.,far)
-    b+=rgb(*fog)+rgb(*(fog if space else (176,197,217)))+P("<7f",1.,1.,1.,1.,1.,0.,far)
+    b+=P("<f",1.)+rgb(*(fog if space else (150,172,192)))+P("<fffIff",maximum,near,far,0,0.,far)
+    b+=rgb(*fog)+rgb(*(fog if space else (158,178,194)))+P("<7f",1.,1.,1.,1.,1.,0.,far)
     assert len(b)==len(lighting())
     return b
 
-def deck():
-    # Native support geometry is below our visible map. There is no Havok
-    # payload in the custom art and only the independent perimeter is solid.
+# Keep the third-person focus and landing point above the native architecture.
+# Only the invisible support and perimeter move. The scenery, pickup origins,
+# visible floor, and ball share the original world-space datum.
+FOCUS = {"City": 768., "Relief": 576., "Earth": 0.}
+
+
+def deck(lift=0.):
     for p in pieces():
         if p.base==GROUND:
             yield p
         elif p.base==BOX:
             if p.z<0:
-                yield p
+                yield Piece(p.base,p.x,p.y,p.z+lift,dimensions=p.dimensions)
             else:
-                yield Piece(p.base,p.x,p.y,2000.,dimensions=(*p.dimensions[:2],5000.))
+                yield Piece(p.base,p.x,p.y,2000.+lift,dimensions=(*p.dimensions[:2],5000.))
 
 def check_box(box,mesh):
     assert isinstance(box,(list,tuple)) and len(box)==6, mesh
@@ -238,15 +242,17 @@ def build_maps(standalone,data=None):
     for local,name,title,entries in MAPS:
         cell=LOAD+local
         space=name=='Earth'
+        lift=FOCUS[name]
         body=sub("EDID",Z("ScrapRoll"+name+"01"))+sub("FULL",Z(title))
-        body+=sub("DATA",P("<H",0x0001 if space else 0x1181))
+        # Keep the open sky but light the models using the course itself.
+        body+=sub("DATA",P("<H",0x0001 if space else 0x0081))
         body+=sub("XCLL",atmosphere(space))+sub("XCLW",P("<f",0.))+sub("XCIM",U(IMAGE))
         if not space:body+=sub("XCCM",U(SKY))
         persistent=[]
         for i,(x,y,angle) in enumerate(entries):
-            persistent.append(placed(cell+i+1,Piece(XMARK,x,y,8,math.radians(angle)),"ScrapRoll"+name+"Entry"+str(i)))
-        persistent.append(placed(cell+4,Piece(COCMARK,*entries[0][:2],8),"ScrapRoll"+name+"COC"))
-        layout=list(deck())
+            persistent.append(placed(cell+i+1,Piece(XMARK,x,y,8+lift,math.radians(angle)),"ScrapRoll"+name+"Entry"+str(i)))
+        persistent.append(placed(cell+4,Piece(COCMARK,*entries[0][:2],8+lift),"ScrapRoll"+name+"COC"))
+        layout=list(deck(lift))
         scenery=0
         lots={}
         paired={}
@@ -369,10 +375,11 @@ def verify_maps(content,data=None):
         persistent=path+((6,cid),(8,cid))
         temporary=path+((6,cid),(9,cid))
         space=name=='Earth'
+        lift=FOCUS[name]
         coc="ScrapRoll"+name+"01"
         lighting_data=atmosphere(space)
         assert len(lighting_data)==136
-        details=[(b"EDID",Z(coc)),(b"FULL",Z(title)),(b"DATA",P("<H",1 if space else 0x1181)),
+        details=[(b"EDID",Z(coc)),(b"FULL",Z(title)),(b"DATA",P("<H",1 if space else 0x0081)),
                  (b"XCLL",lighting_data),(b"XCLW",P("<f",0.)),(b"XCIM",U(IMAGE))]
         if not space:details.append((b"XCCM",U(SKY)))
         expect(cid,b"CELL",path,details)
@@ -380,15 +387,15 @@ def verify_maps(content,data=None):
             assert max(abs(x),abs(y))<=9500
             expect(cid+1+i,b"REFR",persistent,[
                 (b"EDID",Z("ScrapRoll"+name+"Entry"+str(i))),(b"NAME",U(XMARK)),
-                (b"DATA",P("<6f",x,y,8,0.,0.,math.radians(degrees)%math.tau))],0x400)
+                (b"DATA",P("<6f",x,y,8+lift,0.,0.,math.radians(degrees)%math.tau))],0x400)
         expect(cid+4,b"REFR",persistent,[
             (b"EDID",Z("ScrapRoll"+name+"COC")),(b"NAME",U(COCMARK)),
-            (b"DATA",P("<6f",*entries[0][:2],8,0.,0.,0.))],0x400)
+            (b"DATA",P("<6f",*entries[0][:2],8+lift,0.,0.,0.))],0x400)
 
         # Floors and support / perimeter boxes always retain their temp slots.
         floors=set()
         boxes=[]
-        deck_pieces=list(deck())
+        deck_pieces=list(deck(lift))
         for i,p in enumerate(deck_pieces):
             parts=[(b"NAME",U(p.base))]
             if p.base==GROUND:
@@ -398,7 +405,7 @@ def verify_maps(content,data=None):
             else:
                 assert p.base==BOX and p.scale==1 and p.yaw==0
                 parts.append((b"XPRM",P("<7fI",*p.dimensions,1.,.8,.1,.3,1)))
-                boxes.append((p.x,p.y,p.z,*p.dimensions))
+                boxes.append((p.x,p.y,p.z-lift,*p.dimensions))
             parts.append((b"DATA",P("<6f",p.x,p.y,p.z,0.,0.,p.yaw)))
             expect(cid+16+i,b"REFR",temporary,parts)
         assert len(deck_pieces)==402 and len(boxes)==41
@@ -472,7 +479,7 @@ def verify_maps(content,data=None):
             placement.extend([(b"NAME",U(fid)),(b"DATA",P("<6f",*xyz,0.,0.,0.))])
             expect(rid,b"REFR",parent,placement,flags)
         result[name]=dict(cell=f"{local:06X}",coc=coc,entries=entries,original_meshes=meshes,
-                          units_per_slab=1536,collision_markers=len(boxes),
+                          units_per_slab=1536,collision_markers=len(boxes),focus_height=lift,
                           entrance_gates_m=data["stages"][name]["diameter_m"])
         if expanded and name in LOT_LIST:
             indices=sorted(lots)

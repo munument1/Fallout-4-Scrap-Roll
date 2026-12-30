@@ -100,6 +100,21 @@ Use case: precise-object-edit. Input is an original full-bleed square game textu
 
 ## Harbor streets, terrain and facades
 
-The 16 PNGs in [harbor](harbor/) were generated with OpenAI ImageGen for this project. [Generation records](harbor/prompts.json) include the prompt and SHA-256 digest for every sheet. The city color atlas uses Masonry, Tower, Coast, Paving, Industry, Wharf, Enamel and Vacant. Normal and Specular cover the first six sheets. FacadesNormal and FacadesSpecular supply the two right-hand columns. Upland and Lowland match TerrainNormal and TerrainSpecular by quadrant.
+The 22 PNGs in [harbor](harbor/) were generated with OpenAI ImageGen for this project. [Generation records](harbor/prompts.json) include the prompt and SHA-256 digest for every sheet. The city color atlas uses Masonry, Tower, Coast, Paving, Industry, Wharf, Enamel and Vacant. Normal and Specular cover the first six sheets. FacadesNormal and FacadesSpecular supply the two right-hand columns. Upland and Lowland match TerrainNormal and TerrainSpecular by quadrant. Estuary, EstuaryNormal and EstuarySpecular supply the two water surfaces after comparison with the game at Walden Pond.
+
+Streetbed supplies tar repairs, concrete sidewalk slabs, herringbone brick paving and broken foundations. ImageGen produced StreetbedNormal and StreetbedSpecular from the same color sheet. All three maps use matching quadrant boundaries and crops. Road fragments, sidewalk survey markers and the dominant native landscape category select the surfaces. Both Boston maps retain their separate terrain and shoreline samples.
+
+### Ground scale
+
+A Commonwealth yardstick stays the same in both cells. We project horizontal terrain and pavement UVs from the original east and north coordinates. City compresses each horizontal distance by 71/256 and Relief by 26/256. For example, a 539-unit coupe becomes 149.49 and 54.74 board units. The sidewalk has about six divisions in a 384-unit span. Each nominal 64-unit division takes up the same fraction of the car length in both views.
+
+| Surface | Native units per repeat | City units | Relief units |
+| --- | ---: | ---: | ---: |
+| Repaired asphalt | 640 | 177.50 | 65.00 |
+| Slab sidewalk | 384 | 106.50 | 39.00 |
+| Herringbone paving | 96 | 26.625 | 9.75 |
+| Broken foundations | 768 | 213.00 | 78.00 |
+
+These periods are design choices based on the measured kit grid. The two board scales use the same native phase. The checks in `test/test_ground_scale.py` measure UVs from the finished model files. The heights of the hills are compressed separately for play.
 
 The compiler crops registered swatches, resizes and packs the color and response channels, prepares tiled borders and creates mip chains. The two Boston courses also use installed material links. Their geometry generators read numeric placements, elevations, bounds and path metadata from the local Fallout 4 installation. The map plugin references installed meshes by filename. The terrain material files refer to landscape textures and terrain atlas names, with newly authored tangent-space response maps on the latter. The public source and mod archives omit game and web-viewer assets. Run the game with its original archives available.
