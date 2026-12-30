@@ -58,3 +58,11 @@
 - Reproduced a stalled accelerator in an earlier live trial. A late release could survive the end of a hold and consume every later press. Updated the input handler to expire unmatched releases and keep at most one possible out-of-order tap per key. Thirteen offline compiled input and movement checks passed.
 - Completed a single Free Play session starting at 24 m in Boston Streets. The driver used steering keys and adjusted the camera between maps. All growth came from contacts. After three turns and two automatic map transfers the 165th pickup was Boston. The result showed 29.46 km and the game returned to the main menu. This run covered tiers 18 through 30.
 - Checked 59 additional in-game views of the two Boston maps. A separate look at the rolling ball showed that small attached buildings can blend into the highly patterned surface. Improving their legibility is the next task.
+
+### Building and terrain courses in three worlds
+
+- Replaced direct entry to giant maps with seven starting sizes from 18 cm to 2.90 m. Keep the pilot small throughout the run. Use F8 to travel with the current score and independent progress for each world.
+- Added the building and terrain courses for Far Harbor and Nuka-World. Use the game's named region boundaries and exterior subblocks to group terrain. Resolve measurements from a local installation during the build. The generated lot table now stays in the local build.
+- Every building group has to score before its region opens. Boston has 963 lots and 160 regions, Far Harbor has 239 and 51, and Nuka-World has 267 and 34. Only the Commonwealth gates Earth. A direction and distance help find the last group.
+- Kept the small core orange. At 9 m and above, choose among 41 measured covers with raised surface detail. Each includes 116 embedded pieces alongside the separate mounted pickups. Enabled shadow reception for the custom building atlas.
+- In a compiled Papyrus regression with simulated engine calls, all 1,714 groups and 13 Earth targets scored once. Enter restored every group on replay. A physical game run is in progress. The earlier shortcut to 24 m mentioned above is no longer in the menu.

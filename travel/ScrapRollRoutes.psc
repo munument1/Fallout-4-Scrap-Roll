@@ -309,6 +309,14 @@ Int Function MapCell(Int level) Global
         Return 0x1300
     ElseIf level == 3
         Return 0x1600
+    ElseIf level == 4
+        Return 0x3001
+    ElseIf level == 5
+        Return 0x3301
+    ElseIf level == 6
+        Return 0x3601
+    ElseIf level == 7
+        Return 0x3901
     EndIf
     Return 0
 EndFunction
@@ -324,7 +332,7 @@ EndFunction
 
 Bool Function ToMap(Int level, Int entry) Global
     Int targetId = MapCell(level)
-    If targetId == 0 || entry < 0 || entry > 2 || (level == 3 && entry > 0)
+    If targetId == 0 || entry < 0 || entry > 2 || (level >= 3 && entry > 0)
         Return false
     EndIf
     Return MovePlayer(targetId+1+entry,0x34,0,targetId,3,true,0.0,0.0,0.0,-1.0)

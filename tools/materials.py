@@ -3,6 +3,7 @@ from kit import *
 import os
 
 SOURCES={
+    "shell/scales": ["Roofline", "CityBlocks", "HarborFront", "Coastline"],
     "roll": ["Orange", "Ivory", "Visor", "Flare"],
     "gym": ["Enamel", None, "Tread", "Steel"],
     "../american-roads/src/art/new_site": ["Gold", "Asphalt", "Concrete", None],
@@ -100,8 +101,9 @@ def build():
                     assert w==h
                     x=(i%2)*w//2
                     y=(i//2)*h//2
-                    crop=(x+7,y+7,x+w//2-7,y+h//2-7)
-                    dims=(512,512)
+                    margin=0 if stem=="shell/scales" else 7
+                    crop=(x+margin,y+margin,x+w//2-margin,y+h//2-margin)
+                    dims=(1024,1024) if stem=="shell/scales" else (512,512)
                 slot=report['materials'].setdefault(k,{"crop":crop,"maps":{}})
                 im=seamless(original.crop(crop).resize(dims,Image.Resampling.LANCZOS))
                 fmt=71 if index==0 else 83

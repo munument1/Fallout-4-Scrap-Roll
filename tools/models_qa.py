@@ -54,7 +54,7 @@ def decode(name):
         stride=32 if colorized else 28
         assert colorized or descriptor==((0x41b<<44)|0x650407)
         assert struct.unpack_from('<iii',b,88)==(-1,j+1,-1)
-        assert struct.unpack_from("<II",shader,16)==(0x80400201,0x21 if colorized else 1)
+        assert struct.unpack_from("<II",shader,16)==(0x80400301 if k=="HarborTown" else 0x80400201,0x21 if colorized else 1)
         if colorized:
             assert k.startswith(("Harbor","GameLand")) and k!="HarborWater"
         p=4
@@ -90,7 +90,10 @@ def check(name):
     path=DATA/'Meshes'/MOD/(name+'.nif')
     source=GENERATORS[name]()
     assert source.compile()==path.read_bytes(), f"{name} does not match the model generator"
-    authored={k:len(p) for k,(p,_,_) in source.tris()}
+    authored={}
+    for k,(p,_,_) in source.tris():
+        authored[k]=authored.get(k,0)+len(p)
+    draws=0
     stats={}
     xyz=[]
     for k,p,uv,n,u,v,t in decode(name):
@@ -105,7 +108,10 @@ def check(name):
         for q in (n,u,v):assert np.abs(np.linalg.norm(q,axis=1)-1.).max()<.011
         for a,b in [(n,u),(n,v),(u,v)]:assert np.abs((a*b).sum(axis=1)).max()<.015
         scale=np.sqrt(length/weights)
-        stats[k]=dict(authored=authored[k],serialized=len(t),vertices=len(p),min_normal_dot=round(float(winding.min()),4),
+        draws+=1
+        previous=stats.get(k,{})
+        stats[k]=dict(authored=authored[k],serialized=len(t)+previous.get('serialized',0),
+                      vertices=len(p)+previous.get('vertices',0),min_normal_dot=min(previous.get('min_normal_dot',1.),round(float(winding.min()),4)),
                       units_per_uv_p10_median_p90=np.round(np.percentile(scale,[10,50,90]),2).tolist())
     a=np.concatenate(xyz)
     radius=float(np.linalg.norm(a,axis=1).max())
@@ -115,12 +121,12 @@ def check(name):
     if name in ('Road','Rubble','Worker','WorkerB','Lift','Walker','Skyline','Roach','Mole','Car','House','Tower','Lamp'):assert abs(bottom[2])<.01
     source_count=sum(authored.values())
     final_count=sum(r['serialized'] for r in stats.values())
-    print(f"{name:<10} {source_count:5d} authored {final_count:5d} serialized {len(stats)} draws | {np.round(top-bottom,2)}",flush=True)
+    print(f"{name:<10} {source_count:5d} authored {final_count:5d} serialized {draws} draws | {np.round(top-bottom,2)}",flush=True)
     if source_count!=final_count:print("   Filtered",[(k,q['authored']-q['serialized']) for k,q in stats.items() if q['authored']!=q['serialized']])
     return dict(file='Meshes/'+MOD+'/'+name+'.nif',sha256=sha(path),size_bytes=path.stat().st_size,
                 bounds=np.round([bottom,top],3).tolist(),dimensions=np.round(top-bottom,3).tolist(),
                 max_radius_from_origin=round(radius,4),authored=source_count,triangles=final_count,
-                draws=len(stats),materials=stats)
+                draws=draws,materials=stats)
 
 def helmet_coverage():
     """The green front is a continuous folded surface behind the existing face."""

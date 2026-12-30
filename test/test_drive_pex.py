@@ -332,11 +332,11 @@ class DriveTests(unittest.TestCase):
                         self.assertAlmostEqual(move[2], c.radius+.6, places=4)
 
     def test_deck_motion_clamps_xy_without_lifting_the_ball(self):
-        for stage, deck in ((1, 768.), (2, 576.)):
-            c = Course(stage, deck, y=12155.)
-            c.position = (0., 12155., deck-12.)
+        for stage,deck,limit in ((1,768.,17640.),(2,576.,12180.),(1,576.,12180.)):
+            c = Course(stage, deck, y=limit-25.)
+            c.position = (0., limit-25., deck-12.)
             c.driver.drive([.05]*14, {0: "W"})
-            self.assertEqual(c.position, (0., 12180., deck))
+            self.assertEqual(c.position, (0., limit, deck))
             self.assertTrue(all(move[2] == deck and 0 < move[6] <= 1480 for move in c.driver.actor_moves))
             self.assertAlmostEqual(c.sample[2], c.radius+.6, places=4)
 

@@ -56,10 +56,10 @@ def bgsm(k):
     q=bytearray(128);struct.pack_into('<f',q,2,2.)
     struct.pack_into('<fB12f',q,11,.30,1,1.,1.,1.,.9 if k=='Visor' else .77 if k=='Steel' else .55,1.,5.,*[-1.]*6)
     q[64]=1;struct.pack_into('<f',q,71,1.)
-    q[80]=1;struct.pack_into('<3f',q,87,*([128/255]*3));struct.pack_into('<f',q,123,128/255)
+    q[78]=int(k=="HarborTown");q[80]=1;struct.pack_into('<3f',q,87,*([128/255]*3));struct.pack_into('<f',q,123,128/255)
     return bytes(b+q)
-def shader(mat,empty,ts,tinted=False):
-    return P('<IIIiII4fi',0,mat,0,-1,0x80400201,0x21 if tinted else 1,0,0,1,1,ts)+P('<4fII',0,0,0,1,empty,3)+P('<18f',1,0,1,1,1,1,.45,0,3.402823466e38,0,128/255,5,*([-1]*6))
+def shader(mat,empty,ts,tinted=False,receive=False):
+    return P('<IIIiII4fi',0,mat,0,-1,0x80400301 if receive else 0x80400201,0x21 if tinted else 1,0,0,1,1,ts)+P('<4fII',0,0,0,1,empty,3)+P('<18f',1,0,1,1,1,1,.45,0,3.402823466e38,0,128/255,5,*([-1]*6))
 def textures(k):
     names=['']*10
     for j,n in zip((0,1,7),maps(k)):names[j]='Textures\\'+n.replace('/','\\')
@@ -171,7 +171,7 @@ class Model:
             if m[2].shape[-1]==6 and np.all(m[2][:,:,3:]==1.):
                 m=(m[0],m[1],m[2][:,:,:3])
             add('BSTriShape',geometry.loops(*m,key,q+1,full=True))
-            add('BSLightingShaderProperty',shader(idx(f'Materials\\{MOD}\\{k}.bgsm'),1,q+2,m[2].shape[-1]==6))
+            add('BSLightingShaderProperty',shader(idx(f'Materials\\{MOD}\\{k}.bgsm'),1,q+2,m[2].shape[-1]==6,k=="HarborTown"))
             add('BSShaderTextureSet',textures(k))
         blocks[0]=node(0,-1,kids,extra)
         n=object.__new__(nif.Nif);n.head=b'Gamebryo File Format, Version 20.2.0.7\n'

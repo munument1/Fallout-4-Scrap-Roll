@@ -150,15 +150,19 @@ Event OnTimer(Int id)
                 py = intendedY+Math.Cos(aim)*stride
                 moving -= 1
                 If k[11] > 0.0
-                    If px > 12180.0
-                        px = 12180.0
-                    ElseIf px < -12180.0
-                        px = -12180.0
+                    Float edge = 12180.0
+                    If deck > 680.0
+                        edge = 17640.0
                     EndIf
-                    If py > 12180.0
-                        py = 12180.0
-                    ElseIf py < -12180.0
-                        py = -12180.0
+                    If px > edge
+                        px = edge
+                    ElseIf px < -edge
+                        px = -edge
+                    EndIf
+                    If py > edge
+                        py = edge
+                    ElseIf py < -edge
+                        py = -edge
                     EndIf
                 EndIf
                 If enabled && seq == revision && k[1] > 0.0

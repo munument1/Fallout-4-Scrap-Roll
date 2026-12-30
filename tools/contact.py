@@ -5,13 +5,13 @@ SKINS={"Core":16., "CoreLarge":64., "Salvage":64., "Furniture":64., "District":1
 # Mesh forward axis, fraction of core radius buried up to the pivot, maximum exposed fraction.
 # Slot zero is slightly ahead and up. The remaining sockets visit both hemispheres.
 MOUNTS=(
-    ((0,0,1),15.15/16,.34),  # regular short clutter
-    ((0,0,1),.42,.68),       # trunk or a long tool, pivot near its bottom
-    ((0,1,0),.84,.65),       # stick centered on +Y
-    ((0,-1,0),.84,.65),
-    ((-1,0,0),.42,.71),      # one-ended -X fishing rod
-    ((0,-.695,-.719),.84,.69), # diagonal broom
-    ((0,0,1),.84,.65),       # long but vertically centered
+    ((0,0,1),15.8/16,.34),  # regular short clutter
+    ((0,0,1),.64,.68),       # trunk or a long tool, pivot near its bottom
+    ((0,1,0),.92,.65),       # stick centered on +Y
+    ((0,-1,0),.92,.65),
+    ((-1,0,0),.64,.71),      # one-ended -X fishing rod
+    ((0,-.695,-.719),.90,.69), # diagonal broom
+    ((0,0,1),.92,.65),       # long but vertically centered
     ((0,0,1),1.,.45),        # map plate must clear the giant shell along its coastline
 )
 def mount_name(i,j):

@@ -36,22 +36,26 @@ SOURCE = {
     "travel/arcade_targets.json", "travel/regions.json", "travel/regions.example.json", "travel/ScrapRollTravel.psc", "travel/ScrapRollArcade.psc.in",
     "travel/ScrapRollRoutes.psc.in", "travel/ScrapRollRoutes.psc", "travel/yard/build_yard.py",
     "travel/yard/inspect_yard.py", "travel/yard/scale_cells.py", "art/bark_s.png",
-    "art/harbor/prompts.json",
+    "art/harbor/prompts.json", "art/shell/prompts.json",
+    *(f"art/shell/{k}_h.png" for k in ("junk","yard","block","scales")),
+    *(f"art/shell/scales_{k}.png" for k in "dns"),
     *(f"art/harbor/{a}.png" for a in ("Masonry","Tower","Coast","Paving","Industry","Wharf",
         "Enamel","Vacant","Upland","Lowland","Normal","Specular","FacadesNormal","FacadesSpecular",
         "TerrainNormal","TerrainSpecular","Estuary","EstuaryNormal","EstuarySpecular",
         "Streetbed","StreetbedNormal","StreetbedSpecular",
         "Outcrop","OutcropNormal","OutcropSpecular")),
     *(f"art/{a}_{k}.png" for a in ("block", "green", "gym", "junk", "roll", "yard") for k in "dns"),
-    *(f"papyrus/ScrapRoll{a}.psc" for a in ("Run", "Data", "Drive", "Motion", "Hud", "Labels", "Lod", "Lots")),
+    *(f"papyrus/ScrapRoll{a}.psc" for a in ("Run", "Data", "Drive", "Motion", "Hud", "Labels", "Lod")),
     *(f"travel/{a}.py" for a in ("build", "build_arcade", "build_routes", "routes", "survey", "verify_routes")),
     *(f"tools/harbor_{a}.py" for a in ("accents","blend","blocks","buildings","city","coast","ground","landmarks","lots",
-        "materials","mesh","native","roads","skin","towers","traffic","woods")),
-    *(f"tools/{a}.py" for a in ("commonwealth_terrain","commonwealth_survey","lot_titles","arcade", "ba2", "board_city", "board_relief", "board_earth", "boards", "boston_scale", "districts", "street_tiles", "terrain_tiles", "districts_qa", "hatstand", "catalog", "esm", "geometry", "kit", "materials", "models",
+        "materials","mesh","native","pin_detail","pin_relief","roads","skin","towers","traffic","woods")),
+    *(f"tools/{a}.py" for a in ("pile","shell_objects","shell_streets","dlc_boards","dlc_terrain","dlc_landmarks","dlc_ground","world_zones",
+                                "commonwealth_terrain","commonwealth_survey","lot_titles","arcade", "ba2", "board_city", "board_relief", "board_earth", "boards", "boston_scale", "districts", "street_tiles", "terrain_tiles", "districts_qa", "hatstand", "catalog", "esm", "geometry", "kit", "materials", "models",
                                 "models_preview", "models_qa", "nif", "objects", "pap", "pex", "plain", "polar",
                                 "quiet", "regions", "release", "shutters", "source_bundle", "trees")),
-    *(f"test/{a}.py" for a in ("district_labels", "hud_units", "mechanics", "motion", "static_pickups", "test_catalog_cli", "test_release",
-                               "test_source_bundle", "test_regions", "test_harbor_catalog", "test_harbor_survey", "test_lod_tables", "test_lot_grid", "test_ground_scale", "test_ground_edges", "test_drive_pex", "ground_anchors", "ground_reference", "yard_lots", "verify_atlas")),
+    *(f"test/{a}.py" for a in ("test_dlc_terrain", "test_dlc_landmarks", "test_world_zones", "test_shell_streets", "test_shell_objects", "test_facade_shading",
+                               "district_labels", "hud_units", "mechanics", "motion", "static_pickups", "test_catalog_cli", "test_release",
+                               "test_source_bundle", "test_regions", "test_harbor_catalog", "test_harbor_survey", "test_lod_tables", "test_lot_grid", "test_ground_scale", "test_ground_edges", "test_pin_detail", "test_pin_relief", "test_pin_assets", "test_drive_pex", "ground_anchors", "ground_reference", "yard_lots", "verify_atlas")),
 }
 SHARED = {
     **{f"art/shared/{name}": "american-roads" for name in
@@ -134,6 +138,13 @@ def verify_inputs(files):
         require(item["file"]==name+".png" and item["prompt"] and
                 item["sha256"]==sha256(files["art/harbor/"+name+".png"]).hexdigest(),
                 f"Harbor provenance mismatch for {name}")
+    shell=json.loads(files["art/shell/prompts.json"])
+    require({r["file"] for r in shell}=={p.split("/")[-1] for p in files if p.startswith("art/shell/") and p.endswith(".png")} and len(shell)==7,"Incomplete shell art")
+    for row in shell:
+        path="art/shell/"+row["file"]
+        require(row["tool"]=="OpenAI ImageGen" and row["prompt"] and
+                (not row["input"] or "art/"+row["input"] in files) and
+                row["sha256"]==sha256(files[path]).hexdigest(),f"Wrong shell source {path}")
     prompts = json.loads(files["art/shared/prompts.json"])
     for kind in "dns":
         row = prompts[kind]

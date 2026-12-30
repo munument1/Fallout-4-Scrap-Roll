@@ -147,7 +147,7 @@ def surfaces(raw, origin, shades):
             assert name not in REPEATS and name not in {
                 "HarborWater","HarborPaving","HarborAsphalt",
                 "GameLandBrick","GameLandAsphalt"}
-            assert struct.unpack_from("<II",shader,16) == (0x80400201,0x21)
+            assert struct.unpack_from("<II",shader,16) == (0x80400301 if name=="HarborTown" else 0x80400201,0x21)
             tints = np.ndarray((nv,4), "u1", shape, 146, (stride,1))
             assert (tints[:,3] == 255).all() and tints[:,:3].min() > 0
             shades.append((name, nt, int(tints[:,:3].min()), int(tints[:,:3].max()),

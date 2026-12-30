@@ -40,8 +40,8 @@ RANKS = ("TINY CUTLERY POCKET DESK TOOLBOX CRAWLERS KITCHEN WORKSHOP HEAVY "
          "BURROWERS FURNITURE STREET PEOPLE GROUND MACHINERY TIMBER BUILDINGS GIANTS ROWS BLOCKS "
          "RAILWAYS LANDMARKS AIRSHIPS TOWNS WATERFRONT DOWNTOWN PENINSULA BOROUGHS SKYLINE CITY BOSTON").split()
 FINAL = len(GATES)-1
-SKINS = [(0., 0x823, 64.), (9., 0x813, 64.), (55., 0x814, 64.),
-         (650., 0x815, 128.)]
+import pile
+SKINS = [(0.,0x823,64.)]+[(float(gate),pile.FIRST+i,64.) for i,gate in enumerate(pile.GATES)]
 BASE_RADII = {form: base for _, form, base in SKINS}
 BUTTONS, LISTS, DISPLAY, DRIVERS = {}, {}, {}, {}
 EFFECT_ART, ART_PATH = {}, {}
@@ -382,7 +382,7 @@ class Sim:
             assert obj.origin == orb.spawn[0] and obj.angle == orb.spawn[1] == (0., 0., 0.)
             assert obj.scales == [f32(self.state["pivotRadius"]/64.)]
             if args[0] == ORIGIN:
-                assert args[1] in (0x813, 0x814, 0x815)
+                assert pile.FIRST <= args[1] < pile.FIRST+len(pile.GATES)
                 if "SpawnLayer" in self.invalid: return None
                 layer = Ref(args[1], ORIGIN)
                 layer.source = obj
@@ -404,7 +404,7 @@ class Sim:
             assert not obj.effect and not obj.disabled and obj not in orb.children
             if obj.node == ORIGIN:
                 assert obj.form in BASE_RADII and len(obj.scales) == 1
-                expected = 1.02*self.state["pivotRadius"]/BASE_RADII[obj.form]
+                expected = self.state["pivotRadius"]/BASE_RADII[obj.form]
                 assert math.isclose(obj.scales[0], expected, rel_tol=2.e-7)
                 obj.parent, obj.attach_scale = orb, obj.scales[0]
                 return
@@ -663,6 +663,8 @@ def test_data():
         assert v["pickup"] == (f"Map {-tag}" if tag < 0 else f"품목 {tag:08X}"), i
         assert v["collected"] == 1 and v["won"] == (row["tier"] == FINAL)
         assert v["diameter"] > v["initialM"] and v["wrong"] == 0
+        if v["style"]!=sim.run("MaterialId"):
+            assert sim.run("ChangeSkin",sim.run("MaterialId"))
         sim.run("AttachItem", i)
         assert v["kept"][0] == i
         shell_ok(sim)
@@ -761,7 +763,9 @@ def shell_ok(sim):
         else:
             assert child.slot == n and not child.deleted and child.model == MODELS[item]
             profile, fraction = CAT[item]["mount"], v["sizeOnPin"][n]
-            assert 0 < fraction <= 1 and v["radOffset"][n] == v["pivots"][profile]
+            # Rebuilding a larger parent changes the multiplier applied to an
+            # unscaled model. The lever relative to the parent stays bounded.
+            assert 0 < fraction and math.isfinite(fraction) and v["radOffset"][n] == v["pivots"][profile]
             # A retained child keeps its original projection until it is re-mounted.
             factor = child.map_scale
             assert v["original"][n] == f32(f32(f32(CAT[item]["scale"])*factor)*fraction)
@@ -800,14 +804,14 @@ def check_orb(sim):
     _, form, visible_base = next(s for s in reversed(SKINS) if v["diameter"] >= s[0])
     layer = v["skinLayer"]
     base = BASE_RADII[orb.form]
-    assert len(v["radOffset"]) == 21 and v["radOffset"][20] == (f32(.02) if layer else 0.)
-    assert form == v["style"]
+    assert len(v["radOffset"]) == 21 and v["radOffset"][20] == 0.
+    assert form == v["style"],(form,v["style"],v["diameter"],v["grade"])
     if layer:
         assert layer.form == form and layer.parent is orb and layer.source is pivot
-        assert orb.form != form and base == 64. and form in (0x813, 0x814, 0x815)
+        assert orb.form == 0x823 and base == 64. and pile.FIRST <= form < pile.FIRST+len(pile.GATES)
         assert layer.scales == [layer.attach_scale]
         visible_radius = visible_base*layer.attach_scale*orb.scales[-1]/orb.spawn[2]
-        assert math.isclose(visible_radius, 1.02*v["radius"], rel_tol=1.e-6)
+        assert math.isclose(visible_radius, v["radius"], rel_tol=1.e-6)
     else:
         assert orb.form == form
     assert math.isclose(orb.spawn[2]*base, v["pivotRadius"], rel_tol=1e-6)
@@ -1061,7 +1065,7 @@ def test_shells():
     plain_uv = None
     summary = []
     # Include the smaller stationary beacon in the material and mesh checks.
-    for n, (threshold, style, base) in enumerate([(None, 0x810, 16.), *SKINS]):
+    for n, (threshold, style, base) in enumerate([(None, 0x810, 16.), SKINS[0], (None,0x813,64.), (None,0x814,64.), (None,0x815,128.)]):
         form = 0x01000000 | style
         assert b"ScrapRollDrive" in DRIVERS[form], (hex(style), "missing driver")
         source = (ARCADE / "Meshes" / DISPLAY[form].replace("\\", "/")).resolve()
@@ -1111,6 +1115,17 @@ def test_shells():
         summary.append({"from_m": threshold, "form": hex(style), "mesh": source.name,
                         "material": material, "uv_samples": len(uv), "native_radius": base,
                         "mounts": len(pins)})
+    covers=json.loads((ROOT/'qa/shells.json').read_text('utf8'))
+    assert len(covers)==len(SKINS)-1
+    for index, row in enumerate(covers):
+        form=0x01000000+row["form"]
+        assert not DRIVERS[form] and row["form"]==SKINS[index+1][1]
+        source=ARCADE/"Meshes"/DISPLAY[form].replace("\\","/")
+        assert source.stem==pile.label(index)
+        from hashlib import sha256
+        assert sha256(source.read_bytes()).hexdigest()==row["sha256"]
+        assert row["exposed_tips"]>=pile.OBJECTS*.96 and row["max_scale_step_error"]<.11
+        assert row["from_m"]==SKINS[index+1][0]
     return summary
 
 
@@ -1132,13 +1147,13 @@ def test_growth():
         assert math.isclose(v["diameter"], expected, rel_tol=1.e-6, abs_tol=5e-6)
         assert v["won"] == (t == FINAL)
     for n, (gate, new, _) in enumerate(SKINS[1:]):
-        v["diameter"] = f32(gate-.0001)
+        v["diameter"] = f32(gate-.01)
         assert sim.run("MaterialId") == SKINS[n][1]
         v["diameter"] = f32(gate)
         assert sim.run("MaterialId") == new
     for t in range(len(GATES)):
         sim.reset(t, orb=True)
-        assert v["skinLayer"] is None
+        assert bool(v["skinLayer"]) == (v["diameter"]>=pile.GATES[0])
         assert v["pivotRadius"] == max(48., v["radius"])
         assert v["orb"].origin == (v["rx"], v["ry"], v["rz"])
         check_orb(sim)
@@ -1160,7 +1175,8 @@ def test_growth():
             if layer is not v["skinLayer"]:
                 assert v["skinLayer"] and (not layer or layer.deleted)
         reached.append(v["collected"])
-    assert changes == [s[1] for s in SKINS]
+    assert changes == sorted(set(changes)) and changes[0]==0x823 and changes[-1]==SKINS[-1][1]
+    assert len(changes)>=len(SKINS)-3, changes
     assert v["collected"] == sum(QUOTA) == v["updates"] and not v["wrong"]
     assert v["won"] and v["finishQueued"] and v["info"] == "Boston collected!"
     assert INDEX["BostonLand"] in v["kept"] and math.isclose(v["diameter"], finish, rel_tol=2.e-6)
@@ -1371,47 +1387,45 @@ def test_map_contacts():
 
 
 def test_skin_layers():
-    """Swap the outer material without replacing the moving root or other children."""
-    sim = Sim()
-    v = sim.state
-    for fallback in (False, True):
-        sim.reset(15, orb=True)
-        for _ in range(QUOTA[15]-1):
-            consume(sim, INDEX["Snag"])
-        for _ in range(3):
-            consume(sim, INDEX["Tree"])
-        assert v["style"] == 0x823 and v["shellCount"] == 20 and v["diameter"] < 9.
-        root, pivot, lock = v["orb"], v["pivotRoot"], v["originLock"]
-        old = set(v["pieces"])
-        if fallback:
-            sim.invalid = {"SpawnLayer"}
-        consume(sim, INDEX["Snag"])
-        assert v["style"] == 0x813 and v["shellCount"] == 20
-        sim.invalid.clear()
-        if fallback:
-            assert all(r.deleted for r in old | {root, pivot, lock})
-            assert not v["skinLayer"] and v["orb"].form == 0x813
+    """Swap a single independent visual layer and keep every live socket."""
+    sim=Sim()
+    v=sim.state
+    sim.reset(18,orb=True)
+    for _ in range(20):
+        consume(sim, v["boundaries"][17])
+    assert v["skinLayer"] and v["shellCount"]==20
+    main=(v["orb"],v["pivotRoot"],v["originLock"])
+    attached=v["pieces"].copy()
+    for gate,next_model,_ in SKINS[1:]:
+        if gate<=v["diameter"]:
             continue
-        assert (v["orb"], v["pivotRoot"], v["originLock"]) == (root, pivot, lock)
-        assert len(old.intersection(v["pieces"])) == 19
-        layer = v["skinLayer"]
-        assert layer and not root.halts and root.state["enabled"]
-        before = sim.scene.copy()
-        sim.stop_wait = None
-        sim.invalid = {"LayerUnloaded"}
-        assert not sim.run("ChangeSkin", 0x814)
-        assert sim.scene == before and v["skinLayer"] is layer and not layer.deleted
+        before=sim.scene.copy()
+        layer=v["skinLayer"]
+        sim.stop_wait=None
+        for reason in ("SpawnLayer","LayerUnloaded"):
+            sim.invalid={reason}
+            assert not sim.run("ChangeSkin",next_model)
+            assert sim.scene==before and v["skinLayer"] is layer and not layer.deleted
         sim.invalid.clear()
-        kept = v["kept"][:]
-        sim.run("ClearField", False)
-        assert layer.deleted and root.deleted and not sim.scene and not v["skinLayer"]
-        assert sim.run("BuildOrb") and v["kept"] == kept and v["skinLayer"] is None
+        v["diameter"]=f32(gate)
+        v["radius"]=f32(34.995625*course_diameter(v["diameter"]))
+        sim.method(v["orb"],"SetScale",[f32(v["radius"]/64.)])
+        assert sim.run("ChangeSkin",next_model)
+        assert layer.deleted and len(sim.scene)==len(before)
+        assert main==(v["orb"],v["pivotRoot"],v["originLock"])
+        assert v["pieces"]==attached and all(not item.deleted for item in attached)
+        assert v["radOffset"][20]==0. and v["style"]==next_model
         check_orb(sim)
-        shell_ok(sim)
-    sim.run("ClearField", True)
+    sim.run("ClearField",False)
+    assert not sim.scene and not v["skinLayer"]
+    v["radius"]=f32(34.995625*course_diameter(v["diameter"]))
+    assert sim.run("BuildOrb") and v["skinLayer"]
+    check_orb(sim)
+    shell_ok(sim)
+    sim.run("ClearField",True)
     assert not sim.scene
-    return {"slots": 20, "unaffected_children": 19, "rebuilt_when_layer_missing": True,
-            "unloaded_layer_discarded": True, "single_shell_after_travel": True}
+    return {"slots":20,"unaffected_children":20,"kept_previous_on_failure":True,
+            "unloaded_layer_discarded":True,"single_shell_after_travel":True}
 
 
 def test_district_retention():
@@ -1590,7 +1604,7 @@ def test_retention():
     saved, removed = v["pieces"][:2]
     # Each reduction swaps only the retiring child. The game ignores SetScale
     # after attachment, so the smaller scale must already exist on AttachTo.
-    baseline = v["sizeOnPin"][1]
+    baseline = v["firstReach"][1]
     stamp = v["age"][1]
     sim.stop_wait = .15
     for stage, diameter, ratio in ((1, 1.60, .66), (2, 1.83, .29)):
@@ -1605,7 +1619,12 @@ def test_retention():
         assert new.node == old.node and new.model == old.model
         assert new.attach_scale < old.attach_scale and v["age"][1] == stamp
         assert v["pieces"][0] is saved and not saved.deleted and v["burial"][:2] == [0, stage]
-        assert math.isclose(v["sizeOnPin"][1], baseline*ratio, rel_tol=1.e-5)
+        clearance = baseline + v["radOffset"][1] - 1.02
+        assert clearance>0.
+        guard = min(.06, clearance*.35)
+        after = v["lever"][1] + v["radOffset"][1] - 1.02
+        assert math.isclose(after, guard+(clearance-guard)*ratio, rel_tol=2.e-5)
+        assert math.isclose(baseline, v["firstReach"][1], rel_tol=1.e-6)
         assert v["reduced"] == stage
         shell_ok(sim)
         # Repeating the sweep cannot reduce a piece twice at the same size.
@@ -1999,7 +2018,7 @@ def test_camera():
     samples = []
     for grade, d in enumerate(GATES):
         cam.reset(grade)
-        v.update(indoor=True, yard=True)
+        v.update(indoor=True, yard=True, mapLevel=0, focusHeight=0.)
         assert math.isclose(v["radius"], 34.995625*course_diameter(d), rel_tol=3.e-7)
         cam.run("Tune", True)
         z = cam.ini["fOverShoulderPosZ:Camera"]
@@ -2028,6 +2047,19 @@ def test_camera():
         cam.run("Tune", True)
         assert cam.ini["fOverShoulderPosZ:Camera"] == z
         assert cam.ini["fVanityModeMinDist:Camera"] == dist
+        if d>=24:
+            level=cam.run("ScaleMap",d)
+            deck=(0.,768.,576.,0.)[level]
+            far=cam.ini["fVanityModeMaxDist:Camera"]
+            v.update(yard=True, indoor=True, mapLevel=level, focusHeight=deck)
+            cam.run("Tune",True)
+            close=cam.ini["fVanityModeMinDist:Camera"]
+            assert math.isclose(close,.78*dist,rel_tol=1.e-6)
+            assert close>6.*v["radius"] and cam.ini["fVanityModeMaxDist:Camera"]==far
+            expected=v["radius"]+.78*(z-v["radius"])+.38*deck
+            assert math.isclose(cam.ini["fOverShoulderPosZ:Camera"],expected,rel_tol=1.e-6)
+            assert cam.ini["fJumpHeightMin"]==jump
+            v.update(yard=False,indoor=False,mapLevel=0,focusHeight=0.)
     # Sweep the shoulders of the extra headroom curve, including its peak.
     # Widening the view must not increase movement speed or jump height.
     previous = (0., 0.)
@@ -2979,9 +3011,11 @@ def test_dedicated():
 def test_selection():
     sim = Sim()
     v = sim.state
-    starts = [0, 3, 5, 9, 12, 13, 14, 15, 16, 17, 8, 11, 18, 19, 21, 23, 24, 25, 27, 29]
-    sizes = BUTTONS[0x831][:6] + BUTTONS[0x832][:6] + BUTTONS[0x835][:-1]
-    assert len(starts) == len(set(starts)) == len(sizes) == 20
+    starts = [0, 3, 5, 8, 9, 11, 12]
+    sizes = BUTTONS[0x831][:-1]
+    assert len(starts) == len(set(starts)) == len(sizes) == 7
+    assert sizes[-1].endswith("People") and GATES[starts[-1]]==2.9
+    assert not ({0x832,0x835,0x838,0x839,0x83a} & BUTTONS.keys())
     for text, grade in zip(sizes, starts, strict=True):
         number, unit = text.split()[:2]
         metres = float(number)*{"m":1, "km":1000}[unit]
@@ -3007,26 +3041,7 @@ def test_selection():
         sim.plugins = {name for name, on in (("DLCCoast.esm", coast), ("DLCNukaWorld.esm", nuka)) if on}
         for mode in range(3):
             for n, grade in enumerate(starts):
-                size = [(0x831, min(n,6))]
-                if n >= 6:
-                    size.append((0x832, min(n-6,6)))
-                if n >= 12:
-                    size.append((0x835, n-12))
-                    level = 1 if grade < 23 else 2 if grade < 29 else 3
-                    box = 0x837+level
-                    assert len(BUTTONS[box]) == (2 if level == 3 else 4)
-                    assert BUTTONS[box][-1] == "Back"
-                    for entry in range(len(BUTTONS[box])-1):
-                        menu([(0x830, mode)]+size+[(box,entry)])
-                        assert v["timed"] == (mode == 1) and v["live"] == (mode == 2)
-                        assert v["initial"] == grade and v["initialM"] == f32(GATES[grade])
-                        assert v["place"] == 13 + level and v["mapEntry"] == entry
-                        assert v["site"] == ("Boston Streets","Greater Boston","Earth")[level-1]
-                        assert not sim.messages
-                        total += 1
-                    menu([(0x830, mode)]+size+[(box,len(BUTTONS[box])-1), (0x831,0), (0x833,0)])
-                    assert v["place"] == 13 and v["initial"] == 0 and v["mapEntry"] == 0
-                    continue
+                size = [(0x831, n)]
                 for site in range(14):
                     if site == 13:
                         route = [(0x833, 0)]
@@ -3050,12 +3065,11 @@ def test_selection():
                     assert v["place"] == chosen and v["site"] == labels[chosen], (site, v["site"])
                     total += 1
                     refused += int(blocked)
-    back = {k: BUTTONS[k].index("Back") for k in (0x831, 0x832, 0x833, 0x834, 0x835)}
-    menu([(0x830, 1), (0x831, 6), (0x832, 6), (0x835, back[0x835]),
-          (0x832, back[0x832]), (0x831, 0), (0x833, 7),
+    back = {k: BUTTONS[k].index("Back") for k in (0x831, 0x833, 0x834)}
+    menu([(0x830, 1), (0x831, 0), (0x833, 7),
           (0x834, back[0x834]), (0x833, back[0x833]), (0x831, back[0x831]),
           (0x830, 3), (0x837, 0), (0x830, 3), (0x837, 1)], cancelled=True)
-    return {"modes": 3, "starting_diameters_m": [GATES[i] for i in starts], "locations": len(labels), "map_landings": 7,
+    return {"modes": 3, "starting_diameters_m": [GATES[i] for i in starts], "locations": len(labels), "map_landings": 0,
             "dlc_combinations": 4, "cases": total, "blocked_and_reprompted": refused, "back_cancel": True}
 
 

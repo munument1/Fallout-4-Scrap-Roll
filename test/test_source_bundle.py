@@ -20,11 +20,14 @@ class Sources(unittest.TestCase):
 
     def test_inputs_and_exclusions(self):
         self.assertEqual(set(self.files), sb.SOURCE | set(sb.SHARED))
-        self.assertEqual(len([name for name in self.files if name.endswith(".png")]), 49)
+        self.assertEqual(len([name for name in self.files if name.endswith(".png")]), 56)
         for key in self.files:
             self.assertIn(Path(key).suffix, {".md", ".py", ".json", ".txt", ".png", ".wav", ".mp3", ".in", ".psc"})
             self.assertNotIn(key.split("/")[0], {"build", "dist", "qa", "standalone", "src", "static_scan"})
         self.assertTrue(set(sb.release.BUILDER).issubset(self.files))
+        self.assertNotIn("papyrus/ScrapRollLots.psc",self.files)
+        self.assertTrue({"tools/lot_titles.py","tools/world_zones.py","tools/dlc_boards.py",
+                         "tools/pile.py","art/shell/prompts.json"}.issubset(self.files))
         self.assertTrue({"docs/SCALE.md","tools/boston_scale.py","art/boston-land.json",
                          "tools/districts.py","tools/districts_qa.py","test/hud_units.py",
                          "test/district_labels.py", "tools/harbor_blend.py", "test/test_ground_edges.py",

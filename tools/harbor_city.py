@@ -27,6 +27,7 @@ import harbor_skin as skin
 @dataclass
 class Lot:
     features: list = field(default_factory=list)
+    land: object = None
     chunks: dict = field(default_factory=lambda: defaultdict(list))
 
     def add(self,key,arr):
@@ -82,6 +83,133 @@ def foundation():
     return dict(m.tris())
 
 
+def close_section(mounted,lot,origin,base_z):
+    """Extrude the surveyed banks and reuse their own exact footprint below.
+
+    A large basin can have hundreds of shore edges, small islands and internal
+    lakes. Reversing the original triangulation retains each opening without
+    guessing a new triangulation for that complicated outline.
+    """
+    import harbor_pin_relief as relief
+    top,wall=lot.land
+    floor=top[:,::-1].copy()
+    floor[:,:,2]=base_z
+    a,b=wall.transpose(1,0,2).copy()
+    a[:,2]=b[:,2]=BED
+    c,d=b.copy(),a.copy()
+    c[:,2]=d[:,2]=base_z
+    # The exposed side faces the right-hand side of a CCW perimeter.
+    side=np.stack((a,d,c,a,c,b),axis=1).reshape(-1,3,3)
+    points=np.concatenate((floor,side))
+    local=(points-origin).astype('f4').astype(float)
+    normals=np.cross(local[:,1]-local[:,0],local[:,2]-local[:,0])
+    lengths=np.linalg.norm(normals,axis=1)
+    if not (lengths>.001).all():
+        raise ValueError("Degenerate district base")
+    assert (normals[:len(floor),2]<0).all()
+    normals=np.repeat((normals/lengths[:,None])[:,None,:],3,axis=1)
+    # Use a full repeat on the side with a continuous vertical phase. A single
+    # slab has no duplicate upward cap hidden below the original shoreline.
+    from harbor_pin_relief import TILES
+    def tex(tile,uv):
+        return (TILES[tile]+np.asarray(uv))/(8,4)
+    bottomUV=tex("Slate",((.05,.93),(.95,.93),(.49,.07)))
+    walls=tex("Rock",((.04,.04),(.04,.96),(.96,.96),(.04,.04),(.96,.96),(.96,.04)))
+    uv=np.concatenate((np.tile(bottomUV,(len(floor),1,1)),np.tile(walls,(len(a),1)).reshape(-1,3,2)))
+    out=dict(mounted)
+    more=points,uv,normals
+    old=out.get("HarborTown")
+    out["HarborTown"]=more if old is None else tuple(np.concatenate(v) for v in zip(old,more))
+    return out
+
+
+def mount_copy(plan,lot,name,data,origin):
+    """Give each pickup its own silhouette without moving a street, roof or tire."""
+    import harbor_pin_detail as detail
+    import harbor_pin_relief as relief
+
+    lo,hi=extent(data)
+    width=max(float(hi[0]-lo[0]),float(hi[1]-lo[1]))
+    height=float(hi[2]-lo[2])
+    assert width>0. and height>=0., name
+    if height<1.e-5:
+        # Two small deck panels on the Castle coast consist of one quad.
+        # Keep the original top boards. Close their cut sides on the pin
+        # with a timber rim and galvanized base, seated at the local origin.
+        assert set(data)=={"HarborTown"} and len(data["HarborTown"][0])==2
+        top=np.unique(data["HarborTown"][0].reshape(-1,3),axis=0)
+        assert len(top)==4
+        angle=np.arctan2(top[:,1]-origin[1],top[:,0]-origin[0])
+        top=top[angle.argsort()]
+        brace=top-(0,0,width*.07)
+        bottom=top-(0,0,width*.29)
+        draft=relief._Detail(origin)
+        relief._ring(draft,brace,top,"Steel")
+        relief._ring(draft,bottom,brace,"Wood")
+        draft.face("Rust",bottom[::-1])
+        result=Packed(name+"Pin",centre(draft.append(data),np.r_[origin[:2],bottom[:,2].min()]))
+        result.treatment=dict(architecture=0,geology=len(draft.points),
+                              vertical_scale=1.,base_depth=round(float(width*.29),5))
+        return result
+    level=plan.stage
+    mounted=data.copy()
+    detail_count=0
+    if lot.features:
+        additions=harbor_mesh.Batch(name+"Pin",level)
+        detail_count=detail.append_details(plan,lot,additions)
+        if additions.rows:
+            extra=additions.seal().data
+            assert len(extra[0])==detail_count
+            current=mounted.get("HarborTown")
+            mounted["HarborTown"]=extra if current is None else tuple(
+                np.concatenate(a) for a in zip(current,extra))
+    grounded=level=="Relief" and (lot.land is not None or relief.has_footing(plan,lot))
+    # Z alone may be exaggerated on the rolling miniature. XY, material phase
+    # and the course meshes stay identical at every map scale. The wall is
+    # calculated from the actual perimeter, including ponds and islands.
+    target=.335 if grounded else .30
+    # Very flat outcrops need a taller silhouette. Keep vehicle proportions
+    # and recognizable landmarks close to the survey.
+    rock=bool(lot.features) and all(f.title in ("Granite ledge","Boulder pile") for f in lot.features)
+    limit=1.64 if grounded else 2.15 if rock or not lot.features else 1.25
+    zscale=max(1.,min(limit, target*width/height))
+    lift=max(.052*width/zscale,target*width/zscale-height) if grounded else 0.
+    depth=0
+    if level=="Relief":
+        before=sum(len(arr[0]) for arr in mounted.values())
+        if lot.land is not None:
+            mounted=close_section(mounted,lot,origin,origin[2]-lift)
+        else:
+            mounted=relief.add_relief(plan,lot,mounted,origin,
+                                      base_z=origin[2]-lift if grounded else None)
+        depth=sum(len(arr[0]) for arr in mounted.values())-before
+        assert depth>=0
+        if grounded:
+            assert depth and abs(extent(mounted)[0][2]-origin[2]+lift)<.001, name
+    # A standalone bridge panel can acquire a lower underside when the
+    # rail is added. Its new local bottom is the mounting point.
+    tuck=0.
+    if not grounded and depth:
+        tuck=max(0.,float(origin[2]-extent(mounted)[0][2]))
+    if not (detail_count or depth or lift or zscale>1.01):
+        return None
+    out={}
+    for key,(points,uv,n) in mounted.items():
+        xyz=points-np.array([origin[0],origin[1],origin[2]-lift-tuck])
+        xyz[:,:,2]*=zscale
+        if zscale!=1.:
+            n=n.copy()
+            normal=n[:,:,:3]
+            normal[:,:,2]/=zscale
+            normal/=np.linalg.norm(normal,axis=2,keepdims=True)
+        out[key]=(xyz,uv,n)
+    result=Packed(name+"Pin",out)
+    result.treatment=dict(architecture=int(detail_count),geology=int(depth),
+                          vertical_scale=round(zscale,6),base_depth=round(lift*zscale,5),
+                          deck_underside=round(tuck*zscale,5))
+    return result
+
+
 def assemble_lot(plan,lot,index):
     name=f"Map{plan.stage}Lot{index:04d}"
     installed=[]
@@ -110,6 +238,7 @@ def assemble_lot(plan,lot,index):
     origin=[round(float(x),4) for x in ((lo[0]+hi[0])*.5,(lo[1]+hi[1])*.5,lo[2])]
     model=Packed(name,centre(data,origin))
     model.origin=origin
+    model.mount=mount_copy(plan,lot,name,data,origin)
     model.pickup={"index":index,"title":lot.title(plan.stage,origin[:2])}
     if installed:
         model.instances=installed
@@ -149,7 +278,8 @@ def _land_chunk(lot,faces,points,uv,normals,tags,indices,edges):
         lot.add(str(k),(points[faces[ids]],uv[ids],n))
     if not edges:
         return
-    a,b=points[np.asarray(edges)].transpose(1,0,2)
+    lot.land=(points[faces[indices]],points[np.asarray(edges)])
+    a,b=lot.land[1].transpose(1,0,2)
     c,d=b.copy(),a.copy()
     c[:,2]=d[:,2]=BED
     delta=b-a
@@ -170,7 +300,7 @@ def _land_chunk(lot,faces,points,uv,normals,tags,indices,edges):
         lot.add("HarborTown",(pair[good],tx[good],normals[good]))
 
 
-def cut_ground(lots_by_key,prepared):
+def cut_ground(lots_by_key,prepared,atlas=None):
     points,faces,tags,uv,normals,water=prepared[:6]
     centres=points[faces,:2].mean(1)
     working=np.flatnonzero(~water & (np.max(abs(centres),axis=1)<=ground.PLAY))
@@ -178,7 +308,8 @@ def cut_ground(lots_by_key,prepared):
     uv=uv*(1.,-1.)/size[:,None,None]
     uv-=np.floor(uv.mean(1))[:,None,:]
     count=0
-    for key,idx in groups(centres[working]):
+    partition=atlas.groups if atlas else groups
+    for key,idx in partition(centres[working]):
         assert key is not None
         sel=working[idx]
         count+=len(sel)
@@ -200,22 +331,34 @@ def cut_ground(lots_by_key,prepared):
     return bed
 
 
-def cut_roads(lots_by_key,models):
+def cut_roads(lots_by_key,models,atlas=None):
     import harbor_coast
     rim=defaultdict(list)
     for m in models:
         for k,arr in m.tris():
             # Keep both triangles of a deck quad on the same side of a bite.
-            batches=m.parts[k]
-            xy=np.asarray([a[:,:2].mean(0) for a,_,_ in batches])
-            extent=[len(a)-2 for a,_,_ in batches]
-            xy=np.repeat(xy,extent,axis=0)
+            if k=="HarborTown" and hasattr(m,"data"):
+                xyz=arr[0]
+                xy=xyz[:,:,:2].mean(1)
+                extent=np.ones(len(xy),int)
+                # Batch.face is a triangle fan. Keep adjacent halves of
+                # a deck together even if a border runs through the seam.
+                same=(xyz[1:,0]==xyz[:-1,0]).all(1)&(xyz[1:,1]==xyz[:-1,2]).all(1)
+                seam=np.flatnonzero(same)
+                if len(seam):
+                    xy[seam]=xy[seam+1]=(xyz[seam,:,:2].sum(1)+xyz[seam+1,2,:2])/4.
+            else:
+                batches=m.parts[k]
+                xy=np.asarray([a[:,:2].mean(0) for a,_,_ in batches])
+                extent=[len(a)-2 for a,_,_ in batches]
+                xy=np.repeat(xy,extent,axis=0)
             assert len(xy)==len(arr[0])
             # Surface tiling follows Commonwealth dimensions on both maps.
             # Fitting long street faces into an atlas slot would stretch them.
             real_surface=k in ground.STREET_PITCH or k in ("HarborAsphalt","HarborPaving")
             town=None if real_surface else harbor_coast.town(k,arr[1],extent)
-            for key,rows in groups(xy):
+            partition=atlas.groups if atlas else groups
+            for key,rows in partition(xy):
                 if key is None:
                     rim[k].append(tuple(a[rows] for a in arr))
                 elif real_surface or harbor_coast.keep_repeat(m.name,k,arr[1][rows],arr[2][rows]):
@@ -226,7 +369,7 @@ def cut_roads(lots_by_key,models):
         yield Packed("MapReliefRim",chunks(rim))
 
 
-def make(stage,survey,ter,inventory,prepared,catalog,summary,*,plan=None):
+def make(stage,survey,ter,inventory,prepared,catalog,summary,*,plan=None,data=None):
     stage=ground._stage(stage)
     fixed=skin.make(stage,ter,catalog,prepared=prepared)
     for m in fixed:
@@ -238,8 +381,11 @@ def make(stage,survey,ter,inventory,prepared,catalog,summary,*,plan=None):
     if stage=="City":
         yield from route
     else:
-        yield cut_ground(lotmap,prepared)
-        yield from cut_roads(lotmap,route)
+        from world_zones import Atlas
+        x0,y0,k=ground.TRANSFORM[stage]
+        atlas=Atlas("Commonwealth",(x0,y0),k,data)
+        yield cut_ground(lotmap,prepared,atlas)
+        yield from cut_roads(lotmap,route,atlas)
     if plan is None:
         plan=lots.Plan(stage,survey,ter,inventory).arrange()
     lots.traffic.settle(plan,route)
@@ -248,21 +394,27 @@ def make(stage,survey,ter,inventory,prepared,catalog,summary,*,plan=None):
     summary["survey"]=dict(sorted(plan.counts.items()))
     if plan.counts["unresolved_wings"]:
         raise RuntimeError("Unassigned building footprint")
-    for i,f in enumerate(plan.features):
-        x,y=plan.xy(f.x,f.y)
-        if stage=="City" and f.unique:
-            key=(3,i,0)
-        elif stage=="City":
-            # The urban core has finer pickups than the far treeline.
-            pitch=712. if max(abs(x),abs(y))<=ground.PLAY else 1350.
-            key=(int(pitch>1000),*grid(x,y,pitch))
-        else:
-            key=(0,*grid(x,y,PITCH))
-        lotmap[key].features.append(f)
+    if stage=="Relief":
+        xy=[plan.xy(f.x,f.y) for f in plan.features]
+        for key,rows in atlas.groups(xy,bound=None):
+            lotmap[(0,*key)].features.extend(plan.features[i] for i in rows)
+        summary["zones"]=atlas.summary()
+    else:
+        for i,f in enumerate(plan.features):
+            x,y=plan.xy(f.x,f.y)
+            if f.unique:
+                key=(3,i,0)
+            else:
+                pitch=712. if max(abs(x),abs(y))<=ground.PLAY else 1350.
+                key=(int(pitch>1000),*grid(x,y,pitch))
+            lotmap[key].features.append(f)
     assert 0<len(lotmap)<=4096
     print(stage,len(lotmap),"lots",summary["survey"],flush=True)
     for idx,key in enumerate(sorted(lotmap)):
-        yield assemble_lot(plan,lotmap.pop(key),idx)
+        model=assemble_lot(plan,lotmap.pop(key),idx)
+        if stage=="Relief":
+            model.pickup=atlas.pickup(key[1:],idx)
+        yield model
 
 
 def terrain_layers(stage,ter,catalog):

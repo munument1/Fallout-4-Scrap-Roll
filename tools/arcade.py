@@ -1,6 +1,7 @@
 """Build the game data and the Papyrus vehicle controller."""
-from objects import info,emit,BOSTON
+from objects import info,emit
 from contact import SKINS,pins
+import pile
 from pap import ROOT,OUT,compile_all,DATA
 from pathlib import Path
 from nif import Nif
@@ -49,10 +50,20 @@ def stage():
     import hatstand
     from kit import put
     put(src/"Meshes/ScrapRoll/HatStand.nif",hatstand.make().compile())
+    shells=ROOT/"qa/shells.json"
+    if (not shells.is_file() or
+        any((ROOT/"tools"/(stem+".py")).stat().st_mtime_ns>shells.stat().st_mtime_ns
+            for stem in ("pile","shell_objects","shell_streets","geometry","kit")) or
+        any(not (src/"Meshes/ScrapRoll"/(pile.label(i)+".nif")).is_file() for i in range(len(pile.GATES)))):
+        pile.build()
     spheres=ROOT/"build/Spheres"
     if any(not (spheres/(k+".nif")).exists() or (ROOT/("tools/"+t+".py")).stat().st_mtime_ns>(spheres/(k+".nif")).stat().st_mtime_ns for t in ("plain","polar") for k in SKINS):make()
     # Unskinned prototypes and discarded wardrobe options must never ship.
     excluded={"Helmet","Pack","PushLow","PushMid","PushHigh","PushGO"}
+    # A collected lot can have a more legible model. Only omit its baseline
+    # proxy when an independent floor also exists for the stationary scene.
+    board=json.loads((ROOT/"qa/boards.json").read_text(encoding="utf8"))
+    omitted={key for key,row in board["models"].items() if "plate" in row and "mounted" in row}
     for variant in (False,True):
         for key in excluded:
             if variant and key=="Helmet":continue
@@ -62,12 +73,12 @@ def stage():
     for pattern in ("Meshes/ScrapRoll/Map*.nif","Materials/ScrapRoll/GameLand*.bgsm"):
         for old in OUT.glob(pattern):
             rel=old.relative_to(OUT)
-            if not (src/rel).exists():
+            if not (src/rel).exists() or old.stem in omitted:
                 assert old.is_file() and not old.is_symlink() and old.resolve().is_relative_to(OUT.resolve())
                 old.unlink()
     for name in ("Meshes","Materials","Textures"):
         for orig in (src/name/"ScrapRoll").rglob("*"):
-            if name=="Meshes" and (orig.stem in SKINS or orig.stem in excluded):continue
+            if name=="Meshes" and (orig.stem in SKINS or orig.stem in excluded or orig.stem in omitted):continue
             if orig.is_file():copy(orig,OUT/orig.relative_to(src))
     for name in ("RowHouses","CityBlock","RailYard","Ballpark","HarborPier","OldTown","Waterfront",
                  "Downtown","Peninsula","Borough","MetroCore","BostonLand",
@@ -130,6 +141,9 @@ def build(catalog):
                     DNAM=bytes.fromhex("110100000000000000000000"),NEXT=b"",ANAM=U(0)))
     for i,name in enumerate(("Core","Roach","Mole","Salvage","Furniture","District","Worker","WorkerB","Road","Rubble","Walker","Lift","Skyline")):
         actor(0x810+i,name,"ScrapRoll\\"+name+".nif")
+    for j in range(len(pile.GATES)):
+        key=pile.label(j)
+        actor(pile.FIRST+j,key,"ScrapRoll\\"+key+".nif",(-82,-82,-82,82,82,82))
     actor(0x823,"CoreLarge",r"ScrapRoll\CoreLarge.nif")
     actor(0x824,"Pin",r"ScrapRoll\Pin.nif",(-1,-1,-1,1,1,1))
     actor(0x825,"Pivot",r"ScrapRoll\Pivot.nif",(-1,-1,-1,1,1,1))
@@ -147,19 +161,12 @@ def build(catalog):
     group_of(0x861,"DisplayModels",[0x1000000+r['model'] for r in catalog])
     msg(0x830,"ChooseMode","SCRAP ROLL      1 / 3\n\nChoose a mode.\nTime Attack lasts 3 minutes. Scavenge transfers loose junk to your inventory.",
         ["Free Play","Time Attack","Scavenge","Main Menu"])
-    msg(0x831,"ChooseSize","SCRAP ROLL      2 / 3\n\nChoose your starting diameter.",
-        ["0.18 m   Tiny","0.50 m   Desktop","0.92 m   Crawlers","1.72 m   Burrowers","2.90 m   People","3.50 m   Ground","More sizes","Back"])
-    msg(0x832,"LargeSize","SCRAP ROLL      2 / 3\n\nChoose your starting diameter.",
-        ["4.50 m   Machinery","6.50 m   Timber","9.00 m   Buildings","12.00 m   Giants","1.48 m   Long tools","2.40 m   Street","Map sizes","Back"])
-    msg(0x835,"MapSize",f"SCRAP ROLL      2 / 3\n\nChoose a map diameter.\nCollect Boston at {BOSTON/1000:.2f} km.",
-        ["24 m   Boston Streets","55 m   Blocks","200 m   Landmarks","650 m   Greater Boston","1.20 km   Waterfront","2.10 km   Downtown","6.50 km   Boroughs","16 km   Earth","Back"])
+    msg(0x831,"ChooseSize","SCRAP ROLL      2 / 3\n\nChoose your starting diameter.\nAt 2.90 m you can pick up people.",
+        ["0.18 m   Tiny","0.50 m   Desktop","0.92 m   Crawlers","1.48 m   Long tools","1.72 m   Burrowers","2.40 m   Street","2.90 m   People","Back"])
     msg(0x833,"ChooseStart","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nHere starts where you are in the world.",
         ["Scrap Yard","Here","Sanctuary Hills","Red Rocket","Starlight Drive-In","Diamond City","Goodneighbor","More places","Back"])
     msg(0x834,"MoreStarts","SCRAP ROLL      3 / 3\n\nChoose a starting area.\nDLC locations need the matching expansion.",
         ["Concord","Boston Common","The Institute","DC Security Office","Far Harbor","Nuka-Town USA","Nuka-Town Market","Back"])
-    msg(0x838,"StartCity","SCRAP ROLL      3 / 3\n\nBoston Streets\nRoll up buildings, blocks and landmarks.",["South End","Ballpark","Seaport","Back"])
-    msg(0x839,"StartRelief","SCRAP ROLL      3 / 3\n\nGreater Boston\nRoll up riverbanks, hills and harbor islands.",["South Shore","Charles River","Harbor","Back"])
-    msg(0x83A,"StartEarth",f"SCRAP ROLL      3 / 3\n\nEarth\nGrow to {BOSTON/1000:.2f} km and roll over Boston on the gold ring.",["Atlantic approach","Back"])
     import regions
     regions.menus(msg,regions.read())
     msg(0x836,"LeaveRound","SCRAP ROLL\n\nEnd this round and return to the main menu?\nYou can review your results before leaving.",

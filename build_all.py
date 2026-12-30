@@ -36,7 +36,7 @@ def main():
         subprocess.run([sys.executable,"-X","utf8","-B",str(ROOT/tool),*map(str,args)],check=True,env=env,cwd=ROOT)
     if not opts.verify_only:
         (ROOT/"qa").mkdir(exist_ok=True)
-        for tool in ("tools/materials.py","tools/models.py","tools/models_qa.py","tools/trees.py","tools/boston_scale.py","tools/districts.py","tools/boards.py","tools/shutters.py","tools/plain.py",
+        for tool in ("tools/materials.py","tools/models.py","tools/models_qa.py","tools/trees.py","tools/boston_scale.py","tools/districts.py","tools/boards.py","tools/pile.py","tools/shutters.py","tools/plain.py",
                      "tools/catalog.py","tools/quiet.py","wear/costume.py","pose/build_pose.py",
                      "travel/build.py","travel/build_arcade.py","travel/yard/build_yard.py","travel/build_routes.py"):
             step(tool)
@@ -50,11 +50,18 @@ def main():
                 raise SystemExit(f"Refusing linked destination {dest}")
             shutil.copyfile(src,dest)
     step("test/test_regions.py",*(() if opts.verify_only else ("--compile-fixtures",)))
-    for check in ("test/test_harbor_survey.py","test/test_harbor_catalog.py","test/test_lod_tables.py","test/test_ground_scale.py","test/test_ground_edges.py","test/yard_lots.py"):
+    for check in ("test/test_harbor_survey.py","test/test_harbor_catalog.py","test/test_lod_tables.py","test/test_ground_scale.py","test/test_ground_edges.py","test/test_pin_detail.py","test/test_pin_relief.py","test/yard_lots.py"):
         step(check)
+    for check in ("test/test_shell_objects.py","test/test_shell_streets.py"):
+        step(check)
+    step("test/test_dlc_terrain.py","--local")
+    step("test/test_dlc_landmarks.py","--installed")
+    step("test/test_world_zones.py","--local")
+    step("test/test_facade_shading.py","--require-receive")
+    step("test/test_pin_assets.py","--staged")
     step("test/ground_anchors.py","--max-gap",".01","--max-sink",".01","--max-size-diff",".01")
     step("tools/lot_titles.py","--check")
-    step("test/test_lot_grid.py","--pex","build/Arcade/Scripts/ScrapRollLots.pex")
+    step("test/test_lot_grid.py","--boards","qa/boards.json","--pex","build/Arcade/Scripts/ScrapRollLots.pex")
     step("tools/boston_scale.py","--check")
     step("tools/quiet.py","--check")
     step("test/hud_units.py","--pex","build/Arcade/Scripts/ScrapRollHud.pex")

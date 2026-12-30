@@ -1,6 +1,6 @@
 # Travel in Scrap Roll
 
-Launch Scrap Roll in its [dedicated MO2 profile](../travel/SAFETY.md) with its own character, saves and INI files. Keep autosaves and other mods off. To start outside Vault 111, choose **Free Play → 0.18 m Tiny → Here**. For a clear course, choose **Scrap Yard**. For a miniature map, choose **More sizes → Map sizes**.
+Launch Scrap Roll in its [dedicated MO2 profile](../travel/SAFETY.md) with its own character, saves and INI files. Keep autosaves and other mods off. To start outside Vault 111, choose **Free Play → 0.18 m Tiny → Here**. For an open course, choose **Scrap Yard**.
 
 ## Starting a run
 
@@ -8,35 +8,35 @@ Start a new game and confirm Nate or Nora at the mirror. Wake up in Vault 111, t
 
 If the first ball is missing on the surface, stand in open space outside power armor and press **F6** while idle to summon it. If the ball is already there, press **Enter** nearby to open setup.
 
-The regular starting menu offers sizes up to **12 m**. Larger starts use the map menu below.
+Choose a starting diameter of **0.18, 0.50, 0.92, 1.48, 1.72, 2.40 or 2.90 m**. The largest lets you pick up people from the first roll.
 
 | Starting area | Where to find it | Diameter |
 | --- | --- | --- |
-| Scrap Yard, Here | First page | Up to 12 m |
-| Sanctuary Hills, Red Rocket, Starlight Drive-In | First page | Up to 12 m |
-| Diamond City, Goodneighbor | First page | Up to 12 m |
-| Concord, Boston Common | More places | Up to 12 m |
-| The Institute | More places | Under 9 m |
+| Scrap Yard, Here | First page | Up to 2.90 m |
+| Sanctuary Hills, Red Rocket, Starlight Drive-In | First page | Up to 2.90 m |
+| Diamond City, Goodneighbor | First page | Up to 2.90 m |
+| Concord, Boston Common | More places | Up to 2.90 m |
+| The Institute | More places | Up to 2.90 m |
 | DC Security Office | More places | Up to 1.30 m |
-| Far Harbor | More places, with Far Harbor | Up to 12 m |
-| Nuka-Town USA | More places, with Nuka-World | Up to 12 m |
+| Far Harbor | More places, with Far Harbor | Up to 2.90 m |
+| Nuka-Town USA | More places, with Nuka-World | Up to 2.90 m |
 | Nuka-Town Market | More places, with Nuka-World | Up to 1.60 m |
 
 The Full package requires all six expansions. Choosing a starting area that is too small for your ball sends you back to the area picker. Choose **Back** on the first page to change your starting size. **Here** normally uses your current position, even in a cramped room. When replaying from a miniature map, **Here** returns you to the original setup location.
 
 **Starlight Drive-In** starts on the pavement facing the pickup line. At 18 cm, walk straight ahead through the first few items. Curbs and uneven ground can still hide small objects.
 
-## Starting on a map
+## Reaching the miniature maps
 
-Choose **More sizes → Map sizes**, then a diameter and a landing. During a run, reaching **24 m**, **650 m** or **16 km** takes you to the first landing on the corresponding map automatically.
+At **24 m**, the ball travels to your current world's city map. Clear every lot and reach **650 m** for the regional map. Clear the Commonwealth regions and reach **16 km** to travel to Earth.
 
-| Map | Starting diameters on the menu | Landings in menu order |
+| World | City at 24 m | Region after the city |
 | --- | --- | --- |
-| Boston Streets | 24 m, 55 m, 200 m | South End, Ballpark, Seaport |
-| Greater Boston | 650 m, 1.20 km, 2.10 km, 6.50 km | South Shore, Charles River, Harbor |
-| Earth | 16 km | Atlantic approach |
+| Commonwealth | Boston Streets · 963 lots | Greater Boston · 160 regions |
+| Far Harbor | Far Harbor · 239 lots | The Island · 51 regions |
+| Nuka-World | Nuka-Town USA · 267 lots | Nuka-World · 34 regions |
 
-Boston Streets lets you collect individual blocks and landmarks. Greater Boston includes removable terrain. On Earth, grow to **28.12 km** and roll over the Boston outline on the gold ring. See [Map scale](SCALE.md) for the finish and the differences between maps.
+On city maps, steer toward buildings and landmarks. On regional maps, whole areas of land come away with their roads and buildings. The HUD points toward a remaining pickup. Earth is the final Commonwealth stage. The gold ring leads to Boston.
 
 ## Region travel with F8
 
@@ -44,13 +44,13 @@ Press **F8** while rolling to travel with your size and score. Choose **Keep rol
 
 | F8 choice | Destination |
 | --- | --- |
-| Commonwealth | Starlight Drive-In |
-| Far Harbor | Outside in Far Harbor |
-| Nuka-World | Outside in Nuka-Town USA |
+| Commonwealth | Starlight Drive-In below 24 m. Otherwise your unlocked Commonwealth map |
+| Far Harbor | The outdoor village below 24 m. Otherwise Far Harbor or The Island |
+| Nuka-World | Outdoor Nuka-Town USA below 24 m. Otherwise Nuka-Town USA or Nuka-World in miniature |
 | Scrap Yard | The open yard, available below 24 m |
-| Resume map | Boston Streets from 24 m, Greater Boston from 650 m, Earth from 16 km |
+| Resume map | The highest stage you have unlocked in the current world |
 
-F8 uses outdoor landings for the three regions, even when the ball exceeds an F2 entrance limit. **Resume map** replaces **Scrap Yard** at 24 m. After a detour it returns you to the first landing for your current size. If you grow into the next map size during the detour, the transfer happens automatically. Collected lots stay cleared for the rest of the round.
+**Resume map** replaces **Scrap Yard** at 24 m. F8 carries your ball and score between worlds. Each world remembers its own cleared areas. A big ball must still clear the city when arriving in a new world. Finishing the two DLC maps is optional for the Boston ending.
 
 **More regions** appears only in builds with [extra destinations](REGIONS.md). If a destination is unavailable, press **F8** again and choose another.
 
@@ -65,7 +65,7 @@ F8 uses outdoor landings for the three regions, even when the ball exceeds an F2
 | 9 m to under 650 m | Towns only. The game skips the room search at the Buildings tier. |
 | 650 m and above | F2 exits only. F8 and emergency travel stay available. |
 
-At 9 m the HUD shows **Towns only**. A 12 m start still allows entry to a supported town. From 24 m, the HUD reminds you about **F8 Resume map** when you are away from the map. The Institute is a starting choice only. The diameter check uses the full value, so a ball just above a limit can look like an exact fit on the rounded HUD.
+At 9 m the HUD shows **Towns only**. From 24 m, use **F8 Resume map** after a detour. The Institute is a starting choice only. The diameter check uses the full value, so a ball just above a limit can look like an exact fit on the rounded HUD.
 
 | Approach in the Commonwealth | F2 destination |
 | --- | --- |

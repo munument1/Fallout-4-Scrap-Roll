@@ -681,14 +681,20 @@ MAPS = {
     1: (0x1000, "City", "Boston Streets", 3),
     2: (0x1300, "Relief", "Greater Boston", 3),
     3: (0x1600, "Earth", "Earth", 1),
+    4: (0x3001, "HarborCity", "Far Harbor", 1),
+    5: (0x3301, "HarborRelief", "The Island", 1),
+    6: (0x3601, "NukaCity", "Nuka-Town USA", 1),
+    7: (0x3901, "NukaRelief", "Nuka-World", 1),
 }
 
 
 def yard_records(raw):
     refs={}
     wanted={0x800,0x801}
+    owners={0x801:0x800}
     for cell,_,_,count in MAPS.values():
         wanted.update(range(cell,cell+count+1))
+        owners.update(dict.fromkeys(range(cell+1,cell+count+1),cell))
     def visit(pos,end,group=None):
         while pos<end:
             sig,size,fl,uid=REC.unpack_from(raw,pos)
@@ -701,7 +707,7 @@ def yard_records(raw):
                 if local in wanted:
                     assert local not in refs
                     if sig==b"REFR":
-                        assert group==(8,0x01000000+(local & ~0xF))
+                        assert group==(8,0x01000000+owners[local])
                     refs[local]=(sig,fl,dict(fields(raw[pos+24:pos+24+size])))
                 pos+=24+size
         assert pos==end
@@ -763,8 +769,11 @@ def load_boards(s, refs, slot=0x3A):
             pos=list(struct.unpack("<6f",data[b"DATA"])[:3])
             # Arrival is eight units above the local support. The camera
             # uses the raised decks even though the ball tracks the terrain.
-            floor={"Yard":0., "City":768., "Relief":576., "Earth":0.}[name]
+            floor={"Yard":0., "City":768., "Earth":0.}.get(name,576.)
             assert pos[2]==floor+8. and all(math.isfinite(a) for a in pos), (name, i, pos)
+            if cell>=0x3001:
+                xy=(7050.,3575.) if cell<0x3601 else (1200.,-8100.)
+                assert struct.unpack("<6f",data[b"DATA"])==(*xy,584.,0.,0.,0.)
             s.known.add(prefix|local)
             s.refs[prefix|local]=[0x34,None,prefix|cell,pos]
     return prefix
@@ -794,7 +803,7 @@ def test_boards():
                 successes+=1
             for entry in (-1,count,3,999):
                 deny(s,"ToMap",level,entry)
-        for level in (-1,0,4,99):
+        for level in (-1,0,8,99):
             assert s.invoke("MapCell",level)==0 and not s.invoke("InMap",level)
             deny(s,"ToMap",level,0)
         assert not s.waits
@@ -831,7 +840,9 @@ def test_boards():
         assert s.moves[attempts:]==[marker] and s.waits-waits==45
         s.interiors.add(cell)
         s.states.clear()
-    return {"map_entries":7,"load_orders":2,"landings":successes,
+    entries=sum(row[3] for row in MAPS.values())
+    assert successes==2*entries
+    return {"map_entries":entries,"load_orders":2,"landings":successes,
             "timeouts":4,"invalid_targets_and_guard_denials":"passed"}
 
 
@@ -910,7 +921,8 @@ class F8(Sim):
             if fn=="RegisterForKey":
                 self.registered.append(args[0])
             elif fn in ("PickRegion","RegionMenu","TravelRegion","Ask","LocalForm",
-                        "ScaleMap","ReachMap","MapTitle","ReleasePedals"):
+                        "ScaleMap","CourseMap","BoardID","BoardLabel","Cleared","ReachMap",
+                        "MapTitle","ReleasePedals"):
                 return self.quest_call(fn,*args)
             elif fn in ("PauseWorkers","HideDisplay","BeginCover","ClearField","LoadDisplay",
                         "ReadyField","Hint","EndCover","StartRolling","StopAll"):
@@ -1000,7 +1012,7 @@ def exercise_addons(s, rows):
         assert s.choose(5,*([7]*page),slot+1)==[0x83C,*range(0x870,0x871+page)]
         assert s.moves[n:]==[mark] and s.world==world
         assert s.quest["site"]==r["label"] and s.quest["regionVisits"]==before+1
-        assert s.quest["visitedMap"]==3 and s.quest["mapLevel"]==0
+        assert s.quest["mapLevel"]==0 and s.quest["visitedMap"]==1
         dx,dy,dz,yaw=[f32(round(x,4)) for x in r["vector"]]
         assert math.dist(s.pos,[a+b for a,b in zip(s.refs[mark][3],(dx,dy,dz))])<.001
         assert s.yaw==(None if yaw==-1 else yaw)
@@ -1110,12 +1122,23 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
                 (2,"Far Harbor","DLCCoast",0x01005C7C),
                 (3,"Nuka-World","DLCNukaWorld",0x01049117)):
             assert s.invoke("RegionName",number)==title
-            for size in (.18,650.,16000.):
+            # Only sub-city rolls go directly to the exterior via F8.
+            # The underlying Region call still accepts a requested exit at
+            # any positive diameter for callers that need the world landing.
+            for size in (650.,16000.):
+                s.place(0x6623E)
+                n=len(s.moves)
+                if file in s.index:
+                    assert s.invoke("Region",number,size)
+                    assert s.moves[n:]==[s.remap(file,target)]
+                else:
+                    deny(s,"Region",number,size)
+            for size in (.18,9.,23.999):
                 s.quest["diameter"]=size
                 s.place(0x6623E)
                 n=len(s.moves)
                 visits=s.quest["regionVisits"]
-                assert s.choose(number)==[0x83B if size<24 else 0x83C]
+                assert s.choose(number)==[0x83B]
                 if file in s.index:
                     assert s.moves[n:]==[s.remap(file,target)] and s.quest["site"]==title
                     assert s.quest["regionVisits"]==visits+1 and ("ReadyField",[True]) in s.effects
@@ -1135,7 +1158,10 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
         s.check_unavailable()
     refs=yard_records((OUT/"ScrapRollYard.esp").read_bytes())
     prefix=load_boards(s,refs)
-    for size,level in ((23.999,0),(24.,1),(649.999,1),(650.,2),(15999.99,2),(16000.,3),(28120.,3)):
+    # Fresh progress cannot unlock the next board simply by changing size.
+    # The standalone route simulation exercises every physical map directly.
+    for size in (23.999,24.,649.999,650.,15999.99,16000.,28120.):
+        level=int(size>=24.)
         s.quest["diameter"]=size
         assert s.choose(4)==[0x83C if level else 0x83B]
         target=MAPS[level][0]+1 if level else 0x801
@@ -1143,15 +1169,30 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
         assert s.quest["site"]==(MAPS[level][2] if level else "Scrap Yard")
         assert s.quest["regionVisits"]==0
     before=(len(s.moves),s.quest["regionVisits"])
-    assert s.choose(2)==[0x83C] and s.invoke("InMap",3)
+    assert s.choose(2)==[0x83C] and s.invoke("InMap",1)
     s.check_unavailable()
-    assert before==(len(s.moves),s.quest["regionVisits"]) and s.quest["mapLevel"]==3
+    assert before==(len(s.moves),s.quest["regionVisits"]) and s.quest["mapLevel"]==1
+    # Menu entries 1 and 4 both return to the unlocked Commonwealth board.
     s.choose(1)
-    assert s.moves[-1]==STARS and s.quest["mapLevel"]==0 and s.quest["visitedMap"]==3
+    assert s.invoke("InMap",1) and s.quest["mapLevel"]==1
     s.choose(4)
-    assert s.invoke("InMap",3) and s.quest["regionVisits"]==1
+    assert s.invoke("InMap",1) and s.quest["mapLevel"]==1
+    # Logical tiers repeat across the three regions. Resolve each through
+    # the real route bytecode and require the persistent marker of that cell.
+    s=F8(quest,routes,buttons)
+    prefix=load_boards(s,refs)
+    s.quest.update(diameter=16000.,boardGoals=[0,1,1,0,1,1,1,1],boardTaken=[0]*8)
+    for region,levels in ((1,(1,2,3)),(2,(4,5)),(3,(6,7))):
+        for tier,board in enumerate(levels,1):
+            cell,_,title,_=MAPS[board]
+            n=len(s.moves)
+            assert s.choose(region)==[0x83C] and s.moves[n:]==[prefix|(cell+1)]
+            assert s.invoke("InMap",board) and s.quest["courseRegion"]==region
+            assert s.quest["mapLevel"]==tier and s.quest["site"]==title
+            s.quest["boardTaken"][board]=1
     return {"key":119,"compiled_destinations":len(rows),"extra_pages":(len(rows)+5)//6,
             "dlc_matrix_success":accepted,"dlc_matrix_missing":refused,"resume_checks":7,
+            "regional_board_landings":len(MAPS),
             "missing_board_checks":4,
             "synthetic_landings":len(rows) if fixtures else 0}
 

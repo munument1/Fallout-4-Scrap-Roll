@@ -40,15 +40,21 @@ Keep `dist` dedicated to the Full ZIP. The release checker rejects extra files t
 
 ## How the maps are built
 
-`tools/boards.py` builds three playfields. Each has a separate support surface in `ScrapRollYard.esp`. The [map scale guide](SCALE.md) explains the thresholds and [travel guide](LOCATIONS.md) lists the seven landings.
+`tools/boards.py` builds seven playfields, each with its own support surface in `ScrapRollYard.esp`. The [map scale guide](SCALE.md) explains completion and the [travel guide](LOCATIONS.md) describes the landings.
 
 | Menu name | Stage key | First diameter | What the board supplies |
 | --- | --- | ---: | --- |
 | Boston Streets | `City` | 24 m | Collectible buildings and landmarks above fixed streets and terrain |
 | Greater Boston | `Relief` | 650 m | Lots that combine land, roads and buildings above a fixed water surface |
-| Earth | `Earth` | 16 km | A world map and a fixed gold ring for Boston on the northeast US coast |
+| Earth | `Earth` | 16 km | World map with the Boston target on the northeast US coast |
+| Far Harbor | `HarborCity` | 24 m | Coastal houses, piers, lighthouse and observatory |
+| The Island | `HarborRelief` | 650 m | Regions along the island coastline and inland lakes |
+| Nuka-Town USA | `NukaCity` | 24 m | Park buildings, rides, monorail and coaster |
+| Nuka-World | `NukaRelief` | 650 m | Park zones and the surrounding terrain |
 
 For the two Boston boards, `tools/commonwealth_survey.py` reads placements in the Commonwealth worldspace of `Fallout4.esm`. `tools/commonwealth_terrain.py` reads heights and water levels. The board generators use installed model and texture paths alongside original geometry and artwork. The game resolves these paths from the player’s own archives. A collectible lot may use a different model up close. Both detail levels belong to one pickup.
+
+The DLC procedures in `tools/dlc_terrain.py`, `tools/dlc_ground.py` and `tools/dlc_landmarks.py` use the local expansion masters. `tools/world_zones.py` reads region boundaries and partitions the wider areas by native exterior sub-block. `tools/lot_titles.py` writes the per-installation spatial index during the build. The public source bundle omits that generated file. `tools/pile.py` produces the raised ball covers from the [registered shell sheets](../art/shell/prompts.json), `tools/shell_objects.py` and `tools/shell_streets.py`.
 
 Earth uses the bundled Natural Earth outlines in `art/earth-land.json`. The final Boston pickup uses `art/boston-land.json`, a separate MassGIS boundary that sets the **28.12 km** collection threshold. Both inputs work offline.
 
@@ -80,7 +86,11 @@ For a focused map check after the build, run the following scripts. The optional
 & $python -X utf8 -B test/test_drive_pex.py
 & $python -X utf8 -B test/test_lod_tables.py
 & $python -X utf8 -B tools/lot_titles.py --check
-& $python -X utf8 -B test/test_lot_grid.py --pex build/Arcade/Scripts/ScrapRollLots.pex
+& $python -X utf8 -B test/test_lot_grid.py --boards qa/boards.json --pex build/Arcade/Scripts/ScrapRollLots.pex
+& $python -X utf8 -B test/test_world_zones.py --local
+& $python -X utf8 -B test/test_dlc_terrain.py --local
+& $python -X utf8 -B test/test_dlc_landmarks.py --installed
+& $python -X utf8 -B test/test_facade_shading.py --require-receive
 & $python -X utf8 -B test/yard_lots.py
 ```
 

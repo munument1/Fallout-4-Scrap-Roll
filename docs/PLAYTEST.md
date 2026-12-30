@@ -2,7 +2,7 @@
 
 Use the [installation steps](../README.md) and a [dedicated Mod Organizer 2 profile](../travel/SAFETY.md) with its own INI files and saves. Enable the Full package, Fallout 4 with all six expansions and the matching F4SE scripts. Disable other mods and autosaves. Launch F4SE through MO2 and choose **New Game** for each session. Keep campaign saves out of this profile.
 
-The following checks describe expected behavior for the three-map build. The [earlier gameplay samples](#earlier-gameplay-checks) document a previous course. Record the game and F4SE versions, starting size, mode, landing and last action when reporting an issue.
+The following checks describe expected behavior for the seven miniature maps and the full-size game worlds. Record the game and F4SE versions, starting size, mode, landing and last action when reporting an issue.
 
 ## Quick checks in the game
 
@@ -27,26 +27,27 @@ The following checks describe expected behavior for the three-map build. The [ea
 
 For a long object, choose **More sizes → 1.48 m Long tools → Scrap Yard**. Roll a broom through a complete turn. The handle should lift the center when it reaches the ground. At **6.50 m Timber**, collect several trees and try a short F7 tap. Watch for a clear view of the ball after the camera resets.
 
-## Check the three maps
+## Check the seven maps
 
-Start in **Free Play → More sizes → Map sizes**. Try each landing directly. The first landing in each row is also the destination when the ball grows into that map. Cross **24 m**, **650 m** and **16 km** during play to check the automatic transfers. Look for the closing iris, a clear view after loading, the new location and the same score. Wait for control to return before driving.
+Choose **Free Play → 2.90 m People → Scrap Yard**. This is the largest start. Roll through props and vehicles until the ball reaches **24 m**. Watch the closing circle, then wait for the landing to finish. Stay still and check that the score is steady.
 
-| Map and starting sizes | Landings | What to check |
+| Region | Building lots | Terrain groups |
 | --- | --- | --- |
-| **Boston Streets** · 24 m, 55 m, 200 m | South End, Ballpark, Seaport | Pause after arrival. A stationary ball should score nothing. Roll through the center of a building or block, then cross the same spot again. The lot should score once. Streets and ground stay in place. |
-| **Greater Boston** · 650 m, 1.20 km, 2.10 km, 6.50 km | South Shore, Charles River, Harbor | Roll across the shore. Sections of land, roads and buildings should come up together. Water remains visible. Return over a cleared area to check for repeat scores. |
-| **Earth** · 16 km | Atlantic approach | Collect city centers. At **28.12 km**, follow the directions beside **BOSTON Ready** to the gold ring on the northeast coast of the United States. Roll over the Boston outline to finish. |
+| Commonwealth | Boston Streets · 963 | Greater Boston · 160 |
+| Far Harbor | Far Harbor · 239 | The Island · 51 |
+| Nuka-World | Nuka-Town · 267 | Nuka-World · 34 |
 
-On **Boston Streets**, approach the skyline from the harbor. Check the double deck at Mass Bay Medical Center, the ballpark and the highway ramps on the northwestern ridge. Move toward a building, back away and approach it again. A change of detail should leave one building in place until its lot is collected. When a lot comes up, watch for buildings left hanging over the cleared ground.
-
-On either Boston map, clear a recognizable lot. Use **F8 → Far Harbor**, then **F8 → Resume map** and revisit the lot. It should stay cleared until the next round. Start a new round at the same size and landing to check that it returns.
-
-On **Earth**, turn away from Boston after reaching the threshold, then turn back. The target should stay on the gold ring. If you reach the threshold on a regional detour, use **F8 → Resume map**. Boston should score once. Free Play and Scavenge end on contact. Time Attack continues until the clock runs out. See [Map scale](SCALE.md) for the difference between the displayed diameter and the ball’s size on the course.
+1. On **Boston Streets**, approach the skyline from the harbor. Check the double deck at Mass Bay Medical Center, the ballpark and the highway ramps on the northwestern ridge. Back away and approach the same building. Expect a single building through the detail change and a single score when it comes up. Its copy on the ball can outlast smaller pickups.
+2. Clear a recognizable lot and note the counter. Use **F8** to visit both expansions. Roll through a building on each. Return via **F8 → Commonwealth**. Check that the first lot is still gone, the Boston counter is unchanged and the ball has kept its size. Use **Resume map** to return to the current region’s landing.
+3. Follow the direction and distance on the display. The building stage stays open until every lot in that region is collected, even above **650 m**. On the terrain stage, try the shore, a road or a hill. They should lift together within the same group. Return to an empty space to check for a second score.
+4. A cleared expansion points back to the Commonwealth. It can be left unfinished. The move to **Earth** requires all 963 Boston lots, all 160 Greater Boston groups and a diameter of at least **16 km**.
+5. Collect city centers on **Earth**. At **28.12 km**, turn away from Boston and back. The target should stay on the gold ring. Boston scores once. Contact ends Free Play and Scavenge. Time Attack runs to zero. See [Map scale](SCALE.md) for the displayed diameter and the ball’s size on each course.
+6. After a completed round, start again. Confirm that progress has reset and collected groups are back.
 
 ## Travel, timing and replay
 
-- **Regional travel.** Try **F8 → Commonwealth**, **F8 → Far Harbor** and **F8 → Nuka-World** on consecutive trips. Look for the tumbling objects to cover and reveal each transition. A plain fade can appear if the custom menu is unavailable. Check size, score and control on arrival. Below 24 m, F8 offers **Scrap Yard**. At map sizes, **Resume map** returns from a region to the first landing for the current size.
-- **Local travel.** Start at **0.18 m Tiny → Goodneighbor**. Approach the Third Rail and press **F2**. Press F2 inside to leave. At 9 m, check **Towns only** outside a town. At 650 m or larger, take an F8 regional detour and confirm that F2 blocks new entrances. Check the [route list](LOCATIONS.md) for limits and exits.
+- **Regional travel.** Try **F8 → Commonwealth**, **F8 → Far Harbor** and **F8 → Nuka-World** on consecutive trips. Look for the tumbling objects to cover and reveal each transition. A plain fade can appear if the custom menu is unavailable. Check size, score and control on arrival. Below 24 m, F8 offers **Scrap Yard**. From 24 m, each region has its own course.
+- **Local travel.** Start at **0.18 m Tiny → Goodneighbor**. Approach the Third Rail and press **F2**. Press F2 inside to leave. At 9 m, check **Towns only** outside a town. On a miniature map, confirm that F2 points to F8. Check the [route list](LOCATIONS.md) for limits and exits.
 - **Escape away from a map.** Hold **F7** for at least one second and release it. From Scrap Yard or below 9 m, expect Starlight Drive-In. Stay near its landing and repeat to reach the open yard. From 9 m outside the yard, the long release takes you directly to Scrap Yard. A long release while on a map stays on that map.
 - **Time Attack.** Leave the F6 question open for a few seconds, then decline. Repeat with F8 and **Keep rolling**. Check that the clock excludes time spent choosing and transferring. Finish 180 seconds of active play, dismiss the result and repeat at the same starting size. The session best should survive the restart. An early exit through F6 shows the result without setting a new best.
 - **Scavenge.** Outside the yard and miniature maps, try an eligible loose item in the Commonwealth. Check the inventory after the round. Owned, quest or unsupported items can be skipped. On the miniature maps, the original Commonwealth buildings stay in place.
@@ -65,7 +66,7 @@ The **Source ZIP** includes `docs/BUILD.md` and the scripts below. Run `build_al
 | `test/ground_anchors.py` | Active vehicle and road dimensions and all 48 wheel contacts at six shared sites, with a stacked interchange and open water as controls |
 | `test/test_drive_pex.py` | Acceleration, braking, reversal, steering, key releases between updates, camera-independent heading, raised deck heights, jump and bounds |
 | `test/test_lod_tables.py` | Near and distant building references, ownership and initial visibility in a synthetic yard plugin |
-| `tools/lot_titles.py --check` and `test/test_lot_grid.py --pex build/Arcade/Scripts/ScrapRollLots.pex` | Lot titles, detail pairs and compiled contact queries against the two surveyed boards |
+| `tools/lot_titles.py --check` and `test/test_lot_grid.py --pex build/Arcade/Scripts/ScrapRollLots.pex` | Lot titles, detail pairs and compiled contact queries against all six collection maps |
 | `test/yard_lots.py` | Idle starts, swept contacts, duplicate prevention, mounting, detail changes, region detours and cleanup |
 | `test/mechanics.py` and `test/motion.py` | Menus, growth thresholds, Boston, steering response, long objects, scoring, clock and replay using simulated engine calls |
 | `test/static_pickups.py` | Size and ownership checks, temporary removal and restoration of reviewed world references |
@@ -74,19 +75,9 @@ The **Source ZIP** includes `docs/BUILD.md` and the scripts below. Run `build_al
 
 These tests can catch a wrong lot ID, a misplaced contact or a second score. Check the actual game for clipping, frame rate, script scheduling, controls and loading transitions.
 
-## Earlier gameplay checks
+## Interpreting the checks
 
-These samples came from isolated sessions on Fallout 4 1.11.240.0 with F4SE 0.7.9 and new characters. They predate the three maps and keyboard steering. The earlier course used Scrap Yard through the Boston finish. Use the current map menu above when testing the new route.
-
-| Earlier run | Observation |
-| --- | --- |
-| Free Play from 18 cm | Boston became available at 28.22 km after 534 pickups. Taking it ended the run at **29.20 km after 535 pickups** in 26 minutes 7 seconds. |
-| Three-minute Time Attack from 18 cm | 117 pickups and a final diameter of 1.69 m |
-| Three-minute Time Attack from 16 km | 25 pickups and a final diameter of 36.48 km. Boston scored on pickup 12. The next 13 items still counted. |
-| Diamond City Market | The stadium gate opened and F2 reached the market. One billiard ball raised the diameter from 18 cm to 19.58 cm. A long F7 release moved that ball to Starlight. |
-| French installation | Menu text stayed in English. Pickup labels included *Boule numéro huit* and *Centre-ville*. Korean labels were checked with simulated inputs only. |
-
-The earlier yard run averaged 59.67 fps across 276 measurement intervals at 1024×576 on the low preset. Separate short runs at Boston Common averaged 30.92 fps from 18 cm and 44.73 fps from 650 m at 1440×810. The intervals include test-driver overhead. These figures describe the old course on one machine and cannot predict performance on the new maps.
+Keep a separate record for live runs and offline script checks. For a live run, save a screenshot at each landing, before and after a detour, and at the result screen. Include the course count, resolution and graphics preset. A completed sweep in a simulated engine checks the scoring rules. Reaching the same result in the game also depends on the engine loading the map and processing input.
 
 ## Limits
 

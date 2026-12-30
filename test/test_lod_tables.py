@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from pathlib import Path
+import re
 from struct import pack, unpack
 import sys
 from types import SimpleNamespace
@@ -29,6 +30,14 @@ INVENTORY = {
     202: source("DryDock", (-150, -4, -15, 127, 78, 70)),
 }
 LOAD = 1 << 24
+# The runtime level, entry cell, pickup STAT block and displayed name form
+# an external contract. Keep expected values independent of scale_cells.
+EXPANSIONS = (
+    (4, "HarborCity", 0x3001, 0x104000, "Far Harbor"),
+    (5, "HarborRelief", 0x3301, 0x105000, "The Island"),
+    (6, "NukaCity", 0x3601, 0x204000, "Nuka-Town USA"),
+    (7, "NukaRelief", 0x3901, 0x205000, "Nuka-World"),
+)
 
 
 def instance(index, paired, shift):
@@ -67,6 +76,25 @@ def mixed():
     return data
 
 
+def seven(data):
+    for level, stage, _, _, title in EXPANSIONS:
+        floor = "Map"+stage+"Ground"
+        data["models"][floor] = dict(box=[-15000, -15000, -1, 15000, 15000, 3])
+        names = [floor]
+        data["stages"][stage] = dict(names=names, diameter_m=[24 if level in (4, 6) else 650])
+        # Deliberately use the same unsorted indices in all four regions.
+        for index in (4095, 0, 1):
+            mesh = f"Map{stage}Lot{index:04d}"
+            names.append(mesh)
+            row = dict(box=[-120, -80, 0, 120, 80, 90], origin=[level, 12000-index, 4],
+                       pickup=dict(index=index, title=f"{title} pier {index}"))
+            if index == 1:
+                row["mounted"] = dict(name=mesh+"Pin", box=[-130, -92, 0, 130, 92, 102],
+                                      sha256="1"*64, draws=1, triangles=368)
+            data["models"][mesh] = row
+    return data
+
+
 def build(data):
     audit.check_sources(data["models"], INVENTORY)
     raw, report = yard.build_maps(yard.create(), data)
@@ -79,6 +107,121 @@ def members(records, local):
 
 
 class Tables(unittest.TestCase):
+    def test_seven_courses(self):
+        old, _ = build(mixed())
+        data = seven(mixed())
+        raw, report = yard.build_maps(yard.create(), data)
+        records, groups = audit.inspect_plugin(raw)
+        header = dict(records.pop(0)[3])
+        self.assertEqual(header[b"MAST"], b"Fallout4.esm\0")
+        self.assertEqual(unpack("<fII", header[b"HEDR"]), (1., len(records)+len(groups), 0x20A000))
+        records = {uid-LOAD: row for uid, row in records.items()}
+        self.assertEqual(max(records), 0x209FFF)
+        self.assertEqual(sum(row[0] == b"CELL" for row in records.values()), 8)
+        # Every legacy record retains its flags, owner groups and field bytes.
+        self.assertEqual({uid: records[uid] for uid in old}, old)
+        self.assertEqual({uid for uid, row in records.items() if row[0] == b"FLST"},
+                         {0x1A01, 0x1A02, 0x1A04, 0x1A05, 0x1A06, 0x1A07, 0x1A11, 0x1A12})
+        for level, stage, cell, base, title in EXPANSIONS:
+            with self.subTest(course=stage):
+                tag, flags, owner, fields = records[cell]
+                self.assertEqual((tag, flags), (b"CELL", 0))
+                self.assertEqual(owner[-2:], ((2, cell%10), (3, cell//10%10)))
+                self.assertEqual(dict(fields)[b"FULL"], (title+"\0").encode())
+                self.assertEqual(dict(fields)[b"EDID"], f"ScrapRoll{stage}01\0".encode())
+                self.assertEqual(report[stage]["native_ref_count"], 0)
+                self.assertNotIn("lod_flist", report[stage])
+                self.assertEqual(report[stage]["collision_markers"], 41)
+                self.assertEqual(report[stage]["focus_height"], 576.)
+                xy = (7050, 3575) if level in (4, 5) else (1200, -8100)
+                self.assertEqual(report[stage]["entries"], [(*xy, 0)])
+                self.assertEqual(members(records, 0x1A00+level), [base, base+1, base+4095])
+                self.assertEqual(dict(records[0x1F00+0x100*level][3])[b"MODL"],
+                                 f"ScrapRoll\\Map{stage}Ground.nif\0".encode())
+                for slot, model in ((1, 0x34), (4, 0x32)):
+                    tag, flags, path, fields = records[cell+slot]
+                    self.assertEqual((tag, flags, path[-1]), (b"REFR", 0x400, (8, LOAD+cell)))
+                    self.assertEqual(audit.number(dict(fields)[b"NAME"]), model)
+                    self.assertEqual(unpack("<6f", dict(fields)[b"DATA"]), (*xy, 584., 0., 0., 0.))
+                self.assertNotIn(cell+2, records)
+                self.assertNotIn(cell+3, records)
+                for index in (4095, 0, 1):
+                    model = f"Map{stage}Lot{index:04d}"
+                    fid = base+index
+                    tag, flags, path, values = records[fid+0x2000]
+                    self.assertEqual((tag, flags, path[-1]), (b"REFR", 0x400, (8, LOAD+cell)))
+                    self.assertEqual(audit.number(dict(values)[b"NAME"]), LOAD+fid)
+                    self.assertEqual(unpack("<6f", dict(values)[b"DATA"])[:3], (level, 12000-index, 4))
+                    self.assertNotIn(b"XESP", dict(values))
+                    for uid, suffix in ((fid, ""), (fid+0x4000, "Pin" if index == 1 else "")):
+                        tag, _, _, fields = records[uid]
+                        self.assertEqual(tag, b"STAT")
+                        self.assertEqual(dict(fields)[b"MODL"], f"ScrapRoll\\{model}{suffix}.nif\0".encode())
+                        self.assertEqual(dict(fields)[b"FULL"], f"{title} pier {index}\0".encode())
+
+    def test_seven_routes(self):
+        directory = Path(__file__).resolve().parents[1]/"travel"
+        expected = [(1, 0x1000), (2, 0x1300), (3, 0x1600)]
+        expected.extend((level, cell) for level, _, cell, _, _ in EXPANSIONS)
+        for name in ("ScrapRollRoutes.psc.in", "ScrapRollRoutes.psc"):
+            source = (directory/name).read_text("utf8")
+            cells = source.split("Int Function MapCell(Int level) Global")[1].split("EndFunction")[0]
+            pairs = re.findall(r"If level == (\d+)\s+Return (0x[0-9a-fA-F]+)", cells)
+            self.assertEqual([(int(level), int(cell, 16)) for level, cell in pairs], expected)
+            self.assertTrue(cells.strip().endswith("Return 0"))
+            move = source.split("Bool Function ToMap(Int level, Int entry) Global")[1].split("EndFunction")[0]
+            self.assertIn("targetId == 0 || entry < 0 || entry > 2 || (level >= 3 && entry > 0)", move)
+            self.assertIn("Return MovePlayer(targetId+1+entry,0x34,0,targetId,3,true,", move)
+
+    def test_region_isolation(self):
+        data = seven(boards())
+        records, _ = build(data)
+        self.assertNotIn(0x1A11, records)
+        self.assertNotIn(0x1A12, records)
+        for level, stage, _, _, _ in EXPANSIONS:
+            self.assertNotIn(0x1A10+level, records)
+            with self.subTest(stage=stage), self.assertRaises(AssertionError):
+                partial = deepcopy(data)
+                for mesh in partial["stages"].pop(stage)["names"]:
+                    del partial["models"][mesh]
+                yard.check_map_data(partial)
+            for paired in (True, False):
+                with self.subTest(stage=stage, paired=paired), self.assertRaises(AssertionError):
+                    invalid = deepcopy(data)
+                    lot(invalid, stage, 7, [instance(101, paired, 4)])
+                    yard.check_map_data(invalid)
+
+    def test_release_map_contract(self):
+        # No stage files are needed. Exercise the same reader as the archive
+        # verifier, including Earth's ninth static and the highest slot.
+        import release
+        data = seven(mixed())
+        for i in range(8):
+            name = f"MapEarthOrbit{i}"
+            data["stages"]["Earth"]["names"].append(name)
+            data["models"][name] = dict(box=[0, 0, 0, 10, 10, 10])
+        blob, _ = yard.build_maps(yard.create(), data)
+        records = release.plugin("ScrapRollYard.esp", blob)
+        release.check_yard_maps(records, data)
+        with self.assertRaisesRegex(release.InvalidBuild, "Incomplete set"):
+            release.check_yard_maps(records, mixed())
+        for destination, source in (
+                (0x3002, 0x3602),            # wrong approach
+                (0x1A04, 0x1A06),            # lot list from the other city
+                (0x1A14, 0x1A11),            # unwanted LOD table
+                (0x106000, 0x206000),        # cross-region reference
+                (0x108001, 0x108000),        # stale pin
+                (0x209FFF, 0x109FFF),        # region offset lost
+                (0x20A000, 0xC000),          # spare LOD marker
+                (0x2600, 0x2500),            # wrong static base
+                (0x2208, 0x1608)):           # wrong Earth overflow slot
+            with self.subTest(form=hex(destination)), self.assertRaises(release.InvalidBuild):
+                release.check_yard_maps({**records, destination: records[source]}, data)
+        with self.assertRaisesRegex(release.InvalidBuild, "Unexpected native"):
+            bad = deepcopy(data)
+            bad["models"]["MapNukaCityLot0001"]["instances"] = [instance(101, True, 3)]
+            release.check_yard_maps(records, bad)
+
     def test_legacy_ids(self):
         data = boards()
         records, _ = build(data)

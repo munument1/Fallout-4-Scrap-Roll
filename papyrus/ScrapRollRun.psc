@@ -18,6 +18,7 @@ Int[] mounts
 Int[] mountsB
 Int[] highlights
 Float[] sizeOnPin
+Float[] firstReach
 Float[] lever
 Float[] radOffset
 Float currentRise
@@ -114,6 +115,27 @@ Int place
 Int mapLevel
 Int mapEntry
 Int visitedMap
+Int courseRegion = 1
+Int activeBoard
+Int[] boardGoals
+Int[] boardTaken
+Int boardProgress
+Int boardGoal
+Int lotBase
+Int[] activeFirst
+Int[] activeLast
+Int[] islandCity
+Int[] islandLand
+Int[] parkCity
+Int[] parkLand
+Int[] inboxBoards
+Int processingBoard
+Int guideLot
+Float guideX
+Float guideY
+Float guideDistance
+Int guidePass
+Int guideCursor
 Int growthTrips
 Int regionVisits
 Int initial
@@ -774,42 +796,13 @@ Int Function ChooseSize()
     ElseIf n == 2
         Return 5
     ElseIf n == 3
-        Return 9
+        Return 8
     ElseIf n == 4
-        Return 12
+        Return 9
     ElseIf n == 5
-        Return 13
+        Return 11
     ElseIf n == 6
-        While n == 6
-            n = Ask(0x832)
-            If n >= 0 && n <= 3
-                Return n+14
-            ElseIf n == 4
-                Return 8
-            ElseIf n == 5
-                Return 11
-            ElseIf n == 6
-                Int large = Ask(0x835)
-                If large == 0
-                    Return 18
-                ElseIf large == 1
-                    Return 19
-                ElseIf large == 2
-                    Return 21
-                ElseIf large == 3
-                    Return 23
-                ElseIf large == 4
-                    Return 24
-                ElseIf large == 5
-                    Return 25
-                ElseIf large == 6
-                    Return 27
-                ElseIf large == 7
-                    Return 29
-                EndIf
-            EndIf
-        EndWhile
-        Return -2
+        Return 12
     EndIf
     Return -1
 EndFunction
@@ -836,25 +829,61 @@ String Function MapTitle(Int level)
     Return "Scrap Yard"
 EndFunction
 
-Int Function ChooseLanding(Int stage)
-    Int n = Ask(0x837 + stage)
-    If n < 0 || n >= 3 || (stage == 3 && n > 0)
-        Return -1
+Int Function BoardID(Int level, Int region)
+    If (region == 2 || region == 3) && (level == 1 || level == 2)
+        Return level + 2*region - 1
     EndIf
-    mapEntry = n
-    Return 13 + stage
+    Return level
 EndFunction
 
-Bool Function ReachMap(Int level, Int entry)
-    If !ScrapRollRoutes.ToMap(level,entry) || !ScrapRollRoutes.InMap(level)
+Bool Function Cleared(Int board)
+    Return boardGoals && boardTaken && boardGoals[board] > 0 && boardTaken[board] >= boardGoals[board]
+EndFunction
+
+; Size sets an upper bound. F8, emergency travel and an oversized ball from
+; another world must all pass the same two independent completion checks.
+Int Function CourseMap(Float d, Int region = 1)
+    Int level = ScaleMap(d)
+    If level < 2 || !Cleared(BoardID(1,region))
+        If level > 0
+            Return 1
+        EndIf
+        Return 0
+    EndIf
+    If level == 3 && region == 1 && Cleared(2)
+        Return 3
+    EndIf
+    Return 2
+EndFunction
+
+String Function BoardLabel(Int level, Int region)
+    If region == 2
+        If level == 1
+            Return "Far Harbor"
+        EndIf
+        Return "The Island"
+    ElseIf region == 3
+        If level == 1
+            Return "Nuka-Town USA"
+        EndIf
+        Return "Nuka-World"
+    EndIf
+    Return MapTitle(level)
+EndFunction
+
+Bool Function ReachMap(Int level, Int entry, Int region = 1)
+    If level < 1 || level != CourseMap(diameter,region)
+        Return false
+    EndIf
+    Int board = BoardID(level,region)
+    If !ScrapRollRoutes.ToMap(board,entry) || !ScrapRollRoutes.InMap(board)
         Return false
     EndIf
     mapLevel = level
     mapEntry = entry
-    site = MapTitle(level)
-    If visitedMap < level
-        visitedMap = level
-    EndIf
+    courseRegion = region
+    site = BoardLabel(level,region)
+    visitedMap = level
     Return true
 EndFunction
 
@@ -927,10 +956,25 @@ Function TravelRegion(Int region)
     phase = 4
     confirmExit = false
     PauseWorkers()
-    Int level = ScaleMap(diameter)
     Int previous = mapLevel
+    Int oldWorld = courseRegion
+    Int world = courseRegion
+    If region >= 1 && region <= 3
+        world = region
+    EndIf
+    If world < 1 || world > 3
+        world = 1
+    EndIf
+    Int level = CourseMap(diameter,world)
+    Bool onCourse = region == 0 || region == 4 || (level > 0 && region >= 1 && region <= 3)
+    Bool allowed = true
+    If world == 2
+        allowed = Game.IsPluginInstalled("DLCCoast.esm")
+    ElseIf world == 3
+        allowed = Game.IsPluginInstalled("DLCNukaWorld.esm")
+    EndIf
     Int targetEntry = 0
-    If level == previous
+    If level == previous && world == oldWorld
         targetEntry = mapEntry
     EndIf
     HideDisplay()
@@ -943,14 +987,16 @@ Function TravelRegion(Int region)
         controls.EnableMovement(true)
     EndIf
     Bool ok = false
-    If !abort && !closing
-        If region == 0 || region == 4
+    If !abort && !closing && allowed
+        If onCourse
             If level > 0
-                ok = ReachMap(level,targetEntry)
+                ok = ReachMap(level,targetEntry,world)
             Else
                 ok = ScrapRollRoutes.Yard()
                 If ok
                     mapLevel = 0
+                    courseRegion = 1
+                    visitedMap = 0
                     site = MapTitle(0)
                 EndIf
             EndIf
@@ -959,26 +1005,28 @@ Function TravelRegion(Int region)
             If ok
                 site = ScrapRollRoutes.RegionName(region)
                 mapLevel = 0
-                regionVisits += 1
-                ; F8 can leave any stage for a detour. A new threshold still
-                ; advances it. The final Boston contact lives on Earth alone.
+                courseRegion = world
+                ; Custom destinations are an explicit detour. F8 Resume
+                ; returns to the current world with its own progress.
                 visitedMap = level
             EndIf
         EndIf
+        If ok && region != 0 && region != 4
+            regionVisits += 1
+        EndIf
     EndIf
     If !ok && !abort && !closing
-        ; Reconcile the live cell after a delayed or rejected warp.
-        If level > 0 && ScrapRollRoutes.InMap(level)
+        If allowed && onCourse && level > 0 && ScrapRollRoutes.InMap(BoardID(level,world))
             mapLevel = level
+            courseRegion = world
             visitedMap = level
-            site = MapTitle(level)
-            ; An absent add-on has not succeeded merely by leaving us here.
-            ok = region == 0 || region == 4
-        ElseIf previous > 0 && !ScrapRollRoutes.InMap(previous)
+            site = BoardLabel(level,world)
+            ok = true
+        ElseIf previous > 0 && !ScrapRollRoutes.InMap(BoardID(previous,oldWorld))
             mapLevel = 0
         EndIf
         If region == 0 && !ok
-            ; No transfer loop if a map cannot load. F8 can retry it.
+            ; Prevent a failed automatic warp from looping. F8 can retry.
             visitedMap = level
         EndIf
     EndIf
@@ -1009,10 +1057,6 @@ Function TravelRegion(Int region)
 EndFunction
 
 Int Function ChooseStart()
-    Int target = ScaleMap(initialM)
-    If target > 0
-        Return ChooseLanding(target)
-    EndIf
     mapEntry = 0
     Int n = Ask(0x833)
     If n == 0
@@ -1085,9 +1129,6 @@ Function Menu()
             place = ChooseStart()
             If place == -1
                 phase = 8
-            ElseIf place > 13
-                site = MapTitle(place - 13)
-                phase = 4
             ElseIf place == 13
                 site = "Scrap Yard"
                 phase = 4
@@ -1453,12 +1494,20 @@ Function Tune(Bool force)
     ; deck. The ball, collectible parents and pickups remain at street level.
     ; The shoulder offset tilts the camera around the focus. Aim down
     ; slightly further on the two miniature boards to include nearby roofs.
+    ; Frame the miniature buildings more closely after map travel. Shorten
+    ; the height above the core in the same proportion as the zoom radius.
+    ; Preserve the open end of the original mouse-wheel range.
+    Float farZoom = zoom*1.45
+    If mapLevel > 0 && yard
+        zoom *= 0.78
+        vertical = radius + 0.78*(vertical-radius)
+    EndIf
     If focusHeight > 0.0
         vertical += 0.38*focusHeight
     EndIf
     Utility.SetINIFloat("fOverShoulderPosX:Camera",side)
     Utility.SetINIFloat("fOverShoulderPosZ:Camera",vertical)
-    Utility.SetINIFloat("fVanityModeMaxDist:Camera",zoom*1.45)
+    Utility.SetINIFloat("fVanityModeMaxDist:Camera",farZoom)
     Utility.SetINIFloat("fVanityModeMinDist:Camera",zoom)
     Game.UpdateThirdPerson()
 EndFunction
@@ -1529,12 +1578,25 @@ Function ResetPending()
     processingPin = None
     inboxPins = None
     inboxTitles = None
+    inboxBoards = None
+    processingBoard = 0
 EndFunction
 
 Function ResetBoard()
     ResetPending()
     mapLevel = 0
     visitedMap = 0
+    courseRegion = 1
+    If place == 10
+        courseRegion = 2
+    ElseIf place == 11 || place == 12
+        courseRegion = 3
+    EndIf
+    boardGoals = new Int[8]
+    boardTaken = new Int[8]
+    activeBoard = 0
+    boardProgress = 0
+    boardGoal = 0
     growthTrips = 0
     regionVisits = 0
     coverCount = 0
@@ -1596,6 +1658,7 @@ Function ResetBoard()
     original = new Float[20]
     lever = new Float[20]
     sizeOnPin = new Float[20]
+    firstReach = new Float[20]
     ; The last entry adds the outer skin to the minimum ground clearance.
     radOffset = new Float[21]
     currentRise = 0
@@ -1619,6 +1682,8 @@ Function ResetBoard()
     reach = new Float[16]
     fieldScale = new Float[16]
     inbox = new Int[40]
+    inboxBoards = new Int[40]
+    processingBoard = 0
     credit = new Int[40]
     inboxPins = new Form[40]
     inboxTitles = new String[40]
@@ -1687,14 +1752,12 @@ Function BeginRun()
     Frame(4)
     EnterArcade()
     Bool arrived = false
-    Bool cover = place > 13 || place == 10 || place == 11 || place == 12 || (fromMap && place == 0)
+    Bool cover = place == 10 || place == 11 || place == 12 || (fromMap && place == 0)
     If !abort && cover
         BeginCover(place == 10 || place == 11 || place == 12)
     EndIf
     If !abort
-        If place > 13
-            arrived = ReachMap(place - 13,mapEntry)
-        ElseIf fromMap && place == 0
+        If fromMap && place == 0
             arrived = ReturnHome()
             site = "Vault 111"
         ElseIf hereAgain
@@ -1956,24 +2019,131 @@ Float Function MapScale()
 EndFunction
 
 Int Function MaterialId()
-    ; Enamel is unchanged through the timber tier.
-    If diameter >= 650.0
-        Return 0x815
-    ElseIf diameter >= 55.0
-        Return 0x814
-    ElseIf diameter >= 9.0
-        Return 0x813
+    ; Metric covers are purely visual. IDs follow tools/pile.py GATES.
+    If diameter < 9.0
+        Return 0x823
     EndIf
-    ; Use one parent at every orange size. Replacing it at 3.5 m made
-    ; Collect wait for up to twenty effects to be remounted in sequence.
-    Return 0x823
-EndFunction
-
-Float Function BaseRadius(Int skin)
-    If skin == 0x815
-        Return 128.0
+    If diameter >= 25190.0
+        Return 0xA28
     EndIf
-    Return 64.0
+    If diameter >= 20650.0
+        Return 0xA27
+    EndIf
+    If diameter >= 16930.0
+        Return 0xA26
+    EndIf
+    If diameter >= 13880.0
+        Return 0xA25
+    EndIf
+    If diameter >= 11380.0
+        Return 0xA24
+    EndIf
+    If diameter >= 9330.0
+        Return 0xA23
+    EndIf
+    If diameter >= 7650.0
+        Return 0xA22
+    EndIf
+    If diameter >= 6270.0
+        Return 0xA21
+    EndIf
+    If diameter >= 5140.0
+        Return 0xA20
+    EndIf
+    If diameter >= 4210.0
+        Return 0xA1F
+    EndIf
+    If diameter >= 3450.0
+        Return 0xA1E
+    EndIf
+    If diameter >= 2830.0
+        Return 0xA1D
+    EndIf
+    If diameter >= 2320.0
+        Return 0xA1C
+    EndIf
+    If diameter >= 1900.0
+        Return 0xA1B
+    EndIf
+    If diameter >= 1560.0
+        Return 0xA1A
+    EndIf
+    If diameter >= 1280.0
+        Return 0xA19
+    EndIf
+    If diameter >= 1050.0
+        Return 0xA18
+    EndIf
+    If diameter >= 865.0
+        Return 0xA17
+    EndIf
+    If diameter >= 710.0
+        Return 0xA16
+    EndIf
+    If diameter >= 581.0
+        Return 0xA15
+    EndIf
+    If diameter >= 476.0
+        Return 0xA14
+    EndIf
+    If diameter >= 389.0
+        Return 0xA13
+    EndIf
+    If diameter >= 318.0
+        Return 0xA12
+    EndIf
+    If diameter >= 260.0
+        Return 0xA11
+    EndIf
+    If diameter >= 212.0
+        Return 0xA10
+    EndIf
+    If diameter >= 174.0
+        Return 0xA0F
+    EndIf
+    If diameter >= 142.0
+        Return 0xA0E
+    EndIf
+    If diameter >= 116.0
+        Return 0xA0D
+    EndIf
+    If diameter >= 95.0
+        Return 0xA0C
+    EndIf
+    If diameter >= 78.0
+        Return 0xA0B
+    EndIf
+    If diameter >= 64.0
+        Return 0xA0A
+    EndIf
+    If diameter >= 52.0
+        Return 0xA09
+    EndIf
+    If diameter >= 43.0
+        Return 0xA08
+    EndIf
+    If diameter >= 35.0
+        Return 0xA07
+    EndIf
+    If diameter >= 29.0
+        Return 0xA06
+    EndIf
+    If diameter >= 24.0
+        Return 0xA05
+    EndIf
+    If diameter >= 20.0
+        Return 0xA04
+    EndIf
+    If diameter >= 16.5
+        Return 0xA03
+    EndIf
+    If diameter >= 13.5
+        Return 0xA02
+    EndIf
+    If diameter >= 11.0
+        Return 0xA01
+    EndIf
+    Return 0xA00
 EndFunction
 
 Float Function Front()
@@ -2101,9 +2271,9 @@ Bool Function ReadyField(Bool routed)
     ; Recognize the raised markers at runtime. Stock locations and earlier
     ; flat test cells never acquire the miniature board's height offset.
     Float nextFocus = 0.0
-    If mapLevel == 1 && pilot.GetPositionZ() > 680.0
+    If mapLevel == 1 && courseRegion == 1 && pilot.GetPositionZ() > 680.0
         nextFocus = 768.0
-    ElseIf mapLevel == 2 && pilot.GetPositionZ() > 500.0
+    ElseIf (mapLevel == 2 || mapLevel == 1) && pilot.GetPositionZ() > 500.0
         nextFocus = 576.0
     EndIf
     If nextFocus > 0.0
@@ -2155,16 +2325,12 @@ Bool Function ReadyField(Bool routed)
 EndFunction
 
 Bool Function ChangeSkin(Int skin)
-    ; At the late texture changes avoid replacing up to twenty mounted
-    ; children. The new coat inherits the existing frame and scale, just
-    ; like an ordinary prop. A failed mount can use the full rebuild path.
-    If !orb || !pivotRoot || !pivotRoot.Is3DLoaded() || abort || phase != 6
+    ; One cover hangs on the same pivot as the twenty retained silhouettes.
+    ; A retry can leave the old cover visible without changing the carrier.
+    If !orb || !pivotRoot || !pivotRoot.Is3DLoaded() || abort || (phase != 6 && phase != 4)
         Return false
     EndIf
-    If style != 0x823 && style != 0x813 && style != 0x814
-        Return false
-    EndIf
-    If skin != 0x813 && skin != 0x814 && skin != 0x815
+    If skin < 0xA00 || skin > 0xA28
         Return false
     EndIf
     Int born = generation
@@ -2174,20 +2340,19 @@ Bool Function ChangeSkin(Int skin)
         Utility.Wait(0.025)
         tries += 1
     EndWhile
-    If !coat || !coat.Is3DLoaded() || born != generation || abort || phase != 6
+    If !coat || !coat.Is3DLoaded() || born != generation || abort || (phase != 6 && phase != 4)
         Destroy(coat)
         Return false
     EndIf
-    coat.SetScale(1.02*pivotRadius/BaseRadius(skin))
+    coat.SetScale(pivotRadius/64.0)
     coat.AttachTo(orb)
-    If abort || born != generation || phase != 6
+    If abort || born != generation || (phase != 6 && phase != 4)
         Destroy(coat)
         Return false
     EndIf
     ObjectReference old = skinLayer
     skinLayer = coat
-    radOffset[20] = 0.02
-    FitGrip()
+    radOffset[20] = 0.0
     style = skin
     Destroy(old)
     Return true
@@ -2196,7 +2361,7 @@ EndFunction
 Bool Function BuildOrb()
     Int born = generation
     Int skin = MaterialId()
-    ObjectReference root = pilot.PlaceAtMe(LocalForm(skin),1,false,true,true)
+    ObjectReference root = pilot.PlaceAtMe(LocalForm(0x823),1,false,true,true)
     If !root
         Return false
     EndIf
@@ -2220,7 +2385,7 @@ Bool Function BuildOrb()
         frameZ -= 112.0
     EndIf
     root.SetPosition(ox,oy,frameZ)
-    root.SetScale(r/BaseRadius(skin))
+    root.SetScale(r/64.0)
     root.SetAngle(0,0,0)
     basis.SetPosition(ox,oy,frameZ)
     basis.SetScale(r/64.0)
@@ -2265,7 +2430,7 @@ Bool Function BuildOrb()
         drive.Halt()
     EndIf
     If frameZ != oz
-        root.SetScale(radius/BaseRadius(skin))
+        root.SetScale(radius/64.0)
         root.SetPosition(ox,oy,oz)
     EndIf
     If previous && phase == 6
@@ -2281,7 +2446,10 @@ Bool Function BuildOrb()
     If phase == 6 && drive
         drive.Begin(pilot,armReach,radius,pathSample,lever,radOffset,socketsX,socketsY,socketsZ,raised,steering)
     EndIf
-    style = skin
+    style = 0x823
+    If skin != style && !abort && born == generation
+        ChangeSkin(skin)
+    EndIf
     If previous
         previous.StopTranslation()
         previous.DisableNoWait(false)
@@ -2657,10 +2825,17 @@ EndFunction
 ; ordinary courses on the existing seed/populate path.
 Function OpenLots()
     nativeLots = None
-    If (mapLevel != 1 && mapLevel != 2) || !ScrapRollRoutes.InMap(mapLevel)
+    activeBoard = BoardID(mapLevel,courseRegion)
+    boardGoal = 0
+    boardProgress = 0
+    guideLot = 0
+    guideDistance = 0.0
+    guidePass = 0
+    guideCursor = 0
+    If (mapLevel != 1 && mapLevel != 2) || !ScrapRollRoutes.InMap(activeBoard)
         Return
     EndIf
-    Int listID = 0x1A00 + mapLevel
+    Int listID = 0x1A00 + activeBoard
     FormList available = Game.GetFormFromFile(listID,"ScrapRollYard.esp") as FormList
     If !available || available.GetSize() == 0
         Return
@@ -2676,15 +2851,48 @@ Function OpenLots()
             n += 1
         EndWhile
     EndIf
-    If mapLevel == 1 && !cityFirst
-        cityFirst = new Int[128]
-        cityLast = new Int[128]
-    ElseIf mapLevel == 2 && !reliefFirst
-        reliefFirst = new Int[128]
-        reliefLast = new Int[128]
+    lotBase = ScrapRollLots.First(activeBoard)
+    activeLast = None
+    If activeBoard == 1
+        If !cityFirst
+            cityFirst = new Int[128]
+            cityLast = new Int[128]
+        EndIf
+        activeFirst = cityFirst
+        activeLast = cityLast
+    ElseIf activeBoard == 2
+        If !reliefFirst
+            reliefFirst = new Int[128]
+            reliefLast = new Int[128]
+        EndIf
+        activeFirst = reliefFirst
+        activeLast = reliefLast
+    ElseIf activeBoard == 4
+        If !islandCity
+            islandCity = new Int[128]
+        EndIf
+        activeFirst = islandCity
+    ElseIf activeBoard == 5
+        If !islandLand
+            islandLand = new Int[128]
+        EndIf
+        activeFirst = islandLand
+    ElseIf activeBoard == 6
+        If !parkCity
+            parkCity = new Int[128]
+        EndIf
+        activeFirst = parkCity
+    ElseIf activeBoard == 7
+        If !parkLand
+            parkLand = new Int[128]
+        EndIf
+        activeFirst = parkLand
     EndIf
-    yardLod = ScrapRollLod.Start(mapLevel)
-    If available.GetSize() == ScrapRollLots.Size(mapLevel)
+    yardLod = ScrapRollLod.Start(activeBoard)
+    If available.GetSize() == ScrapRollLots.Size(activeBoard)
+        boardGoals[activeBoard] = available.GetSize()
+        boardProgress = boardTaken[activeBoard]
+        boardGoal = boardGoals[activeBoard]
         lotResults = new Int[128]
         lotRanges = new Float[128]
         lotKeys = new Int[35]
@@ -2700,21 +2908,17 @@ Function TakeLot(ObjectReference hit, Int id)
         Return
     EndIf
     Int baseID = base.GetFormID()
-    Int index = baseID - yardOffset - 0x4000
-    Int[] claims = cityFirst
-    If mapLevel == 2
-        index -= 4096
-        claims = reliefFirst
-    EndIf
+    Int index = baseID - yardOffset - lotBase
+    Int[] claims = activeFirst
     If index < 0 || index >= 4096 || hit.GetFormID() != baseID+8192
         Return
     EndIf
     If index >= 2048
         index -= 2048
-        claims = cityLast
-        If mapLevel == 2
-            claims = reliefLast
-        EndIf
+        claims = activeLast
+    EndIf
+    If !claims
+        Return
     EndIf
     Int word = index / 16
     Int bit = lotMasks[index%16]
@@ -2747,6 +2951,7 @@ Function TakeLot(ObjectReference hit, Int id)
     claims[word] += bit
     inbox[nextIn] = bonus
     inboxPins[nextIn] = pin
+    inboxBoards[nextIn] = activeBoard
     inboxTitles[nextIn] = title
     nextIn = tail
     acceptedHits += 1
@@ -2763,18 +2968,14 @@ EndFunction
 ; The generated spatial index and both bitsets use local STAT IDs. Keep
 ; the engine query below as a fallback for other, unindexed courses.
 Bool Function ClaimedLot(Int lotID)
-    Int index = lotID - 0x4000
-    Int[] words = cityFirst
-    If index >= 4096
-        index -= 4096
-        words = reliefFirst
+    Int index = lotID - lotBase
+    If index < 0 || index >= 4096
+        Return true
     EndIf
+    Int[] words = activeFirst
     If index >= 2048
         index -= 2048
-        words = cityLast
-        If lotID >= 0x5000
-            words = reliefLast
-        EndIf
+        words = activeLast
     EndIf
     Return !words || (words[index/16]/lotMasks[index%16])%2 != 0
 EndFunction
@@ -2783,7 +2984,7 @@ Function ScanIndexed(Int id, Float x0, Float y0, Float dx, Float dy)
     If !orb || abort || confirmExit || finishQueued || (nextIn+1)%inbox.Length == nextOut
         Return
     EndIf
-    Int size = ScrapRollLots.Query(mapLevel,x0,y0,dx,dy,1.28*radius,lotResults,lotRanges)
+    Int size = ScrapRollLots.Query(activeBoard,x0,y0,dx,dy,1.28*radius,lotResults,lotRanges)
     Int n = 0
     While n < size && generation == id && phase == 6 && !abort && !finishQueued && (nextIn+1)%inbox.Length != nextOut
         Int lotID = lotResults[n]
@@ -2810,17 +3011,27 @@ Int Function UpdateBuildings(Int id, Float x, Float y)
     ElseIf near > 2000.0
         near = 2000.0
     EndIf
-    Int count = ScrapRollLots.Query(mapLevel,x,y,0.0,0.0,near+540.0,lotResults,lotRanges)
+    Int count = ScrapRollLots.Query(activeBoard,x,y,0.0,0.0,near+540.0,lotResults,lotRanges)
     Int n = 0
+    Int nearest = 0
+    Float best = 100000000.0
     While n < count
         Int lotID = lotResults[n]
-        If !ScrapRollLots.Paired(lotID) || ClaimedLot(lotID)
+        Bool claimed = ClaimedLot(lotID)
+        If !claimed && lotRanges[n] < best
+            best = lotRanges[n]
+            nearest = lotID
+        EndIf
+        If claimed || !ScrapRollLots.Paired(lotID)
             lotResults[n] = 0
         EndIf
         n += 1
     EndWhile
     If phase != 6 || generation != id || abort || confirmExit || finishQueued
         Return 0
+    EndIf
+    If nearest > 0
+        ConsiderLot(nearest)
     EndIf
     Int switched = ScrapRollLod.IndexedTick(yardLod,lotKeys,lotResults,lotRanges,count,near,yardOffset)
     detailSwitches += switched
@@ -2895,12 +3106,28 @@ Function CloseLots(Bool forget)
             RestoreLots(cityLast,0x4800)
             RestoreLots(reliefFirst,0x5000)
             RestoreLots(reliefLast,0x5800)
+            RestoreLots(islandCity,0x104000)
+            RestoreLots(islandLand,0x105000)
+            RestoreLots(parkCity,0x204000)
+            RestoreLots(parkLand,0x205000)
         EndIf
         cityFirst = None
         cityLast = None
         reliefFirst = None
         reliefLast = None
+        islandCity = None
+        islandLand = None
+        parkCity = None
+        parkLand = None
+        boardGoals = None
+        boardTaken = None
     EndIf
+    activeFirst = None
+    activeLast = None
+    activeBoard = 0
+    boardProgress = 0
+    boardGoal = 0
+    guideLot = 0
     yardLod = None
     lotResults = None
     lotRanges = None
@@ -3295,6 +3522,7 @@ EndFunction
 Function DropMount(Int slot)
     lever[slot] = 0
     sizeOnPin[slot] = 0
+    firstReach[slot] = 0
     pieces[slot] = None
     shellPins[slot] = None
     If kept[slot] >= 0
@@ -3361,8 +3589,31 @@ Function Mount(Int slot, Int item)
             If width*art > radius*0.57
                 art = radius*0.57/width
             EndIf
-            sizeOnPin[slot] = art
+            firstReach[slot] = (tipUnits*art)/radius
+        ElseIf firstReach[slot] > 0.0 && tipUnits > 0.0
+            ; Remount at the same fraction of the growing parent.
+            Float mountTip = firstReach[slot]
+            If burial[slot] > 0
+                ; Shrink the part above the surface so the tip stays visible.
+                Float tipSeat = 1.02 - pivots[kind]
+                Float tipGuard = (mountTip-tipSeat)*0.35
+                If tipGuard > 0.06
+                    tipGuard = 0.06
+                EndIf
+                If tipGuard > 0.0
+                    tipSeat += tipGuard
+                Else
+                    tipSeat = 0.0
+                EndIf
+                Float shrinkFactor = 0.66
+                If burial[slot] == 2
+                    shrinkFactor = 0.29
+                EndIf
+                mountTip = tipSeat+(mountTip-tipSeat)*shrinkFactor
+            EndIf
+            art = (mountTip*radius)/tipUnits
         EndIf
+        sizeOnPin[slot] = art
         Float mul = unitScale*art
         ; AttachTo inherits the change in parent scale since the center lock.
         ; Sample scale before attaching, as later SetScale calls have no effect.
@@ -3408,6 +3659,7 @@ Function AttachItem(Int idx)
         shellCount += 1
     EndIf
     sizeOnPin[slot] = 0
+    firstReach[slot] = 0
     burial[slot] = 0
     kept[slot] = idx
     shellPins[slot] = processingPin
@@ -3423,28 +3675,62 @@ EndFunction
 ; points while an older contact is waiting for a scene node. Keep its original
 ; number on the entry until that particular object is ready to attach.
 Bool Function Grow(Int i)
+    Return AdvanceScore(i,0)
+EndFunction
+
+; An accepted area keeps its source in the queue through F8. The next
+; diameter is one geometric step toward this board's cap, with the last
+; actual pickup landing on the gate exactly. Detours never shrink a ball.
+Float Function DistrictGrowth(Int board)
+    Int left = boardGoals[board]-boardTaken[board]
+    If left <= 0
+        Return diameter
+    EndIf
+    boardTaken[board] += 1
+    If activeBoard == board
+        boardProgress = boardTaken[board]
+    EndIf
+    Float goal = 650.0
+    If board == 2 || board == 5 || board == 7
+        goal = 16000.0
+    EndIf
+    If diameter >= goal
+        Return diameter
+    ElseIf left == 1
+        Return goal
+    EndIf
+    Return diameter*Math.Pow(goal/diameter,1.0/left)
+EndFunction
+
+Bool Function AdvanceScore(Int i, Int board)
     Int t = TierOf(i)
     Int finalGrade = gates.Length - 1
     If t > grade || t < 0 || (t == finalGrade && (mapLevel != 3 || won || diameter < gates[finalGrade]))
         wrong += 1
         Return false
     EndIf
-    volume += gains[t]
+    Float d
+    If board > 0 && boardGoals && boardGoals[board] > 0
+        d = DistrictGrowth(board)
+        volume = d*d*d
+    Else
+        volume += gains[t]
+        d = Math.Pow(volume,0.33333334)
+    EndIf
     collected += 1
     If t == finalGrade
         won = true
     EndIf
-    Float d = Math.Pow(volume,0.33333334)
     If d < diameter
         d = diameter
     EndIf
-    If grade < finalGrade && d >= gates[grade+1] - 0.000005
+    While grade < finalGrade && d >= gates[grade+1] - 0.000005
         grade += 1
         If d < gates[grade]
             d = gates[grade]
             volume = d*d*d
         EndIf
-    EndIf
+    EndWhile
     diameter = d
     radius = 34.995625*CourseDiameter(d)
     If grade < finalGrade
@@ -3495,11 +3781,7 @@ Function ShowGrowth(Int i, Int priorGrade, Bool inPlay, Bool fromLot)
             EndIf
         EndIf
         If orb
-            If skinLayer
-                orb.SetScale(radius/64.0)
-            Else
-                orb.SetScale(radius/BaseRadius(style))
-            EndIf
+            orb.SetScale(radius/64.0)
         EndIf
     EndIf
     updates = collected
@@ -3507,7 +3789,7 @@ EndFunction
 
 Function ScoreItem(Int i)
     Int priorGrade = grade
-    If Grow(i)
+    If AdvanceScore(i,processingBoard)
         ShowGrowth(i,priorGrade,true,processingPin != None)
     EndIf
 EndFunction
@@ -3530,7 +3812,7 @@ Function CreditWaiting(Int id)
             Int candidate = inbox[slot]
             If candidate < 0 || candidate == boundaries[gates.Length-1]
                 slot = until
-            ElseIf Grow(candidate)
+            ElseIf AdvanceScore(candidate,inboxBoards[slot])
                 credit[slot] = collected
                 earlyCredits += 1
                 latest = candidate
@@ -3582,7 +3864,7 @@ Function SettleScore()
         ElseIf won && item == boundaries[gates.Length-1]
             ignoredCities += 1
         ElseIf item >= 0
-            If Grow(item)
+            If AdvanceScore(item,inboxBoards[nextOut])
                 resultCredits += 1
                 sunk += 1
                 latest = item
@@ -3593,6 +3875,7 @@ Function SettleScore()
         credit[nextOut] = 0
         inbox[nextOut] = -1
         inboxPins[nextOut] = None
+        inboxBoards[nextOut] = 0
         inboxTitles[nextOut] = ""
         nextOut = (nextOut+1)%inbox.Length
     EndWhile
@@ -3623,6 +3906,7 @@ Function Collect(Int id)
         If processingItem < 0 && !finishQueued
             processingLabel = ""
             processingPin = None
+            processingBoard = 0
             processingAt = 0
             If looseItem >= 0
                 processingItem = looseItem
@@ -3637,6 +3921,8 @@ Function Collect(Int id)
                     processingItem = inbox[nextOut]
                     processingAt = credit[nextOut]
                     processingPin = inboxPins[nextOut]
+                    processingBoard = inboxBoards[nextOut]
+                    inboxBoards[nextOut] = 0
                     processingLabel = inboxTitles[nextOut]
                     inboxPins[nextOut] = None
                     inboxTitles[nextOut] = ""
@@ -3666,9 +3952,7 @@ Function Collect(Int id)
                 If !pivotRoot || !pivotRoot.Is3DLoaded()
                     BuildOrb()
                 ElseIf style != MaterialId()
-                    If !ChangeSkin(MaterialId()) && generation == id && phase == 6 && !abort
-                        BuildOrb()
-                    EndIf
+                    ChangeSkin(MaterialId())
                 EndIf
                 If generation == id && phase == 6 && !abort
                     AttachItem(item)
@@ -3718,13 +4002,7 @@ Function Surface(Int id)
                     sunk += 1
                     shellCount -= 1
                 Else
-                    If target == 1
-                        sizeOnPin[n] *= 0.66
-                    ElseIf burial[n] == 1
-                        sizeOnPin[n] *= 0.29/0.66
-                    Else
-                        sizeOnPin[n] *= 0.29
-                    EndIf
+                    ; Recompute from the original tip on every remount.
                     burial[n] = target
                     If !abort && generation == id && phase == 6
                         Mount(n,i)
@@ -4087,7 +4365,101 @@ Function HideDisplay()
     savedCaption = ""
 EndFunction
 
+Function ConsiderLot(Int localID)
+    Float x = ScrapRollLots.GuideX(localID)
+    Float y = ScrapRollLots.GuideY(localID)
+    Float sq = (x-rx)*(x-rx)+(y-ry)*(y-ry)
+    If guideLot == 0 || sq < guideDistance
+        guideLot = localID
+        guideX = x
+        guideY = y
+        guideDistance = sq
+    EndIf
+EndFunction
+
+; Read a bounded set of candidates. When few remain, a whole 16-bit word
+; of already collected lots costs a single step. All destinations lie on
+; measured building or land samples, including the last offshore island.
+Function GuideTick()
+    If !lotResults || boardProgress >= boardGoal || !activeFirst
+        guideLot = 0
+        Return
+    EndIf
+    If guideLot != 0 && !ClaimedLot(guideLot)
+        guideDistance = (guideX-rx)*(guideX-rx)+(guideY-ry)*(guideY-ry)
+    Else
+        guideLot = 0
+    EndIf
+    Int budget = 7
+    If guideLot == 0 || boardGoal-boardProgress <= 12
+        budget = 78
+    EndIf
+    While budget > 0 && guideCursor < boardGoal
+        Int[] words = activeFirst
+        Int idx = guideCursor
+        If idx >= 2048
+            idx -= 2048
+            words = activeLast
+        EndIf
+        Int bits = words[idx/16]
+        If bits == 65535
+            guideCursor += 16-(idx%16)
+        Else
+            If (bits/lotMasks[idx%16])%2 == 0
+                ConsiderLot(lotBase+guideCursor)
+                If budget > 12 && boardGoal-boardProgress > 12
+                    budget = 12
+                EndIf
+            EndIf
+            guideCursor += 1
+        EndIf
+        budget -= 1
+    EndWhile
+    If guideCursor >= boardGoal
+        guideCursor = 0
+    EndIf
+EndFunction
+
+String Function BoardNote()
+    String prefix = "City  "
+    If mapLevel == 2
+        prefix = "Regions  "
+    EndIf
+    prefix += boardProgress + "/" + boardGoal
+    If boardProgress >= boardGoal
+        If mapLevel == 2 && courseRegion != 1
+            Return prefix + "   F8  Commonwealth"
+        EndIf
+        Return prefix + "   Complete"
+    ElseIf !guideLot
+        Return prefix
+    EndIf
+    Float dx = guideX-rx
+    Float dy = guideY-ry
+    Float ahead = dx*stepX+dy*stepY
+    Float side = dx*stepY-dy*stepX
+    Float gap = Math.Sqrt(dx*dx+dy*dy)-radius*1.28
+    String arrow = "Ahead"
+    If gap < 0.0
+        Return prefix + "   Roll forward"
+    ElseIf ahead < -0.65*gap && Math.Abs(side) < 450.0
+        arrow = "Turn back"
+    ElseIf side > 400.0
+        arrow = "Right"
+    ElseIf side < -400.0
+        arrow = "Left"
+    EndIf
+    Float rangeM = gap*diameter/(2.0*radius)
+    If rangeM >= 1000.0
+        Return prefix + "    " + arrow + "  " + ScrapRollHud.LengthM(rangeM)
+    EndIf
+    Return prefix + "    " + arrow + "  " + ((rangeM+0.5) as Int) + " m"
+EndFunction
+
 String Function RouteNote()
+    If boardGoal > 0 && (mapLevel == 1 || mapLevel == 2)
+        Return BoardNote()
+    EndIf
     If mapLevel > 0 && (grade < gates.Length-1 || mapLevel != 3 || won)
         If (px > 9530.0 && stepX > 0.32) || (px < -9530.0 && stepX < -0.32) || (py > 9530.0 && stepY > 0.32) || (py < -9530.0 && stepY < -0.32)
             Return "    Turn back"
@@ -4166,7 +4538,9 @@ Bool Function Frame(Int screen)
         EndIf
     EndIf
     view += "\n" + ScrapRollHud.LengthM(drawSize) + "      " + ScrapRollHud.Items(drawCount)
-    If drawGrade == gates.Length-1 && !won
+    If boardGoal > 0 && (mapLevel == 1 || mapLevel == 2)
+        view += "\n" + drawRoute
+    ElseIf drawGrade == gates.Length-1 && !won
         view += "\n" + ranks[drawGrade] + "    Ready" + drawRoute
     Else
         view += "\n" + ranks[drawGrade] + "    " + ((drawProgress*100) as Int) + "%" + drawRoute
@@ -4219,7 +4593,15 @@ Function Scoreboard(Int id)
         Int settled = updates
         Int second = clock
         String hintText = info
-        If settled == collected && (seconds != second || noteCount != settled || lastInfo != hintText)
+        Bool updateGuide = false
+        If boardGoal > 0
+            guidePass = (guidePass+1)%3
+            If guidePass == 1 || noteCount != settled
+                GuideTick()
+                updateGuide = true
+            EndIf
+        EndIf
+        If settled == collected && (seconds != second || noteCount != settled || lastInfo != hintText || updateGuide)
             If Frame(6)
                 noteCount = settled
                 lastInfo = hintText
@@ -4577,7 +4959,7 @@ Function Supervise(Int id)
             Return
         EndIf
         If phase == 6 && id == generation
-            If !busy && !confirmExit && !finishQueued && !refreshing && ScaleMap(diameter) > visitedMap
+            If !busy && !confirmExit && !finishQueued && !refreshing && CourseMap(diameter,courseRegion) > visitedMap && (!nativeLots || (processingItem < 0 && nextIn == nextOut))
                 If !busy && id == generation && phase == 6 && !abort && !closing
                     busy = true
                     TravelRegion(0)

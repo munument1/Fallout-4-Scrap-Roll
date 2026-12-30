@@ -196,7 +196,7 @@ def continuous(intervals,extent):
         edge=max(edge,hi)
     assert edge>=extent
 
-def verify_barriers(boxes):
+def verify_barriers(boxes, *, extent=12340):
     # Require full coverage even with conservative half dimensions. Use the larger
     # extents for the minimum player clearance, including at all four corners.
     supports=[]
@@ -209,16 +209,17 @@ def verify_barriers(boxes):
         else:
             axis=0 if w<h else 1
             across,along,thick,span=(x,y,w,h) if axis==0 else (y,x,h,w)
-            assert abs(across)-thick>=12276 and z-d/2<=0 and z+d/2>=1800
+            assert abs(across)-thick>=extent-64 and z-d/2<=0 and z+d/2>=1800
+            assert abs(across)+thick<=extent
             walls[axis,1 if across>0 else -1].append((along-span/2,along+span/2))
     assert len(supports)==25
     for side in walls.values():
         assert len(side)==4
-        continuous(side,12340)
+        continuous(side,extent)
     # The active strips can change only at a support edge. Check each open strip.
-    stops=sorted({-12340,12340}|{x for box in supports for x in box[:2] if -12340<x<12340})
+    stops=sorted({-extent,extent}|{x for box in supports for x in box[:2] if -extent<x<extent})
     for left,right in zip(stops,stops[1:]):
-        continuous([(b,t) for l,r,b,t in supports if l<=left and r>=right],12340)
+        continuous([(b,t) for l,r,b,t in supports if l<=left and r>=right],extent)
 
 def verify(raw,info):
     # Independent walk of all record/group lengths and the parent paths.

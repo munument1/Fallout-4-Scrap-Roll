@@ -182,6 +182,129 @@ def formlist(records, fid):
     return [struct.unpack("<I", v)[0] for k, v in records[fid][1] if k == "LNAM"]
 
 
+def check_yard_maps(yard, board):
+    """Verify the runtime's independent room and lot IDs against the map manifest."""
+    # The Yard retains one Fallout4.esm master. The high lot ranges are
+    # local IDs in that ESP, including for the two expansion regions.
+    courses = (
+        ("City", 0x1000, 0x4000, 776., ((0, -8500), (-8800, -4400), (8900, -5650))),
+        ("Relief", 0x1300, 0x5000, 584., ((0, -8500), (-8300, 600), (8200, -4600))),
+        ("Earth", 0x1600, None, 8., ((-4372, -8500),)),
+        ("HarborCity", 0x3001, 0x104000, 584., ((7050, 3575),)),
+        ("HarborRelief", 0x3301, 0x105000, 584., ((7050, 3575),)),
+        ("NukaCity", 0x3601, 0x204000, 584., ((1200, -8100),)),
+        ("NukaRelief", 0x3901, 0x205000, 584., ((1200, -8100),)),
+    )
+    require(set(board["stages"]) == {row[0] for row in courses}, "Incomplete set of scale maps")
+    require({fid for fid, (tag, _) in yard.items() if tag == "CELL"} ==
+            {0x800, *(row[1] for row in courses)}, "Unexpected set of yard cells")
+    lists = {0x1A00+level for level, row in enumerate(courses, 1) if row[2] is not None}
+    require({fid for fid, (tag, _) in yard.items() if tag == "FLST"} ==
+            lists | {0x1A11, 0x1A12}, "Unexpected set of yard pickup or LOD tables")
+
+    def record(fid, kind):
+        require(fid in yard, f"Missing {kind} at {fid:06X} in yard")
+        return sub(yard, fid, kind)
+
+    custom = set()
+    installed = set()
+    names = set()
+    regional_forms = set()
+    expected_children = Counter()
+    for level, (stage, start, first, z, entries) in enumerate(courses, 1):
+        here = record(start, "CELL")
+        require(here["EDID"] == ("ScrapRoll"+stage+"01\0").encode() and
+                len(here["XCLL"]) == 136, f"Missing {stage} course")
+        for slot, (x, y) in [*enumerate(entries, 1), (4, entries[0])]:
+            entry = record(start+slot, "REFR")
+            require(entry["NAME"] == struct.pack("<I", 0x32 if slot == 4 else 0x34) and
+                    struct.unpack("<6f", entry["DATA"])[:5] == (x, y, z, 0., 0.) and
+                    (slot in (2, 3) or entry["DATA"][-4:] == bytes(4)), f"Invalid {stage} landing {slot}")
+        lots, paired = [], []
+        fixed = 0
+        for name in board["stages"][stage]["names"]:
+            require(name.startswith("Map"+stage) and name not in names and name in board["models"],
+                    f"Invalid board mesh {name}")
+            names.add(name)
+            row = board["models"][name]
+            instances = row.get("instances", ())
+            require(not instances or (level in (1, 2) and "pickup" in row),
+                    f"Unexpected native model on {name}")
+            if "pickup" in row:
+                index = row["pickup"]["index"]
+                require(first is not None and type(index) is int and 0 <= index < 4096,
+                        f"Invalid lot index for {name}")
+                base = first + index
+                lots.append(base + 0x01000000)
+                ref = base + 0x2000
+                if level >= 4:
+                    regional_forms.update((base, ref, base+0x4000))
+                label = (row["pickup"]["title"]+"\0").encode()
+                moving = row.get("mounted", row)
+                moving_name = name+"Pin" if "mounted" in row else name
+                pin_record = record(base+0x4000, "STAT")
+                require(moving.get("name", moving_name) == moving_name and
+                        pin_record["OBND"] == struct.pack("<6h", *moving["box"]),
+                        f"Incorrect mounting bounds for {name}")
+                require(pin_record["MODL"] == ("ScrapRoll\\"+moving_name+".nif\0").encode() and
+                        pin_record.get("FULL") == record(base, "STAT").get("FULL") == label,
+                        f"Incorrect moving model or label for {name}")
+                custom.add(base+0x4000)
+                for item in instances:
+                    if "near" in item and (not paired or paired[-1] != lots[-1]):
+                        paired.append(lots[-1])
+                        for delta in (0x4000, 0x6000):
+                            require(record(ref+delta, "REFR")["NAME"] == struct.pack("<I", 0x34),
+                                    f"Missing LOD parent for {name}")
+                    for slot in ("model", "near") if "near" in item else ("model",):
+                        path = item[slot]
+                        require(path.casefold().endswith(".nif") and ".." not in path and
+                                not path.startswith("/") and ":" not in path and "\\" not in path,
+                                "Unsafe installed model reference")
+                        installed.add(path)
+                        parent = lots[-1]+0x2000
+                        if "near" in item:
+                            parent += 0x4000 if slot == "near" else 0x6000
+                        expected_children[parent, path] += 1
+            else:
+                # Only the first eight Earth forms use the original low range.
+                first_static = start+8 if stage == "Earth" and fixed < 8 else 0x1F00+0x100*level
+                base = first_static+fixed
+                ref = start+16+402+fixed
+                fixed += 1
+            placement = record(ref, "REFR")
+            require(placement["NAME"] == struct.pack("<I", 0x01000000+base) and
+                    placement["DATA"] == struct.pack("<6f", *row.get("origin", (0, 0, 0)), 0., 0., 0.),
+                    f"Unmatched model placement for {name}")
+            plate = row.get("plate", name)
+            require(base not in custom and
+                    record(base, "STAT")["MODL"] == ("ScrapRoll\\"+plate+".nif\0").encode(),
+                    f"Stale scenery {name}")
+            custom.add(base)
+        require(1 <= fixed <= 32, f"Unexpected stationary count for {stage}")
+        if first is not None:
+            require(lots and sorted(lots) == formlist(yard, 0x1A00+level), f"Invalid lot table for {stage}")
+        if level in (1, 2):
+            require(paired and sorted(paired) == formlist(yard, 0x1A10+level), f"Invalid LOD table for {stage}")
+    require(names == board["models"].keys(), "Unregistered map models")
+    require({fid for fid in yard if fid >= 0x104000} == regional_forms,
+            "Unexpected regional lot form or LOD marker")
+    external={fid+0x01000000:dict(values)["MODL"][:-1].decode().replace("\\","/")
+              for fid,(tag,values) in yard.items() if tag=="STAT" and fid not in custom}
+    require(len(external)==len(installed) and set(external.values())==installed,"Unmapped installed references")
+    actual_children=Counter()
+    for tag,fields_ in yard.values():
+        if tag!="REFR":
+            continue
+        refs_=dict(fields_)
+        fid=struct.unpack("<I",refs_["NAME"])[0]
+        if fid in external:
+            parent,flags=struct.unpack("<II",refs_["XESP"])
+            require(flags==0,"Child must follow its lot")
+            actual_children[parent,external[fid]]+=1
+    require(actual_children==expected_children,"Mismatched native enable groups")
+
+
 def models(plugins, kit):
     """Resolve custom model paths, while leaving installed-game assets as references."""
     quiet, costume, arcade, yard, main = (plugins[name] for name in CORE)
@@ -216,76 +339,18 @@ def models(plugins, kit):
     require(equip["BOD2"] == worn["BOD2"] == b"\x01\x00\x01\x00" and
             equip.get("MOD2") == b"ScrapRoll\\Wear\\HelmetGO.nif\0" and
             worn["MOD2"] == worn["MOD3"] == b"ScrapRoll\\Wear\\Helmet.nif\0", "Incorrect wearable hat")
-    board = json.loads(read(ROOT / "qa/boards.json"))
-    custom = set()
-    installed = set()
-    expected_children = Counter()
-    for idx,(stage,slots) in enumerate((("City",3),("Relief",3),("Earth",1))):
-        start=0x1000+0x300*idx
-        here=sub(yard,start,"CELL")
-        require(here["EDID"]==("ScrapRoll"+stage+"01\0").encode() and
-                len(here["XCLL"])==136, f"Missing {stage} course")
-        entry_z=(768.,576.,0.)[idx]+8.
-        coc=sub(yard,start+4,"REFR")
-        require(coc["NAME"]==struct.pack("<I",0x32) and
-                struct.unpack("<6f",coc["DATA"])[2]==entry_z,f"Invalid {stage} camera landing")
-        for n in range(slots):
-            entry=sub(yard,start+1+n,"REFR")
-            require(entry["NAME"]==struct.pack("<I",0x34) and
-                    struct.unpack("<6f",entry["DATA"])[2]==entry_z,f"Missing {stage} entry {n}")
-        lots,paired=[],[]
-        fixed=0
-        for name in board["stages"][stage]["names"]:
-            row=board["models"][name]
-            if "pickup" in row:
-                base=0x4000+idx*0x1000+row["pickup"]["index"]
-                lots.append(base+0x01000000)
-                ref=base+0x2000
-                require(sub(yard,ref,"REFR")["NAME"]==struct.pack("<I",lots[-1]),"Unmatched lot parent")
-                require(sub(yard,base+0x4000,"STAT")["MODL"]==("ScrapRoll\\"+name+".nif\0").encode(),
-                        f"Incorrect moving model {name}")
-                custom.add(base+0x4000)
-                for item in row.get("instances",()):
-                    if "near" in item and (not paired or paired[-1]!=lots[-1]):
-                        paired.append(lots[-1])
-                        for delta in (0x4000,0x6000):
-                            require(sub(yard,ref+delta,"REFR")["NAME"]==struct.pack("<I",0x34),
-                                    f"Missing LOD parent for {name}")
-                    for slot in ("model","near") if "near" in item else ("model",):
-                        path=item[slot]
-                        require(path.casefold().endswith(".nif") and ".." not in path and
-                                not path.startswith("/") and ":" not in path and "\\" not in path,
-                                "Unsafe installed model reference")
-                        installed.add(path)
-                        parent=lots[-1]+0x2000
-                        if "near" in item:
-                            parent+=0x4000 if slot=="near" else 0x6000
-                        expected_children[parent,path]+=1
-            else:
-                base=(start+8 if stage=="Earth" else 0x2000+0x100*idx)+fixed
-                fixed+=1
-            plate=row.get("plate",name)
-            require(sub(yard,base,"STAT")["MODL"]==("ScrapRoll\\"+plate+".nif\0").encode(),
-                    f"Stale scenery {name}")
-            custom.add(base)
-        require(1<=fixed<=32, f"Unexpected stationary count for {stage}")
-        if idx<2:
-            require(lots and sorted(lots)==formlist(yard,0x1A01+idx),f"Invalid lot table for {stage}")
-            require(paired and sorted(paired)==formlist(yard,0x1A11+idx),f"Invalid LOD table for {stage}")
-    external={fid+0x01000000:dict(values)["MODL"][:-1].decode().replace("\\","/")
-              for fid,(tag,values) in yard.items() if tag=="STAT" and fid not in custom}
-    require(len(external)==len(installed) and set(external.values())==installed,"Unmapped installed references")
-    actual_children=Counter()
-    for tag,fields_ in yard.values():
-        if tag!="REFR":
-            continue
-        refs_=dict(fields_)
-        fid=struct.unpack("<I",refs_["NAME"])[0]
-        if fid in external:
-            parent,flags=struct.unpack("<II",refs_["XESP"])
-            require(flags==0,"Child must follow its lot")
-            actual_children[parent,external[fid]]+=1
-    require(actual_children==expected_children,"Mismatched native enable groups")
+    check_yard_maps(yard, json.loads(read(ROOT / "qa/boards.json")))
+    buttons=[v.rstrip(b"\0").decode("utf8") for k,v in main[0x831][1] if k=="ITXT"]
+    require(len(buttons)==8 and buttons[-1]=="Back" and buttons[-2].startswith("2.90 m")
+            and all(float(s.split()[0])<=2.90 for s in buttons[:-1])
+            and all(i not in main for i in (0x832,0x835,0x838,0x839,0x83A)), "Unrestricted start size")
+    covers=json.loads(read(ROOT/"qa/shells.json"))
+    require(len(covers)==41 and covers[0]["from_m"]==9,"Incomplete cover range")
+    for i,row in enumerate(covers):
+        cover=sub(main,0xA00+i,"ACTI")
+        require(cover["MODL"]==f"ScrapRoll\\Pile{i:02d}.nif\0".encode() and "VMAD" not in cover
+                and row["form"]==0xA00+i and row["max_scale_step_error"]<.11,
+                f"Invalid cover model {i}")
     paths = set()
     for kind, entries in (*costume.values(), *yard.values(), *main.values()):
         for key, value in entries:

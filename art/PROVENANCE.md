@@ -120,3 +120,9 @@ A Commonwealth yardstick stays the same in both cells. We project horizontal ter
 These periods are design choices based on the measured kit grid. The two board scales use the same native phase. The checks in `test/test_ground_scale.py` measure UVs from the finished model files. The heights of the hills are compressed separately for play.
 
 The compiler crops registered swatches, resizes and packs the color and response channels, prepares tiled borders and creates mip chains. The two Boston courses also use installed material links. Their geometry generators read numeric placements, elevations, bounds and path metadata from the local Fallout 4 installation. The map plugin references installed meshes by filename. The terrain material files refer to landscape textures and terrain atlas names, with newly authored tangent-space response maps on the latter. The public source and mod archives omit game and web-viewer assets. Run the game with its original archives available.
+
+## Accumulated objects
+
+[Shell sources and prompts](shell/prompts.json) preserve seven OpenAI ImageGen outputs and their SHA-256 digests. The three 2:1 height sheets follow the positions of the original junk, yard and block color sheets. A fourth set of matching color, tangent normal, specular and height sheets supplies four successive scales. The quadrants depict rooftops, blocks, a harbor and the surrounding coast. Each image remains intact in the source tree.
+
+The mesh generator samples each height sheet at the same wrapping coordinates as its surface material. It shares rim vertices across cube faces and seats original 3D objects on the raised surface. Only the moving visual model changes. Contact with the ground keeps its original radius.

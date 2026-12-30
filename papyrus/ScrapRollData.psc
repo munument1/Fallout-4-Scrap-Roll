@@ -1404,13 +1404,13 @@ EndFunction
 
 Float[] Function Pivot() Global
     Float[] a = new Float[8]
-    a[0] = 0.946875
-    a[1] = 0.42
-    a[2] = 0.84
-    a[3] = 0.84
-    a[4] = 0.42
-    a[5] = 0.84
-    a[6] = 0.84
+    a[0] = 0.9875
+    a[1] = 0.64
+    a[2] = 0.92
+    a[3] = 0.92
+    a[4] = 0.64
+    a[5] = 0.9
+    a[6] = 0.92
     a[7] = 1.0
     Return a
 EndFunction

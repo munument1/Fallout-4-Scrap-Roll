@@ -2,11 +2,11 @@
 
 **[Build from source](docs/BUILD.md) · [Add a region](docs/REGIONS.md) · [Development log](WORKLOG.md) · [GPL-3.0-only](LICENSE.txt)**
 
-This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. An in-game trial from 24 m in Boston Streets reached Greater Boston and Earth, collected Boston at 29.46 km and returned to the main menu. The full 18 cm route and release checks are in progress.
+This repository contains the development build. Start with the [build instructions](docs/BUILD.md) for a source checkout. The player instructions below assume a built Full archive. The board builder resolves meshes, materials and world measurements against your own installation. The starting size now stops at 2.90 m. Each of the three worlds has a building course and a terrain course. A compiled-script run with simulated movement cleared every group, finished Earth and restored all the maps. Live testing is in progress.
 
 **A dedicated game for Mod Organizer 2 · Fallout 4 · Windows · Keyboard and mouse**
 
-Start with an 18 cm orange ball outside Vault 111. Grow big enough to roll up a broom and watch the handle lift the ball with each turn. Keep rolling through cars, city blocks and harbor islands. At **28.12 km**, find the gold ring on Earth and roll up Boston.
+Pick an orange ball between 18 cm and 2.90 m across outside Vault 111. Catch a broom and watch its handle lift the ball with each turn. Work your way up to cars, city blocks and harbor islands. Clear Boston Streets, then Greater Boston. When you reach **28.12 km** on Earth, roll through the gold ring to collect Boston.
 
 **Start every session with a clean, dedicated Mod Organizer 2 (MO2) profile and choose New Game.** Give the profile its own INI files and saves. Never load a campaign save here. Changes to quests, gates and events can persist in a save. Read [Profiles and saves](travel/SAFETY.md) before starting.
 
@@ -45,10 +45,10 @@ Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17
 | --- | --- |
 | Start at the vault | 0.18 m Tiny → Here |
 | Learn to turn on an open floor | 0.18 m Tiny → Scrap Yard |
-| Feel a broom change the roll | More sizes → 1.48 m Long tools → Scrap Yard |
-| Start with trees and rubble | 3.50 m Ground → Scrap Yard |
+| Feel a broom change the roll | 1.48 m Long tools → Scrap Yard |
+| Pick up people right away | 2.90 m People → Scrap Yard |
 | Go downtown | 0.18 m Tiny → More places → Boston Common |
-| Take the shortest route to Boston | More sizes → Map sizes → 16 km Earth → Atlantic approach |
+| Explore the island | 0.92 m Crawlers → More places → Far Harbor |
 
 **Here** normally starts where you stand. When you replay from a miniature map, it returns you to your original setup location.
 
@@ -74,7 +74,7 @@ Holster your weapon for the **two-handed pushing pose**. The pilot stays at **17
 
 Large balls take longer to turn. Brake before a sharp corner. If a menu interrupts your movement, release the keys and press them again when the round resumes.
 
-The upper-left display shows diameter, time, pickup count, growth and the latest pickup. A cluster can score before every model attaches. Watch for brief notifications when the tutorial display is busy. Controls and prompts are in English. Pickup names use your game language where available. Scavenge checks an object's own name first, then a translated category or an English fallback.
+The upper-left display shows diameter, time, pickup count and the last pickup. On a city or regional map, the third line shows your progress and directions toward a remaining pickup. Directions follow the ball's heading, even when you look around. Brief notifications cover times when the tutorial display is busy. Controls and prompts are in English. Pickup names use your game language where available. Scavenge checks an object's own name first, then a translated category or an English fallback.
 
 ## Modes
 
@@ -84,20 +84,28 @@ The upper-left display shows diameter, time, pickup count, growth and the latest
 
 ## From Boston Streets to Earth
 
-Above **12 m**, the **MAP** ratio shows how much distance one course meter represents. At 1,000 m the display switches to kilometers. Transfers at 24 m, 650 m and 16 km happen automatically. Your size and score carry over.
+Above **12 m**, the **MAP** ratio shows how much distance one course meter represents. At 1,000 m the display switches to kilometers. Size and score carry over when the view closes around your ball. The last building and the last region each unlock the next map.
 
-| Diameter | Where to roll |
+| Milestone | Where to roll |
 | --- | --- |
-| 24 m | **Boston Streets**. Aim for the middle of a block or landmark. The streets stay in place |
-| 650 m | **Greater Boston**. Follow the Charles to the harbor and lift whole sections of road, hillside and island |
-| 16 km | **Earth**. Collect city centers and look for the gold ring on the northeast coast of the United States |
+| 24 m | **Boston Streets** opens. Clear all **963** building lots and landmarks. Streets stay in place |
+| All lots and 650 m | **Greater Boston** opens. Pick up all **160** regions. A single contact can lift the roads, hills and buildings of an entire district |
+| All regions and 16 km | **Earth** opens. Collect city centers and look for the gold ring on the northeast coast of the United States |
 | 28.12 km | **BOSTON Ready**. Follow the directions on the display and roll over the city outline inside the ring. If you miss it, turn back |
 
-Each lot scores once per round, even if its buildings change detail as you approach. A miniature of the lot can ride on your ball. Collected lots stay cleared through detours and return for the next round. See the [map scale guide](docs/SCALE.md) for the larger tiers and the Boston measurement.
+Each lot scores once per round, even if its buildings change detail as you approach. A miniature of the lot can ride on your ball. The next round restores every map. See the [map scale guide](docs/SCALE.md) for the Boston measurement and how the regions fit together.
 
 ## Travel with F2 and F8
 
-**F8** opens the region menu. Visit the **Commonwealth** at Starlight Drive-In, **Far Harbor** or **Nuka-World** at Nuka-Town USA. Below 24 m you can also choose **Scrap Yard**. From 24 m, choose **Resume map** to rejoin the map for your size. If you reach 28.12 km on a detour, use this option to find Boston on Earth. **Keep rolling** closes the menu without moving.
+**F8** opens the region menu. Below 24 m, visit Starlight Drive-In, Far Harbor, Nuka-Town USA or the Scrap Yard. From 24 m, each world has its own pair of collection maps. Choose **Resume map** to return to your current world. Choose **Keep rolling** to close the menu without moving.
+
+| F8 world | Buildings at 24 m | Regions after every building and 650 m |
+|---|---|---|
+| Commonwealth | Boston Streets · 963 | Greater Boston · 160 |
+| Far Harbor | Far Harbor · 239 | The Island · 51 |
+| Nuka-World | Nuka-Town USA · 267 | Nuka-World · 34 |
+
+Cleared targets stay gone when you switch worlds. You keep your diameter, score and each world's progress. A large ball must still clear the buildings in a new world. The two DLC trips are optional. Return to **Commonwealth** to finish the route to Earth.
 
 **F2** handles local trips. Normal door activation and fast travel are disabled while rolling. Room limits range from 0.80 to 1.60 m. Nuka-Town Market accepts balls up to 1.60 m. At 9 m the HUD shows **Towns only**. At 650 m F2 entrances close, but exits and F8 travel stay available. Use **F8** on miniature maps.
 
@@ -114,7 +122,7 @@ Wait for the destination and HUD to appear before pressing another key. Tight ro
 
 ## How collection works
 
-Choose from 20 starting sizes and grow through 31 tiers. Here are a few things to aim for before you reach Boston Streets.
+Choose from seven starting diameters and grow through 31 tiers. The largest start is **2.90 m People**. Try these targets along the way.
 
 | Diameter | Look for |
 | --- | --- |
@@ -131,19 +139,21 @@ Choose from 20 starting sizes and grow through 31 tiers. Here are a few things t
 
 The game checks the path the ball travels between updates. Size, shape and growth tier affect what you can collect. Long handles and trunks can lift the ball. At small sizes the center shifts to keep the ball within reach of the pilot's hands. Sharp turns can still leave a gap or cover the fingers.
 
-The course can supply up to 16 loose targets at once. The shell holds up to 20 visible pieces, favoring large or long objects. Early pickups like pool balls shrink away as you grow through 32 to 46 cm. Older pieces can shrink to 66% and then 29% before disappearing. Your score stays intact. The ball changes surface patterns at 9 m, 55 m and 650 m. Transfers rebuild the visible pieces.
+The course can supply up to 16 loose targets at once. The shell holds up to 20 visible pieces, favoring large or long objects. Early pickups like pool balls shrink away as you grow through 32 to 46 cm. Older pieces settle into the ball in two steps. Their tips stay in view until the pieces retire. Your score stays intact. Travel rebuilds the attached pieces at the same relative size.
+
+The smooth orange surface lasts until **9 m**. After that, smaller objects merge into a textured shell. Its 41 sizes run from radios and appliances to rooftops and coastlines. Look along the edge to see raised objects turn with the ball. The underlying collision stays round. A long item on an active attachment can still lift one side as it rolls.
 
 People, creatures and landmarks on the course are miniature props. Collecting a district leaves the corresponding Commonwealth location intact. In the Commonwealth, eight individual objects can temporarily disappear. From 1.48 m, try four speakers at Starlight and a drum each near Finch Farm and Greentop Nursery. From 3.50 m, try a tree at Sanctuary and another at Red Rocket. Each can score once per round. Transfers and cleanup request their return.
 
 Of 244 built-in entries, 200 are loose junk candidates. The catalog maps 4,079 additional entries from 29,666 game and expansion records, with 2,701 distinct course model paths. Of those 4,079 entries, 599 qualify for Scavenge checks. The game checks each actual object before transferring it.
 
-## Earlier scores and credits
+## Credits and testing
 
-In [earlier tests](docs/PLAYTEST.md), one Free Play run reached **29.20 km after 535 pickups**. Two Time Attack runs went from 18 cm to **1.69 m** and from 16 km to **36.48 km**. Those builds predate the three maps and keyboard steering. Some earlier tests stalled during a transfer or a second large-ball start.
+See the [test notes](docs/PLAYTEST.md) for what has been checked and how to reproduce it.
 
-Scrap Roll by Party1Noodle features four original instrumentals, *Rollout*, *Cap Parade*, *Harbor Hop* and *Orbit Soda*. The project used Sound for *Rollout* and OpenAI ImageGen for texture artwork. The original source code is available under [GPL-3.0-only](LICENSE.txt).
+Scrap Roll by Party1Noodle features four original instrumentals, *Rollout*, *Cap Parade*, *Harbor Hop* and *Orbit Soda*. Made with Sound and OpenAI ImageGen. The source code is available under [GPL-3.0-only](LICENSE.txt).
 
-The two Boston maps use terrain, water and building placement data from Fallout 4. The original game models and textures they reference stay in your game archives. Earth uses public-domain geography from Natural Earth. The Boston outline uses municipal boundaries from MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS. See the [map sources](docs/SCALE.md).
+The Commonwealth, Far Harbor and Nuka-World maps use terrain, water, region and placement records from the installed game. Original game models and textures stay in your game archives. Earth uses public-domain geography from Natural Earth. The Boston outline uses municipal boundaries from MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS. See the [map sources](docs/SCALE.md).
 
 ## Finish safely
 
