@@ -145,3 +145,8 @@ The Commonwealth street filter covers 2,671 movable placements and 491 vehicles.
 - The build links the seven intermediate modules, remaps references and CELL groups, and checks every linked record against the input. Runtime lookups for travel, the cap, the detection perk, map geometry and pickup lists use the combined file. The region builder now generates entry points for that file.
 - The archive check decoded 3,057 general assets and 141 textures and compared their bytes with the staging files. Audio stays uncompressed in the general archive for streaming. The textures archive carries the mip chains.
 - The compiled scripts completed the 1,714 building and terrain groups with simulated movement. The on-location captures and the earlier tire and travel observations predate the merge. This release check did not launch Fallout 4 with the final ESP and BA2s.
+
+### 2026-12-31 · A faster soundtrack
+
+- Replaced all four instrumentals with new performances made with OpenAI Sound. Rollout starts with a drum fill and short brass phrases. Cap Parade alternates horns and percussion. Harbor Hop uses surf guitar and organ. Orbit Soda pairs a bright synthesizer theme with fast breakbeats.
+- The four tracks keep their original playback slots of 64, 80, 84 and 96 seconds. Each game file is stereo PCM16 at 48 kHz. The release retains the same ESP and texture archive. Only the main BA2 changes.
