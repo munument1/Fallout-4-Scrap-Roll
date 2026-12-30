@@ -9,6 +9,9 @@ BASE=('Commonwealth','Far Harbor','Nuka-World')
 CODES=(3,10,11)
 PAGE=6
 MAX=PAGE*12
+RESERVED_PLUGINS = frozenset(("scraproll.esp", "scraprollarcade.esp", "scraprollyard.esp",
+                              "scraprollextras.esp", "scraprollatlas.esp",
+                              "scraprollcostume.esl", "scraprollquiet.esl"))
 
 def unique(pairs):
     result={}
@@ -35,7 +38,7 @@ def validate(data):
             raise ValueError(f'Invalid, duplicate or reserved label {label!r}')
         labels.add(label.casefold())
         if not (type(plugin)==str and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 _+.'()-]{0,105}\.(esm|esp|esl)",plugin,re.I | re.ASCII)
-                and '..' not in plugin and plugin.casefold()!='scraprollyard.esp'):
+                and '..' not in plugin and plugin.casefold() not in RESERVED_PLUGINS):
             raise ValueError(f'Invalid plugin {plugin!r}')
         def form(key):
             val=row[key]

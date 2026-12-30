@@ -1,4 +1,4 @@
-"""Build the optional new-save-only travel module. The ESP adds a single FLST and no overrides."""
+"""Build the internal permit link input and the runtime script for ScrapRoll.esp."""
 import hashlib
 import json
 import mmap
@@ -83,8 +83,8 @@ def verify_source():
 def plugin():
     def sub(name, value):
         return struct.pack("<4sH", name, len(value)) + value
-    def rec(name, fid, body):
-        return struct.pack("<4sIIIIHH",name,len(body),0,fid,0,131,0)+body
+    def rec(name, fid, body, flags=0):
+        return struct.pack("<4sIIIIHH",name,len(body),flags,fid,0,131,0)+body
     head = sub(b"HEDR",struct.pack("<fII",1.0,2,0x801))
     head += sub(b"CNAM",b"Party1Noodle\x00")
     head += sub(b"SNAM",b"Scrap Roll dedicated new game only. Never load a campaign save.\x00")
@@ -96,7 +96,7 @@ def plugin():
 
 def verify_plugin(data):
     sig, size, flags, uid = REC.unpack_from(data)
-    assert sig == b"TES4" and uid == flags == 0
+    assert sig == b"TES4" and uid == 0 and flags == 0
     off = size + 24
     d = dict(fields(data[24:off]))
     assert d[b"MAST"] == b"Fallout4.esm\x00" and struct.unpack("<fII",d[b"HEDR"]) == (1.,2,0x801)
@@ -131,16 +131,21 @@ def verify_pex(raw):
     assert p.name == NAME and not p.variables and not p.properties
     assert set(p.functions) == {"Prepare","Warp"}
     calls = []
+    plugin_calls = []
     for _,_,_,code in p.functions.values():
         for op,args in code:
             if op == "CallMethod":
                 assert args[0] in "GetAt GetSize GetFormID IsDeleted GetBaseObject IsDisabled Disable DisableNoWait IsLocked Lock Is3DLoaded GetOpenState SetOpen".split()
                 calls.append(str(args[0]))
             if op == "CallStatic":
+                if args[0].lower() == "game" and args[1] in ("IsPluginInstalled", "GetFormFromFile"):
+                    plugin_calls.append((str(args[1]), args[3:]))
                 assert (args[0].lower(),args[1].lower()) in {
                     ("game","isplugininstalled"),("game","getformfromfile"),("game","getform"),
                     ("scraprolltravel","warp"),("scraprollarcade","prepare")}
     assert all(k in calls for k in ("Disable","DisableNoWait","Lock","SetOpen"))
+    assert plugin_calls == [("IsPluginInstalled", ["ScrapRoll.esp"]),
+                            ("GetFormFromFile", [0x1200, "ScrapRoll.esp"])]
     assignments = [(args[0],args[1],args[2]) for op,args in p.functions["Prepare"][3] if op=="ArraySetElement"]
     for i,row in enumerate(PLAN[:-1]):
         assert ("refs",i,int(row["id"],16)) in assignments and ("bases",i,int(row["base"],16)) in assignments

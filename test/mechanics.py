@@ -218,6 +218,7 @@ class Sim:
             return self.execute(MOTION_SCRIPT, fn, args)
         if cls == "scraprolldrive" and fn in ("ReadBody","CanRide","BodyPivot","FitBody"):
             return self.execute(DRIVE, fn, args)
+        if cls == "math" and fn.lower() == "logicaland": return args[0] & args[1]
         if cls == "math" and fn.lower() in ("asin", "atan"):
             return f32(math.degrees(getattr(math,fn.lower())(*args)))
         if cls == "math" and fn.lower() == "floor": return math.floor(args[0])
@@ -937,6 +938,10 @@ def test_projection():
         uses_effect = row["kind"] != "ART"
         assert uses_effect == (row["model"] >= 0x900), i
         assert sim.run("Projection", i, model) == (fx if uses_effect else None), i
+        # The single ESP can occupy either a positive or a signed high slot.
+        for slot in (7, 19, 0x7F, 0x80, 0xAF, 0xFD):
+            signed_id = struct.unpack("<i", struct.pack("<I", slot << 24 | (model & 0xFFFFFF)))[0]
+            assert sim.run("Projection", i, signed_id) == (fx if uses_effect else None), (i, slot)
         projected += uses_effect
 
     # Saturate both pools with stock art. Multiple references with the same

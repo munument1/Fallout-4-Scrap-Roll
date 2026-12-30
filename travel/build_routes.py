@@ -279,6 +279,37 @@ EndIf""")
     assert "@" not in code
     return code
 
+def verify_routes_pex(raw, rows):
+    """Check the compiled file lookups independently of the source template."""
+    p = Pex(raw)
+    assert p.name == NAME and set(p.functions) == FUNCTIONS
+    target = "ScrapRoll.esp"
+    coast, nuka = "DLCCoast.esm", "DLCNukaWorld.esm"
+    expected = [coast, nuka, target, *(row["plugin"] for row in rows)]
+    checks, lookups = {}, []
+    for function, (_, _, _, code) in p.functions.items():
+        for i, (op, args) in enumerate(code):
+            if op != "CallStatic" or args[0].lower() != "game":
+                continue
+            call = args[1]
+            if call == "IsPluginInstalled":
+                checks.setdefault(function, []).append(args[3])
+            elif call == "GetFormFromFile":
+                assert function == "Lookup"
+                fid, plugin = args[3:]
+                if plugin == target:
+                    assert i and code[i-1] == ("IAdd", [fid, "fid", 0x79E000])
+                else:
+                    assert fid == "fid"
+                lookups.append(plugin)
+            elif call == "GetForm":
+                assert (function, args[3]) in (("Lookup", "fid"), ("Anchor", "baseId"))
+    assert lookups == expected and checks.pop("Lookup") == expected
+    for name in ("MovePlayer", "Emergency", "Yard"):
+        assert checks.pop(name) == [target]
+    assert all(plugin in (coast, nuka) for calls in checks.values() for plugin in calls)
+
+
 def build():
     if not __debug__:
         raise RuntimeError("Build requires enabled verification assertions")
@@ -293,6 +324,8 @@ def build():
         subprocess.run([str(CAPRICA.resolve()), "-g", "fallout4", "-r", "--final", "--enable-debug-info=0",
                         "-f", "flags.flg", "--async-read=0", "--async-write=0", NAME+".psc"],cwd=cwd,check=True)
         data=clean((cwd/(NAME+".pex")).read_bytes(),NAME,FUNCTIONS)
+    import regions
+    verify_routes_pex(data, regions.read())
     verify_plugin((OUT/"ScrapRollArcade.esp").read_bytes())
     verify_pex((PEX.parent/"ScrapRollArcade.pex").read_bytes())
     core = OUTPUT.read_bytes()

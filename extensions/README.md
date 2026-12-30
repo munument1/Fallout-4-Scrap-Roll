@@ -1,6 +1,6 @@
 # Scrap Roll catalog builder
 
-Create one installable MO2 ZIP from your local Fallout 4 files. Use Python 3.10 or later. The builder uses only the Python standard library. It reads your selected plugins and mesh filenames without launching Fallout 4 or changing your game files or MO2 profile.
+Create an intermediate catalog from your local Fallout 4 files for inspection. Use Python 3.10 or later. The builder uses only the Python standard library. It reads your selected plugins and mesh filenames without launching Fallout 4 or changing your game files or MO2 profile.
 
 ## Build one MO2 archive
 
@@ -11,7 +11,7 @@ $gameData = 'C:\Program Files (x86)\Steam\steamapps\common\Fallout 4\Data'
 python -B BuildCatalog.py --data $gameData
 ```
 
-The default build selects `Fallout4.esm` and each installed original DLC in official order. It skips Creation Club files, other mods and the high-resolution texture pack unless you explicitly select them. The output is `build/catalog-cli/ScrapRollCatalog.zip` next to the builder. Use `--out` for another ZIP path or folder. A successful build replaces the previous ZIP at that path. Input folders cannot be output locations.
+The default build selects `Fallout4.esm` and each installed original DLC in official order. It skips Creation Club files and other mods unless you explicitly select them. The output is `build/catalog-cli/ScrapRollCatalog.zip` next to the builder. Use `--out` for another ZIP path or folder. A successful build replaces the previous ZIP at that path. Input folders cannot be output locations.
 
 ## Include an extra mod
 
@@ -35,14 +35,11 @@ python -B BuildCatalog.py --data $gameData --no-auto-dlc --plugin DLCCoast.esm
 
 The Atlas supports up to 65,536 rows before visual screening. If a large collection exceeds this limit, narrow the selected plugins or add optional limits such as `--max-junk 1000 --max-items 5000 --max-scenery 50000 --max-display 5000`. Zero omits a visual category. Limits keep the first rows in plugin and local form ID order. The actor search lists remain complete and do not consume Atlas rows.
 
-## Install and update
+## Catalog output
 
-1. Install the single generated ZIP with MO2 in your dedicated Scrap Roll profile. The main Scrap Roll mod is still required.
-2. Enable the source plugins first. Load `ScrapRollExtras.esp` before `ScrapRollAtlas.esp`. Both plugins sit at the ZIP root.
-3. If an existing catalog supplies those filenames, disable that catalog or let the new ZIP win both conflicts. Keep both plugins from the same build.
-4. Rebuild after changing selected sources, overrides or plugin order. Keep personal campaign saves separate.
+The generated ZIP contains two **intermediate** record sets. The dedicated game distributes only the linked `ScrapRoll.esp`. The main build links the stock objects and the visual index together, remapping their lists. Do not install either intermediate file alongside Full. The standalone tool can inspect other configurations, but they are outside the stock linker contract.
 
-The final ZIP contains exactly these two plugins. The originals supply all model files at runtime. The printed totals distinguish database rows, usable visual mappings and distinct course models. Several records can share a model. Screening can leave rows without a visual.
+The printed totals distinguish database rows, usable visual mappings and distinct course models. Several records can share a model. Screening can leave rows without a visual.
 
 ## Portable builder files
 
@@ -92,7 +89,7 @@ python -B tools/atlas.py --source extensions/display --output build/Expanded
 
 ## Runtime contract
 
-Resolve each list with `Game.GetFormFromFile(localID, "ScrapRollExtras.esp") as FormList`. Treat a missing plugin or an empty list as no extension for that category.
+The table lists the local IDs of the intermediate source module. The linked controller resolves each list with `Game.GetFormFromFile(0x7C0000 + localID, "ScrapRoll.esp") as FormList`. The low visual index IDs use a separate offset of 0x1000.
 
 | Local ID | JSON key | Use |
 | --- | --- | --- |

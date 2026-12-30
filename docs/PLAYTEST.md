@@ -6,6 +6,8 @@ The following checks describe expected behavior for the seven miniature maps and
 
 ## Quick checks in the game
 
+Use only the distributed `ScrapRoll.esp`, `ScrapRoll - Main.ba2` and `ScrapRoll - Textures.ba2` for the mod. Make sure no files from an older build override these in the profile. The on-location video and screenshots were captured during development, before the final plugin merge and archive conversion.
+
 1. Verify the mirror shortcut, two unlocked passages, no active radroaches and no indoor start via F6.
 2. Verify the green party hat is optional and the lift works with or without it.
 3. At the surface, check that **E** or **Enter** by the orange ball opens setup. Check **F6** if the ball is missing.

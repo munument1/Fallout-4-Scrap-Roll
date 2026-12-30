@@ -65,8 +65,9 @@ Form Function Lookup(Int fid, Int addon) Global
             Return Game.GetFormFromFile(fid, "DLCNukaWorld.esm")
         EndIf
     ElseIf addon == 3
-        If Game.IsPluginInstalled("ScrapRollYard.esp")
-            Return Game.GetFormFromFile(fid, "ScrapRollYard.esp")
+        ; The route tables keep Yard-local IDs. Relocate once at the file lookup.
+        If Game.IsPluginInstalled("ScrapRoll.esp")
+            Return Game.GetFormFromFile(fid + 0x79E000, "ScrapRoll.esp")
         EndIf
 
     ElseIf addon == 0
@@ -120,7 +121,7 @@ Bool Function Landed(Actor playerRef, WorldSpace targetWorld, Cell targetCell, F
 EndFunction
 
 Bool Function MovePlayer(Int refId, Int baseId, Int worldId, Int cellId, Int addon, Bool leaving, Float dx, Float dy, Float dz, Float facing) Global
-    If !Game.IsPluginInstalled("ScrapRollArcade.esp")
+    If !Game.IsPluginInstalled("ScrapRoll.esp")
         Return false
     EndIf
     Actor playerRef = Game.GetPlayer()
@@ -266,7 +267,7 @@ EndFunction
 ; Smaller balls can also reach the yard from the outdoor recovery point.
 Bool Function Emergency(Float diameter) Global
     Actor playerRef = Game.GetPlayer()
-    If !playerRef || !Game.IsPluginInstalled("ScrapRollYard.esp")
+    If !playerRef || !Game.IsPluginInstalled("ScrapRoll.esp")
         Return Escape()
     EndIf
     Cell current = playerRef.GetParentCell()
@@ -305,7 +306,7 @@ Bool Function InYard() Global
 EndFunction
 
 Bool Function Yard() Global
-    If !Game.IsPluginInstalled("ScrapRollYard.esp")
+    If !Game.IsPluginInstalled("ScrapRoll.esp")
         Debug.Notification("Scrap Yard is unavailable.")
         Return false
     EndIf

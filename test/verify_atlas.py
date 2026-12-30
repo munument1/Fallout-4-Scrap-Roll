@@ -1,4 +1,4 @@
-"""Verify the shipped Expanded plugin pair and execute its Arcade PEX consumers.
+"""Verify the catalog link inputs and execute the single-plugin PEX lookups.
 
 Run python -B test/verify_atlas.py after building both packages. By default the
 installed masters and archive name tables are read locally. Use --data for
@@ -422,8 +422,9 @@ def verify_rows(side, summary, vis):
 
 
 def runtime_id(raw):
-    # Remap the Atlas from master slot 02 to a signed, high load-order ID.
-    return (-19 << 24) | (raw & MASK)
+    # Only the low index records moved. Preserve effect and shape payloads.
+    local = raw & MASK
+    return (-19 << 24) | (local + 0x1000 if local < 0x10000 else local)
 
 
 class Table:
@@ -452,7 +453,7 @@ class Engine(core.Sim):
                           for fx, data in vis.rows["RFCT"].items()}
         self.transfers = []
         super().__init__()
-        self.plugins.update((SOURCE, ATLAS))
+        self.plugins.add("ScrapRoll.esp")
 
     def static(self, cls, fn, args):
         if cls.lower() == "math" and fn == "LogicalAnd":
@@ -461,10 +462,10 @@ class Engine(core.Sim):
             return self.execute(self.labels, fn, args)
         if cls.lower() == "game" and fn == "GetFormFromFile":
             idx, plugin = args
-            if plugin == SOURCE:
-                return self.source.get(idx)
-            if plugin == ATLAS:
-                return self.atlas.get(idx)
+            if plugin == "ScrapRoll.esp" and 0x7C0000 <= idx < 0x870000:
+                return self.source.get(idx - 0x7C0000)
+            if plugin == "ScrapRoll.esp" and 0x1800 <= idx < 0x1900:
+                return self.atlas.get(idx - 0x1000)
         return super().static(cls, fn, args)
 
     def method(self, obj, fn, args):
@@ -533,11 +534,10 @@ class Engine(core.Sim):
 def prepare(sim, forms, pools):
     sim.reset(0)
     v = sim.state
-    for plugin in (SOURCE, ATLAS):
-        sim.plugins.remove(plugin)
-        sim.run("PrepareLibrary")
-        assert not v["libraryReady"] and sim.run("FromShelf", 0) == -1
-        sim.plugins.add(plugin)
+    sim.plugins.remove("ScrapRoll.esp")
+    sim.run("PrepareLibrary")
+    assert not v["libraryReady"] and sim.run("FromShelf", 0) == -1
+    sim.plugins.add("ScrapRoll.esp")
     for idx in (0x810, 0x811, 0x812):
         table = sim.atlas[idx].ids
         last = table.pop()

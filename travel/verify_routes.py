@@ -4,7 +4,7 @@ import math
 import operator
 import struct
 
-from build_routes import PEX, PSC, ROOT, Pex, clean, produce, sha, verify_pex, verify_plugin, departure_points
+from build_routes import PEX, PSC, ROOT, Pex, clean, produce, sha, verify_pex, verify_plugin, verify_routes_pex, departure_points
 from build_arcade import PLAN, OUT, PERSISTENT, verify_source
 from pex import Id
 from esm import recs, subs
@@ -21,6 +21,9 @@ OPS = {"IAdd":operator.add,"FAdd":operator.add,"ISub":operator.sub,"FSub":operat
        "CmpGt":operator.gt,"CmpGte":operator.ge}
 GATE = 0x77A87
 PLAYER = 0x14
+PLUGIN = "ScrapRoll.esp"
+PERMIT = 0x1200
+YARD_OFFSET = 0x79E000
 STARS = 0xFBA50
 ROAD = (-94.0, -85.0, 8.0)
 CITY = 0x1CAD7
@@ -39,14 +42,14 @@ def f32(v):
 class Sim:
     program = PROGRAM
 
-    def __init__(self, coast=9, nuka=13):
-        self.index = {"Fallout4":0,"ScrapRollArcade":32}
+    def __init__(self, coast=9, nuka=13, slot=0x30):
+        self.index = {"Fallout4":0,"ScrapRoll":slot}
         self.addons = {}
         if coast:
             self.index["DLCCoast"]=coast
         if nuka:
             self.index["DLCNukaWorld"]=nuka
-        self.manifest = (32<<24)|0x800
+        self.manifest = (slot<<24)|PERMIT
         self.known = {self.manifest,PLAYER}
         self.allow = list(PERSIST)
         self.refs = {}
@@ -66,7 +69,7 @@ class Sim:
         self.preflights = 0
         self.failed_move = False
         for file in self.index:
-            if file == "ScrapRollArcade":
+            if file == "ScrapRoll":
                 continue
             for raw,r in records(file).items():
                 actual = self.remap(file,int(raw,16))
@@ -799,8 +802,16 @@ def test_doors():
 
 def test_guards():
     s=Sim()
-    s.index.pop("ScrapRollArcade")
+    s.index.pop("ScrapRoll")
+    # Historical module names must never satisfy the runtime guard.
+    s.addons.update({"scraprollarcade.esp":0x22000000,"scraprollyard.esp":0x23000000})
+    s.known.update((0x22000800,0x23000800,0x23000801))
     assert not s.prepare() and not s.actions and not s.invoke("Go",4)
+    assert s.invoke("Lookup", 0x801, 3) is None and not s.invoke("Yard")
+    s=Sim()
+    s.missing.add(s.manifest)
+    s.known.add(s.prefix(PLUGIN)|0x800)
+    assert not s.prepare() and not s.actions
     s=Sim()
     s.allow[4],s.allow[0]=s.allow[0],s.allow[4]
     assert not s.prepare() and not s.actions
@@ -875,7 +886,7 @@ def test_emergency(s, point):
         expect(STARS)
 
     # A different world or room can use the same coordinates. Both should
-    # take the standard outdoor escape, even with the yard plugin active.
+    # take the standard outdoor escape, even with the yard records loaded.
     for source in (CITY, OFFICE, point):
         s.place(source)
         s.pos[:] = s.refs[STARS][3]
@@ -975,12 +986,13 @@ def test_yard():
     pos=list(struct.unpack("<6f",d[b"DATA"])[:3])
     base=int.from_bytes(d[b"NAME"],"little")
     assert base==0x34 and pos==[0.,0.,8.]
-    s=Sim()
+    s=Sim(slot=0x3A)
     n=s.invoke("Count")
     assert not s.invoke("InYard") and not s.invoke("Yard") and not s.moves
+    # The local landing is absent while the main plugin and permit are present.
+    s.place(0x6623E)
     assert s.invoke("Emergency",.18) and s.moves==[STARS]
-    s.index["ScrapRollYard"]=0x3A
-    cell,point=0x3A000800,0x3A000801
+    cell,point=0x3A79E800,0x3A79E801
     s.known.update((cell,point))
     s.interiors.add(cell)
     s.refs[point]=[base,None,cell,pos]
@@ -997,18 +1009,17 @@ def test_yard():
     return sha(raw)
 
 
-def load_boards(s, refs, slot=0x3A):
-    """Load just the actual landing records from the staged yard plugin."""
-    s.index["ScrapRollYard"]=slot
-    prefix=slot<<24
+def load_boards(s, refs):
+    """Relocate the real landing records from the unlinked Yard input."""
+    base=s.prefix(PLUGIN)+YARD_OFFSET
     for cell,name,title,count in [(0x800,"Yard","",1),*MAPS.values()]:
         kind,_,data=refs[cell]
         assert kind==b"CELL" and int.from_bytes(data[b"DATA"],"little")&1
         assert data[b"EDID"]==("ScrapRoll"+name+"01\0").encode()
         if title:
             assert data[b"FULL"]==(title+"\0").encode()
-        s.known.add(prefix|cell)
-        s.interiors.add(prefix|cell)
+        s.known.add(base+cell)
+        s.interiors.add(base+cell)
         for i in range(count):
             local=cell+1+i
             kind,flags,data=refs[local]
@@ -1023,9 +1034,9 @@ def load_boards(s, refs, slot=0x3A):
             if cell>=0x3001:
                 xy=(7050.,3575.) if cell<0x3601 else (1200.,-8100.)
                 assert struct.unpack("<6f",data[b"DATA"])==(*xy,584.,0.,0.,0.)
-            s.known.add(prefix|local)
-            s.refs[prefix|local]=[0x34,None,prefix|cell,pos]
-    return prefix
+            s.known.add(base+local)
+            s.refs[base+local]=[0x34,None,base+cell,pos]
+    return base
 
 
 def test_boards():
@@ -1035,18 +1046,25 @@ def test_boards():
         assert not s.invoke("InMap",level)
         deny(s,"ToMap",level,0)
     successes=0
-    for slot in (4,0x4A):
-        s=Sim()
-        prefix=load_boards(s,refs,slot)
+    for slot,coast,nuka in ((7,3,6),(0x4A,9,13)):
+        s=Sim(coast,nuka,slot)
+        base=load_boards(s,refs)
+        assert s.manifest==(slot<<24)|0x1200 and s.prepare()
+        # Both addresses exist in this fixture. Only the Yard address space
+        # moves, including entries whose addition carries into the next byte.
+        for addon,owner in enumerate((0,coast,nuka,slot)):
+            for old,linked in ((0x800,0x79E800),(0x3902,0x7A1902)):
+                s.known.update(((owner<<24)|old,(owner<<24)|linked))
+                assert s.invoke("Lookup",old,addon)==((owner<<24)|(linked if addon==3 else old))
         s.states["IsInCombat"]=True
         for level,(cell,_,_,count) in MAPS.items():
             assert s.invoke("MapCell",level)==cell
             for entry in range(count):
-                target=prefix|(cell+entry+1)
+                target=base+cell+entry+1
                 before=len(s.moves)
                 assert s.invoke("ToMap",level,entry)
                 assert s.moves[before:]==[target] and s.pos==s.refs[target][3]
-                assert s.cell==prefix|cell and s.world is None and s.yaw is None
+                assert s.cell==base+cell and s.world is None and s.yaw is None
                 assert [i for i in MAPS if s.invoke("InMap",i)]==[level]
                 assert not s.invoke("InYard")
                 successes+=1
@@ -1056,7 +1074,7 @@ def test_boards():
             assert s.invoke("MapCell",level)==0 and not s.invoke("InMap",level)
             deny(s,"ToMap",level,0)
         assert not s.waits
-    cell=prefix|0x1300
+    cell=base+0x1300
     marker=cell+1
     s.place(STARS)
     for group,target in ((s.missing,cell),(s.missing,marker),(s.disabled,marker),(s.deleted,marker)):
@@ -1073,7 +1091,7 @@ def test_boards():
         del s.states[fn]
     # Stand at the destination XYZ in the wrong cell. Compensate for the
     # difference in deck height to catch any position-only arrival check.
-    origin=prefix|0x1001
+    origin=base+0x1001
     offset=tuple(b-a for a,b in zip(s.refs[origin][3],s.refs[marker][3],strict=True))
     for failure in ("wrong cell","IsAttached","Is3DLoaded","exterior"):
         s.place(origin,offset)
@@ -1135,8 +1153,7 @@ class F8(Sim):
         self.timer_events=[]
         self.probe=None
         self.effects=[]
-        self.addons["scraproll.esp"]=0x30000000
-        self.known.update(0x30000000|key for key in buttons)
+        self.known.update(self.prefix(PLUGIN)|key for key in buttons)
 
     def frame(self,cls,values):
         return QuestFrame(values,self.quest) if cls=="scraprollrun" else values
@@ -1171,7 +1188,7 @@ class F8(Sim):
 
     def method(self,who,fn,args):
         if fn=="Show":
-            assert who>>24==0x30 and args==[0.]*9
+            assert who>>24==self.index["ScrapRoll"] and args==[0.]*9
             key=who&0xFFFFFF
             self.shown.append(key)
             assert self.answers, ("Unexpected message",hex(key))
@@ -1491,7 +1508,7 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
                     refused+=1
 
     s=F8(quest,routes,buttons,0,0)
-    # A missing board plugin must release the menu at every scale. Retrying
+    # Missing board records must release the menu at every scale. Retrying
     # the same button after restoring the records must be possible.
     for size in (9.,24.,650.,16000.):
         s.quest["diameter"]=size
@@ -1499,7 +1516,7 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
         assert not s.moves and s.quest["mapLevel"]==0 and s.quest["regionVisits"]==0
         s.check_unavailable()
     refs=yard_records((OUT/"ScrapRollYard.esp").read_bytes())
-    prefix=load_boards(s,refs)
+    base=load_boards(s,refs)
     # Fresh progress cannot unlock the next board simply by changing size.
     # The standalone route simulation exercises every physical map directly.
     for size in (23.999,24.,649.999,650.,15999.99,16000.,28120.):
@@ -1507,7 +1524,7 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
         s.quest["diameter"]=size
         assert s.choose(4)==[0x83C if level else 0x83B]
         target=MAPS[level][0]+1 if level else 0x801
-        assert s.moves[-1]==prefix|target and s.quest["mapLevel"]==level
+        assert s.moves[-1]==base+target and s.quest["mapLevel"]==level
         assert s.quest["site"]==(MAPS[level][2] if level else "Scrap Yard")
         assert s.quest["regionVisits"]==0
     before=(len(s.moves),s.quest["regionVisits"])
@@ -1522,13 +1539,13 @@ def test_f8(quest_bytes,route_bytes,plugin,rows,fixtures=False):
     # Logical tiers repeat across the three regions. Resolve each through
     # the real route bytecode and require the persistent marker of that cell.
     s=F8(quest,routes,buttons)
-    prefix=load_boards(s,refs)
+    base=load_boards(s,refs)
     s.quest.update(diameter=16000.,boardGoals=[0,1,1,0,1,1,1,1],boardTaken=[0]*8)
     for region,levels in ((1,(1,2,3)),(2,(4,5)),(3,(6,7))):
         for tier,board in enumerate(levels,1):
             cell,_,title,_=MAPS[board]
             n=len(s.moves)
-            assert s.choose(region)==[0x83C] and s.moves[n:]==[prefix|(cell+1)]
+            assert s.choose(region)==[0x83C] and s.moves[n:]==[base+cell+1]
             assert s.invoke("InMap",board) and s.quest["courseRegion"]==region
             assert s.quest["mapLevel"]==tier and s.quest["site"]==title
             s.quest["boardTaken"][board]=1
@@ -1546,6 +1563,7 @@ def main():
     verify_source()
     verify_plugin((OUT/"ScrapRollArcade.esp").read_bytes())
     verify_pex(RAW["ScrapRollArcade"])
+    verify_routes_pex(RAW["ScrapRollRoutes"],regions.read())
     counts=test_menus()
     n=test_doors()
     test_guards()
@@ -1565,13 +1583,15 @@ def main():
     test_route_priority()
     result["route_priority"]={"cafe_market_overlap":"passed", "synthetic_door_town_overlap":"passed",
                               "here_at_12m_no_move":"passed"}
-    result["hashes"]["ScrapRollArcade.esp"]=sha((OUT/"ScrapRollArcade.esp").read_bytes())
-    result["hashes"]["ScrapRollYard.esp"]=test_yard()
+    result["link_inputs"]={"ScrapRollArcade.esp":sha((OUT/"ScrapRollArcade.esp").read_bytes()),
+                           "ScrapRollYard.esp":test_yard()}
+    result["runtime_lookup"]={"plugin":PLUGIN,"permit":PERMIT,"yard_offset":YARD_OFFSET}
     result["boards"]=test_boards()
     staged=ROOT/"build/Arcade"
     for name,raw in RAW.items():
         assert (staged/"Scripts"/(name+".pex")).read_bytes()==raw
-    assert (staged/"ScrapRollYard.esp").read_bytes()==(OUT/"ScrapRollYard.esp").read_bytes()
+    for name, digest in result["link_inputs"].items():
+        assert sha((staged/name).read_bytes())==digest
     quest=(staged/"Scripts/ScrapRollRun.pex").read_bytes()
     result["hashes"]["ScrapRollRun.pex"]=sha(quest)
     result["f8"]=test_f8(quest,RAW["ScrapRollRoutes"],staged/"ScrapRoll.esp",regions.read())

@@ -14,22 +14,17 @@ Pick an orange ball between 18 cm and 2.90 m across outside Vault 111. Catch a b
 
 1. Use Fallout 4 for Steam on Windows and the matching Fallout 4 Script Extender (F4SE), including its Papyrus scripts. The reference versions are Fallout 4 1.11.240.0 and F4SE 0.7.9. No extra native DLL or Address Library is required.
 2. Enable profile-specific INIs and saves in MO2. Turn off autosaves and disable all other mods. Keep the stock camera and HUD settings, combined meshes and precomputed visibility enabled.
-3. Install only **ScrapRoll-0.1.0-Full.zip** in MO2. All seven plugins and the pickup catalog are already at the Data level.
-4. Check the plugin order and enable loose files. If needed, add these settings to the Archive section of the profile's Fallout4Custom.ini. Keep other settings intact.
-5. Launch **f4se_loader.exe** from the Scrap Roll profile in MO2. Choose **New Game**. Fallout 4 can save during the introduction even with routine autosaves off. Leave those saves in this profile.
+3. Install **ScrapRoll-0.1.0-Full.zip** as one mod. Replace any earlier development copy completely. Old loose scripts can override the new archives.
+4. Enable **ScrapRoll.esp** after the official game files. This is the only plugin. It uses one regular slot. Keep the two BA2 archives beside it with their original names.
+5. Launch **f4se_loader.exe** from this profile in MO2 and choose **New Game**. Fallout 4 can save during the introduction even with routine autosaves off. Leave those saves in this profile.
 
-```ini
-[Archive]
-bInvalidateOlderFiles=1
-sResourceDataDirsFinal=
-```
-
-| Order after the game files | Required plugins |
+| File | Contents |
 | --- | --- |
-| First five | ScrapRollQuiet.esl, ScrapRollCostume.esl, ScrapRollArcade.esp, ScrapRollYard.esp, ScrapRoll.esp |
-| Final two | ScrapRollExtras.esp, then ScrapRollAtlas.esp |
+| ScrapRoll.esp | Gameplay, travel, costume, maps and pickup catalog |
+| ScrapRoll - Main.ba2 | Models, materials, scripts, poses, interface and music |
+| ScrapRoll - Textures.ba2 | Textures and mipmaps |
 
-**All six expansions are required.** Enable Automatron, Wasteland Workshop, Far Harbor, Contraptions Workshop, Vault-Tec Workshop and Nuka-World. The high-resolution texture pack is optional. Keep both catalog plugins together and from the same build.
+**All six expansions are required.** Enable Automatron, Wasteland Workshop, Far Harbor, Contraptions Workshop, Vault-Tec Workshop and Nuka-World.
 
 ## First run
 

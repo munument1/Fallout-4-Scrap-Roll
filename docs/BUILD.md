@@ -30,17 +30,21 @@ The wrapper also accepts `--data`, `--f4se-scripts` and `--caprica`. It can find
 
 | Output | What to use it for |
 | --- | --- |
-| `dist/ScrapRoll-0.1.0-Full.zip` | Install this single Data-level archive in Mod Organizer 2 (MO2). It contains all seven plugins, including the two catalog plugins. |
+| `dist/ScrapRoll-0.1.0-Full.zip` | Install this single Data-level archive in Mod Organizer 2 (MO2). It contains one regular `ScrapRoll.esp` and two BA2 archives. |
 | `qa/boards.json` | Inspect the map sizes, model bounds, lot origins, pickup titles and installed model references. |
 | `qa/mechanics.json` and `qa/motion.json` | Review the compiled script checks with simulated engine calls. |
 | `build/survey` | Local Commonwealth placement cache. Keep it out of downloads. |
 | `build/Arcade` and `build/Expanded` | Staged runtime and catalog inputs for the package checks. |
 
+The build keeps seven intermediate record sets in the project for inspection. Only install the ZIP in `dist`. The linker in `tools/merge_plugin.py` combines the records using the base game and six expansions as masters. The main records keep their local IDs. The perk, helmet and entry list move to 0x1000, 0x1100 and 0x1200. The map block adds 0x79E000, the source lists add 0x7C0000 and low visual index records add 0x1000. Encoded effect, art and geometry IDs stay intact. The linker checks references and group labels and rejects collisions. A regular slot is required for this record count.
+
+`tools/pack_ba2.py` writes Fallout 4 v1 archives. `ScrapRoll - Main.ba2` carries general assets, including stored WAVs. `ScrapRoll - Textures.ba2` carries DDS mip chains. The release check reopens the ZIP and decodes both archives to compare all member bytes with the staging tree. No external archive utility is required.
+
 Keep `dist` dedicated to the Full ZIP. The release checker rejects extra files there. For a clean rebuild, start in a fresh extraction. If the input checks fail, verify the master versions, archives, language, F4SE scripts and paths before trying again.
 
 ## How the maps are built
 
-`tools/boards.py` builds seven playfields, each with its own support surface in `ScrapRollYard.esp`. The [map scale guide](SCALE.md) explains completion and the [travel guide](LOCATIONS.md) describes the landings.
+`tools/boards.py` builds seven playfields, each with its own support surface in the internal map module. The [map scale guide](SCALE.md) explains completion and the [travel guide](LOCATIONS.md) describes the landings.
 
 | Menu name | Stage key | First diameter | What the board supplies |
 | --- | --- | ---: | --- |
@@ -94,13 +98,15 @@ For a focused map check after the build, run the following scripts. The optional
 & $python -X utf8 -B test/yard_lots.py
 ```
 
-The street check reads the active placements from the yard plugin and measures the rendered mesh triangles. It compares six vehicles and their nearest surveyed road panels on both maps. Each wheel is checked against the highest local road or ground surface below it. Water and unrelated elevated decks do not count as support. The steering checks run compiled Papyrus against simulated engine calls.
+The street check reads the active placements from the internal map module and measures the rendered mesh triangles. It compares six vehicles and their nearest surveyed road panels on both maps. Each wheel is checked against the highest local road or ground surface below it. Water and unrelated elevated decks do not count as support. The steering checks run compiled Papyrus against simulated engine calls.
 
 The full build also compiles example region lists. To repeat that step, run `& $python -X utf8 -B test/test_regions.py --compile-fixtures`. The [playtest checklist](PLAYTEST.md) separates the simulated checks from the in-game tests for camera, timing, travel and collisions. Use a [dedicated MO2 profile](../travel/SAFETY.md) and a new character for every session.
 
 For the archive and catalog test suites, run the following commands. Add `--data $env:FALLOUT4_DATA` to the catalog CLI test to include the installed game and all six expansions.
 
 ```powershell
+& $python -I -B -S test/test_pack_ba2.py
+& $python -I -B -S test/test_merge_plugin.py
 & $python -I -B -S test/test_release.py
 & $python -I -B -S test/test_source_bundle.py
 & $python -I -B -S test/test_catalog_cli.py

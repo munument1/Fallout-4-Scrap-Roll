@@ -103,9 +103,14 @@ class RegionData(unittest.TestCase):
                 regions.validate([dict(row, label=label)])
         for plugin in ("", " A.esp", "a.esp ", "a.exe", "..\\foo.esp", "mods/hi.esm", "a..b.esp",
                        "Folder:Map.esm", 'a".esm', "a\nb.esp", "a@.esm", "Map.eſp", "İsland.esp",
-                       "A"*107+".esp", "SCRAPROLLYARD.ESP", "é.esm", "a\0.esp", None, 1):
+                       "A"*107+".esp", "é.esm", "a\0.esp", None, 1):
             with self.subTest(plugin=plugin), self.assertRaises(ValueError):
                 regions.validate([dict(row, plugin=plugin)])
+        for plugin in ("ScrapRoll.esp", "ScrapRollArcade.esp", "ScrapRollYard.esp", "ScrapRollAtlas.esp",
+                       "ScrapRollExtras.esp", "ScrapRollQuiet.esl", "ScrapRollCostume.esl"):
+            for spelling in (plugin, plugin.upper(), plugin.lower()):
+                with self.subTest(plugin=spelling), self.assertRaises(ValueError):
+                    regions.validate([dict(row, plugin=spelling, marker="901", world="3C")])
         self.assertEqual(len(regions.validate([dict(row, label="B"*27, plugin="A"*106+".esm")])), 1)
         for other in (dict(row, label=row["label"].upper(), marker="903"),
                       dict(row, label="Other", plugin=row["plugin"].lower(), marker="901")):
@@ -166,6 +171,7 @@ def compile_fixtures(quest):
                             "--enable-debug-info=0", "-f", "flags.flg", "--async-read=0", "--async-write=0",
                             compiler.PSC.name], cwd=wd, check=True)
             raw = compiler.clean(pex.read_bytes(), compiler.NAME, compiler.FUNCTIONS)
+            compiler.verify_routes_pex(raw, rows)
             report = checks.test_f8(quest_bytes, raw, wd/"ScrapRoll.esp", rows, fixtures=True)
             print("PASS compiled F8 fixture", report, flush=True)
 

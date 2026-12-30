@@ -8,14 +8,14 @@ Form[] Function Start(Int stage) Global
     If stage != 1 && stage != 2
         Return None
     EndIf
-    FormList selected = Game.GetFormFromFile(0x1A10+stage,"ScrapRollYard.esp") as FormList
+    FormList selected = Game.GetFormFromFile(0x79E000+0x1A10+stage,"ScrapRoll.esp") as FormList
     If !selected || selected.GetSize() == 0
         Return None
     EndIf
     Form[] cache = new Form[128]
     cache[0] = selected
     cache[stage] = selected
-    cache[3-stage] = Game.GetFormFromFile(0x1A10+3-stage,"ScrapRollYard.esp")
+    cache[3-stage] = Game.GetFormFromFile(0x79E000+0x1A10+3-stage,"ScrapRoll.esp")
     Return cache
 EndFunction
 
@@ -23,7 +23,7 @@ EndFunction
 ; map's list on a late reset even if the player has already left both boards.
 Bool Function Paired(Form[] cache, ObjectReference lot) Global
     Int id = lot.GetFormID()
-    Int band = Math.LogicalAnd(id,0x00FFF000)
+    Int band = Math.LogicalAnd(id,0x00FFF000) - 0x79E000
     If band != 0x6000 && band != 0x7000
         Return false
     EndIf
@@ -32,7 +32,7 @@ Bool Function Paired(Form[] cache, ObjectReference lot) Global
     If cache
         selector = cache[stage] as FormList
     Else
-        selector = Game.GetFormFromFile(0x1A10+stage,"ScrapRollYard.esp") as FormList
+        selector = Game.GetFormFromFile(0x79E000+0x1A10+stage,"ScrapRoll.esp") as FormList
     EndIf
     Form base = lot.GetBaseObject()
     Return selector && base && id == base.GetFormID()+8192 && selector.HasForm(base)

@@ -406,8 +406,8 @@ Function Boot()
         EndIf
     EndIf
     safeList = LocalForm(0x860) as FormList
-    helmet = Game.GetFormFromFile(0x800,"ScrapRollCostume.esl")
-    veil = Game.GetFormFromFile(0x800,"ScrapRollQuiet.esl") as Perk
+    helmet = LocalForm(0x1100)
+    veil = LocalForm(0x1000) as Perk
     speedAV = Game.GetForm(0x2da) as ActorValue
     track = LocalForm(0x850) as MusicType
     DisableSteering()
@@ -634,7 +634,7 @@ Bool Function CanBegin()
 EndFunction
 
 Bool Function Installed()
-    Return models && safeList && veil && track && models.GetSize() == (tags.Length + tagsB.Length) && Game.IsPluginInstalled("ScrapRollArcade.esp")
+    Return models && safeList && veil && track && models.GetSize() == (tags.Length + tagsB.Length) && Game.IsPluginInstalled("ScrapRoll.esp")
 EndFunction
 
 ; Only the vanilla mirror in the prewar world may start a new session.
@@ -3349,7 +3349,9 @@ Function OpenLots()
         Return
     EndIf
     Int listID = 0x1A00 + activeBoard
-    FormList available = Game.GetFormFromFile(listID,"ScrapRollYard.esp") as FormList
+    ; Keep the course keys relative to the linked map block. Derive its
+    ; runtime base once, including the current load order.
+    FormList available = LocalForm(0x79E000 + listID) as FormList
     If !available || available.GetSize() == 0
         Return
     EndIf
@@ -5972,7 +5974,8 @@ VisualEffect Function Projection(Int item, Form model)
     If item >= 256
         Return projectionTable[item-256]
     EndIf
-    If model && displayEffects && pinCarrier && (model.GetFormID() % 65536) >= 2304
+    ; Strip the load index, including high slots whose FormIDs are signed.
+    If model && displayEffects && pinCarrier && Math.LogicalAnd(model.GetFormID(), 0x00FFFFFF) >= 0x900
         Return displayEffects.GetAt(item) as VisualEffect
     EndIf
     Return None
@@ -6985,11 +6988,11 @@ Int[] reserved
 String[] classNames
 
 FormList Function SourceTable(Int id)
-    Return Game.GetFormFromFile(id,"ScrapRollExtras.esp") as FormList
+    Return LocalForm(0x7C0000 + id) as FormList
 EndFunction
 
 FormList Function VisualTable(Int id)
-    Return Game.GetFormFromFile(id,"ScrapRollAtlas.esp") as FormList
+    Return LocalForm(0x1000 + id) as FormList
 EndFunction
 
 Function PrepareLibrary()
@@ -6999,7 +7002,7 @@ Function PrepareLibrary()
     worldFound = 0
     extensionFailures = 0
     processingItem = -1
-    If !Game.IsPluginInstalled("ScrapRollExtras.esp") || !Game.IsPluginInstalled("ScrapRollAtlas.esp")
+    If !Game.IsPluginInstalled("ScrapRoll.esp")
         Return
     EndIf
     suppliedJunk = SourceTable(0x800)
@@ -7132,7 +7135,7 @@ Int Function GetRow(VisualEffect art, Int expected, Float factor)
         Return -1
     EndIf
     Int packed = Math.LogicalAnd(geometry.GetFormID(),0xFFFFFF)
-    Int subtype = Math.LogicalAnd(kind.GetFormID(),0xFFFFFF) - 0x880
+    Int subtype = Math.LogicalAnd(kind.GetFormID(),0xFFFFFF) - 0x1880
     If packed < 0x800000 || subtype < 0 || subtype >= classNames.Length
         extensionFailures += 1
         Return -1

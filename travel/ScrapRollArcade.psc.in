@@ -3,10 +3,10 @@ Scriptname ScrapRollArcade Hidden
 ; This file is compiled only into the separate profile. These changes persist in its save.
 ; The generator checks the SHA-256 and type of each vanilla record before expanding the table.
 Bool Function Prepare() Global
-    If !Game.IsPluginInstalled("ScrapRollArcade.esp")
+    If !Game.IsPluginInstalled("ScrapRoll.esp")
         Return false
     EndIf
-    FormList permit = Game.GetFormFromFile(0x800, "ScrapRollArcade.esp") as FormList
+    FormList permit = Game.GetFormFromFile(0x1200, "ScrapRoll.esp") as FormList
     If !permit || permit.GetSize() != 8
         Return false
     EndIf

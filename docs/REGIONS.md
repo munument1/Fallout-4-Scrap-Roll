@@ -38,7 +38,7 @@ The list accepts **up to 72 entries** in display order, six per page. **Next** a
 | Field | Rules |
 | --- | --- |
 | `label` | Unique display name of 1–27 ASCII characters. Start with a letter or digit. The rest may also include spaces, periods, commas, apostrophes, `&`, parentheses, underscores and hyphens. Omit trailing spaces. |
-| `plugin` | Exact filename ending in `.esm`, `.esp` or `.esl`. The stem has 1–106 ASCII characters and starts with a letter or digit. Remaining characters may also include spaces, underscores, `+`, periods, apostrophes, parentheses and hyphens. Paths, `..` and `ScrapRollYard.esp` are excluded. |
+| `plugin` | Exact filename ending in `.esm`, `.esp` or `.esl`. The stem has 1–106 ASCII characters and starts with a letter or digit. Remaining characters may also include spaces, underscores, `+`, periods, apostrophes, parentheses and hyphens. Paths, `..`, Scrap Roll itself and its internal module filenames are excluded. |
 | `marker`, `world` | Distinct nonzero strings of 1–6 hexadecimal digits without `0x`. Each plugin and marker pair must be unique. Light IDs must fit in `FFF`. The validator enforces this limit for `.esl` files. Check the light flag yourself for other extensions. |
 | `offset` | Optional array of three numbers in world X, Y, Z game units. Each may range from −384 through 384. Default `[0, 0, 0]`. The example raises the landing by 8 units. |
 | `heading` | Optional yaw in degrees from 0 up to but excluding 360. Omit it or use `-1` to follow the marker. The builder writes offsets and yaw to four decimal places and rejects angles that would round to 360. |
@@ -59,7 +59,7 @@ $env:CAPRICA = "D:\Tools\Caprica\Caprica.exe"
 & $python -X utf8 -B build_all.py
 ```
 
-Stop on any error. The build generates matching buttons in `ScrapRoll.esp` and destinations in `Scripts/ScrapRollRoutes.pex`. Install the rebuilt `dist/ScrapRoll-0.1.0-Full.zip` as a single MO2 mod. Enable only one build at a time. Combining several add-ons requires merging the JSON entries and rebuilding, since a later package can overwrite the shared menu and script.
+Stop on any error. The build generates matching buttons in `ScrapRoll.esp` and destinations in `Scripts/ScrapRollRoutes.pex` inside `ScrapRoll - Main.ba2`. Install the rebuilt `dist/ScrapRoll-0.1.0-Full.zip` as a single MO2 mod. Enable only one build at a time. Combining several add-ons requires merging the JSON entries and rebuilding, since a later package can overwrite the shared menu and script.
 
 The full build also compiles the example, a seven-entry list and a full twelve-page list. It runs the emitted Papyrus with simulated engine calls to check menu routing and failure handling. To repeat just those checks after a successful build, run `& $python -I -B -S test/test_regions.py --compile-fixtures` in the same shell. Only a live test can establish that your plugin supplies the right records, safe ground and enough space for the camera.
 

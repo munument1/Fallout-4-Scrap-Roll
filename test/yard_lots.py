@@ -48,6 +48,7 @@ class Yard(vm.FieldSim):
     frame_text = ""
 
     def __init__(self, lod, offset=0x34000000):
+        offset += 0x79E000
         self.lod, self.offset = lod, offset
         self.cells = {i: spec.cell for i, spec in BOARDS.items()}
         self.cells[3] = 0x1600
@@ -127,8 +128,8 @@ class Yard(vm.FieldSim):
                 self.position = (-4372., -8500., 0.) if target == 3 else (0., -8500., 0.)
                 self.routes.append(target)
                 return True
-        if cls == "game" and fn == "GetFormFromFile" and args[1] == "ScrapRollYard.esp":
-            return self.offset + args[0] if self.plugin else None
+        if cls == "game" and fn == "GetFormFromFile" and args[1] == "ScrapRoll.esp" and 0x79E000 <= args[0] < 0x7C0000:
+            return self.offset + args[0] - 0x79E000 if self.plugin else None
         if cls == "game" and fn == "GetForm":
             fid = args[0]
             if fid in self.refs:
@@ -325,7 +326,7 @@ def check_lots(lod, stage, offset):
     assert not v["nativeLots"]
     s.plugin = True
     s.run("OpenLots")
-    assert v["nativeLots"] == offset + 0x1A00 + stage and v["yardOffset"] == offset
+    assert v["nativeLots"] == s.offset + 0x1A00 + stage and v["yardOffset"] == s.offset
     s.run("Populate", v["generation"])
     assert v["scheduled"] == 0
 

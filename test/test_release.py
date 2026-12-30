@@ -200,6 +200,17 @@ class ReleaseChecks(unittest.TestCase):
         with self.assertRaises(r.InvalidBuild):
             r.models({**self.plugins, name:r.plugin(name, wrong)}, self.kit)
 
+    def test_single_plugin_layout(self):
+        with self.assertRaises(r.InvalidBuild):
+            r.canonical("Other Mod - Main.ba2")
+        for k in r.ARCHIVES:
+            self.assertEqual(r.canonical(k), k)
+        key = "Scripts/ScrapRollRun.pex"
+        for retired in ("ScrapRollYard.esp", "ScrapRollCostume.esl"):
+            corrupt = {**self.full, key:self.full[key] + retired.encode("ascii")}
+            with self.assertRaisesRegex(r.InvalidBuild, "Retired plugin"):
+                r.script_checks(corrupt)
+
     def test_stale_pair(self):
         for name in r.EXTRA:
             with self.subTest(name=name), self.assertRaises(r.InvalidBuild):
@@ -239,6 +250,12 @@ class ReleaseChecks(unittest.TestCase):
         digest = r.full_release(folder, self.packages)
         self.assertEqual([p.name for p in folder.iterdir()], [r.OUTPUTS[1]])
         self.assertEqual(digest, r.full_release(folder, self.packages, check=True))
+        with zipfile.ZipFile(folder / r.OUTPUTS[1]) as z:
+            self.assertEqual(set(z.namelist())-set(r.GUIDES), {"ScrapRoll.esp", *r.ARCHIVES})
+            self.assertEqual(struct.unpack_from("<I", z.read("ScrapRoll.esp"), 8)[0], 0)
+            for name, kind in zip(r.ARCHIVES, (b"GNRL", b"DX10"), strict=True):
+                with z.open(name) as f:
+                    self.assertEqual(f.read(12), b"BTDX" + struct.pack("<I", 1) + kind)
         other = folder / r.OUTPUTS[0]
         other.write_bytes(b"existing unrelated ZIP")
         with self.assertRaisesRegex(r.InvalidBuild, "clean directory"):

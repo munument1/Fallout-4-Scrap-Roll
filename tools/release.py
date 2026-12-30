@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools"))
 try:
+    import merge_plugin, pack_ba2
     from contact import SKINS, pins
     from shutters import files as transitions
     from nif import Nif
@@ -39,6 +40,7 @@ SUMS = "SHA256SUMS.txt"
 CORE = ("ScrapRollQuiet.esl", "ScrapRollCostume.esl", "ScrapRollArcade.esp",
         "ScrapRollYard.esp", "ScrapRoll.esp")
 EXTRA = ("ScrapRollExtras.esp", "ScrapRollAtlas.esp")
+ARCHIVES = ("ScrapRoll - Main.ba2", "ScrapRoll - Textures.ba2")
 BASE = ("Fallout4.esm",)
 DLC = ("DLCRobot.esm", "DLCworkshop01.esm", "DLCCoast.esm", "DLCworkshop02.esm",
        "DLCworkshop03.esm", "DLCNukaWorld.esm")
@@ -87,6 +89,8 @@ def require(ok, message):
 
 def canonical(name):
     """ZIP paths are portable relative names, never Windows device paths or alternate streams."""
+    if name in ARCHIVES:
+        return name
     parts = name.split("/")
     require(all(re.fullmatch(r"[\w.-]+", part, re.ASCII) and not part.endswith(".")
                 and not re.fullmatch(r"(?i:con|prn|aux|nul|(?:com|lpt)[0-9])", part.split(".")[0])
@@ -147,8 +151,9 @@ def fields(body):
 
 def plugin(name, blob):
     tag, size, flags, fid = struct.unpack_from("<4sIII", blob)
-    light = name.endswith(".esl")
-    require(tag == b"TES4" and not fid and flags == (0x201 if light else 0), f"Invalid header in {name}")
+    expected_flags = 0x201 if name.endswith(".esl") else 0
+    light = bool(expected_flags & 0x200)
+    require(tag == b"TES4" and not fid and flags == expected_flags, f"Invalid header in {name}")
     header = list(fields(blob[24:24+size]))
     stock = name == EXTRA[0]
     if stock:
@@ -193,6 +198,9 @@ def plugin(name, blob):
     visit(24 + size, len(blob), 0)
     require(version == 1 and groups + len(records) == count, f"Invalid record count in {name}")
     require({t for t, _ in records.values()} == set(TYPES[name].split()), f"Wrong record types in {name}")
+    if light:
+        require(len(records) <= 2048 and max(records) < next_id <= 0x1000,
+                f"Light FormID budget exceeded in {name}")
     if stock:
         require(next_id == max(records) + 1 and list(records) == sorted(records),
                 "Invalid Extras next FormID or record order")
@@ -501,6 +509,8 @@ def script_checks(files):
     for key in PEX:
         name = Path(key).stem
         kind = name.removeprefix("ScrapRoll")
+        for retired in set(MASTERS) - {merge_plugin.MAIN}:
+            require(retired.lower().encode("ascii") not in files[key].lower(), f"Retired plugin {retired} in {key}")
         script = Pex(files[key])
         expected = {"Run": "Quest", "Drive": "ObjectReference"}.get(kind, "ScriptObject")
         require(script.name == name and script.parent == expected and
@@ -683,15 +693,19 @@ def write_zip(path, files):
             archive.writestr(info, files[name], compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
 
 
+def check_zip_entry(entry):
+    require(entry.date_time == DATE and entry.create_system == 3 and
+            entry.external_attr == 0o100644 << 16 and entry.compress_type == zipfile.ZIP_DEFLATED and
+            not entry.extra and not entry.comment, f"Unexpected ZIP metadata in {entry.filename}")
+
+
 def check_zip(path, expected):
     with zipfile.ZipFile(path) as archive:
         require(archive.namelist() == order(expected) and not archive.comment, f"Wrong contents in {path.name}")
         for entry in archive.infolist():
             name = entry.filename
-            require(entry.date_time == DATE and entry.create_system == 3 and
-                    entry.external_attr == 0o100644 << 16 and entry.compress_type == zipfile.ZIP_DEFLATED and
-                    not entry.extra and not entry.comment and entry.file_size == len(expected[name]),
-                    f"Unexpected ZIP metadata in {name}")
+            check_zip_entry(entry)
+            require(entry.file_size == len(expected[name]), f"Wrong size for {name}")
             require(archive.read(entry) == expected[name], f"Changed ZIP payload {name}")
 
 
@@ -755,11 +769,49 @@ def publish(folder, packages):
             raise
 
 
+def packed(files):
+    """Merge the build modules, then verify each BA2 against the staged bytes."""
+    require(set(merge_plugin.MODULES) == set(MASTERS) and merge_plugin.MASTERS == BASE + DLC,
+            "The linker and the build disagree on masters")
+    members = {k: files[k] for k in GUIDES if k in files}
+    members[merge_plugin.MAIN] = merge_plugin.merge(files)
+    merge_plugin.verify(members[merge_plugin.MAIN], files)
+    assets = set(files) - set(MASTERS) - set(GUIDES)
+    for textures, name in enumerate(ARCHIVES):
+        selected = {k: files[k] for k in order(assets) if k.startswith("Textures/") == bool(textures)}
+        require(selected and all(k in (REQUIRED - set(CORE)) or LOOSE.fullmatch(k) for k in selected),
+                f"Unexpected assets for {name}")
+        blob = pack_ba2.encode(selected, textures=bool(textures))
+        require(pack_ba2.decode(blob, textures=bool(textures)) == selected, f"BA2 readback mismatch in {name}")
+        members[name] = blob
+        assets.difference_update(selected)
+    require(not assets and set(members) - set(GUIDES) == {merge_plugin.MAIN, *ARCHIVES},
+            "The public Full ZIP requires exactly one plugin and two BA2 archives")
+    return members
+
+
+def check_public(path, files):
+    """Inspect the actual ZIP. Accept no extra plugin, stale archive or loose fallback."""
+    with zipfile.ZipFile(path) as z:
+        names = {merge_plugin.MAIN, *ARCHIVES, *(k for k in GUIDES if k in files)}
+        require(z.namelist() == order(names) and not z.comment, "Unexpected public download layout")
+        for entry in z.infolist():
+            check_zip_entry(entry)
+        for k in names & set(GUIDES):
+            require(z.read(k) == files[k], f"Changed guide {k}")
+        merge_plugin.verify(z.read(merge_plugin.MAIN), files)
+        for textures, name in enumerate(ARCHIVES):
+            expected = {k: v for k,v in files.items() if k not in MASTERS and k not in GUIDES
+                        and k.startswith("Textures/") == bool(textures)}
+            require(pack_ba2.decode(z.read(name), textures=bool(textures)) == expected,
+                    f"BA2 content mismatch in {name}")
+
+
 def full_release(folder, packages, check=False):
-    """The only public artifact is the complete MO2 download."""
+    """The public artifact is the single-plugin MO2 download."""
     name = OUTPUTS[1]
-    payload = packages[name]
-    folder = destination(folder, "README.md" not in payload)
+    files = packages[name]
+    folder = destination(folder, "README.md" not in files)
     if folder.is_dir():
         unexpected = {p.name for p in folder.iterdir()} - {name}
         require(not unexpected, f"Choose a clean directory for the Full download. Found {unexpected}")
@@ -768,10 +820,14 @@ def full_release(folder, packages, check=False):
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=folder, prefix=".full-") as t:
             tmp = Path(t) / name
+            payload = packed(files)
             write_zip(tmp, payload)
             check_zip(tmp, payload)
+            del payload
+            check_public(tmp, files)
             os.replace(tmp, target)
-    check_zip(target, payload)
+    else:
+        check_public(target, files)
     require({p.name for p in folder.iterdir()} == {name}, "Unexpected download files")
     return sha256(read(target)).hexdigest()
 
