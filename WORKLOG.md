@@ -15,6 +15,14 @@
 - Rebuilt the two transport layers using measured bridge and road locations. Twelve serialized meshes passed an offline check for duplicate road faces and surfaces buried beneath the terrain at triangle centers. The city layer has 61,141 triangles and the regional layer has 71,756.
 - Made detailed and distant variants for 22 landmarks, including the ballpark and the State House. Both variants passed winding checks. In-game visibility, collisions and collection are still being tested.
 
+### Installed art and terrain
+
+- Added building and material catalogs that check file names in a local installation. The public tools read the archive indexes and master records. They do not unpack mesh or texture payloads.
+- Located 8,596 eligible base forms. Among those forms, 2,713 have validated distant models. The two downtown tower shells at Mass Fusion and Trinity have explicit models under the LOD directory. A building made of many parts can share a single distant model.
+- Verified 3,060 terrain tile pairs at four resolutions and twelve families of surface textures. A tile's model-space normal cannot substitute for a tangent-space normal. Tile orientation is still subject to an in-game check.
+- Checked oriented footprints for 3,427 city and 4,213 regional low-rise sections. Their purposes are to group pickups, select matching models and provide a fallback where the local model is incomplete.
+- Passed six additional offline fixtures for signed coordinates, UV boundaries, clipping, and the four-slot filename layout. Run `python -I -B -S test/test_harbor_catalog.py` without a game installation.
+
 ### Work in progress
 
 - Replacing the first pass of the city and regional boards. The new models use the installed Commonwealth worldspace for placement measurements. Structural footprints and roof heights are checked separately from map markers.
