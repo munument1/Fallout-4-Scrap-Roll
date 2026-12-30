@@ -1216,7 +1216,7 @@ class F8(Sim):
                 self.timer_events.append(("cancel",ticket))
             elif fn in ("PickRegion","RegionMenu","TravelRegion","Ask","LocalForm",
                         "ScaleMap","CourseMap","BoardID","BoardLabel","Cleared","ReachMap",
-                        "MapTitle","ReleasePedals","WatchChoice","AnswerChoice","CheckChoice"):
+                        "MapTitle","WatchChoice","AnswerChoice","CheckChoice"):
                 return self.quest_call(fn,*args)
             elif fn in ("PauseWorkers","HideDisplay","BeginCover","ClearField","LoadDisplay",
                         "ReadyField","Hint","EndCover","StartRolling","StopAll"):
@@ -1240,13 +1240,9 @@ class F8(Sim):
         serial=self.quest["choiceSerial"]
         event=len(self.timer_events)
         assert not self.timers and self.quest["pendingChoice"]==0
-        # Run the compiled ReleasePedals as part of the menu path. Simulate
-        # a held key and moving wheel without resetting the stored heading.
-        steering=[38.,1.]+[1.]*7+[0.]*22
-        self.quest["steering"]=steering
+        # Native movement is not rewritten when selecting a route.
         self.quest_call("OnKeyDown",119)
         if self.shown:
-            assert steering[:2]==[38.,1.] and steering[2:9]==[0.]*7, steering
             assert self.quest["choiceSerial"]==serial+1
             if not any(map(callable,answers)):
                 # All pages of one dialog share a single consumed ticket.

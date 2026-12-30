@@ -51,7 +51,7 @@ SOURCE = {
     *(f"tools/harbor_{a}.py" for a in ("accents","blend","blocks","buildings","city","coast","ground","landmarks","lots",
         "materials","mesh","native","pin_detail","pin_relief","roads","skin","towers","traffic","woods")),
     *(f"tools/{a}.py" for a in ("pile","shell_objects","shell_streets","dlc_boards","dlc_terrain","dlc_landmarks","dlc_ground","world_zones",
-                                "commonwealth_terrain","commonwealth_survey","lot_titles","arcade", "ba2", "merge_plugin", "pack_ba2", "board_city", "board_relief", "board_earth", "boards", "boston_scale", "districts", "street_tiles", "terrain_tiles", "districts_qa", "hatstand", "catalog", "esm", "geometry", "kit", "materials", "models",
+                                "commonwealth_terrain","commonwealth_survey","lot_titles","arcade", "ba2", "merge_plugin", "pack_ba2", "board_city", "board_relief", "board_earth", "boards", "boston_scale", "districts", "street_tiles", "terrain_tiles", "districts_qa", "hatstand", "catalog", "controls_art", "esm", "geometry", "kit", "materials", "models",
                                 "models_preview", "models_qa", "nif", "objects", "pap", "pex", "plain", "polar",
                                 "quiet", "regions", "release", "shutters", "source_bundle", "trees")),
     *(f"test/{a}.py" for a in ("test_dlc_terrain", "test_dlc_landmarks", "test_world_zones", "test_shell_streets", "test_shell_objects", "test_facade_shading",

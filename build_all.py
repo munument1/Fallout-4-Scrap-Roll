@@ -36,7 +36,7 @@ def main():
         subprocess.run([sys.executable,"-X","utf8","-B",str(ROOT/tool),*map(str,args)],check=True,env=env,cwd=ROOT)
     if not opts.verify_only:
         (ROOT/"qa").mkdir(exist_ok=True)
-        for tool in ("tools/materials.py","tools/models.py","tools/models_qa.py","tools/trees.py","tools/boston_scale.py","tools/districts.py","tools/boards.py","tools/pile.py","tools/shutters.py","tools/plain.py",
+        for tool in ("tools/materials.py","tools/models.py","tools/models_qa.py","tools/trees.py","tools/boston_scale.py","tools/districts.py","tools/boards.py","tools/pile.py","tools/shutters.py","tools/controls_art.py","tools/plain.py",
                      "tools/catalog.py","tools/quiet.py","wear/costume.py","pose/build_pose.py",
                      "travel/build.py","travel/build_arcade.py","travel/yard/build_yard.py","travel/build_routes.py"):
             step(tool)

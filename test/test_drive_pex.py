@@ -1,8 +1,8 @@
-"""Offline drive regression. Run python -B test/test_drive_pex.py after staging Arcade.
+"""Run python -B test/test_drive_pex.py against the staged Arcade scripts.
 
-Use the existing mechanics VM to run the staged quest, mover and motion bytecode.
-The engine clock, actor inputs and translation endpoints are simulated. This
-checks the targets issued by Papyrus, not renderer timing or Havok interpolation.
+The quest, mover and motion code execute from the compiled PEX files. Player
+poses, clock readings and engine calls are simulated. These checks do not
+measure renderer latency, keyboard delivery, collision or Havok interpolation.
 """
 import math
 from pathlib import Path
@@ -19,40 +19,59 @@ def initial(script):
             for name, (kind, value) in script.variables.items()}
 
 
-class Course(vm.Sim):
-    """Run the real landing-height decision, shared sample and key handlers."""
+class Sample(list):
+    """Change the simulated engine pose only between published mover ticks."""
+    published = None
 
-    def __init__(self, stage=1, z=768., x=0., y=0., yaw=0.):
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        if key == 7 and self.published:
+            self.published()
+
+
+class Course(vm.Sim):
+    """Exercise the quest's actual landing, camera, speed and jump decisions."""
+
+    def __init__(self, stage=1, z=768., x=0., y=0., yaw=0., *, yard=False,
+                 radius=None, region=1):
         self.state = initial(vm.RUN)
         self.now = 0.
         self.position = (x, y, z)
         self.yaw = yaw
+        self.in_yard = yard
         self.pilot = object()
         self.driver = Mover(self)
-        self.radius = 520. if stage == 2 else 450.
-        diameter=self.radius*2./69.99125
-        grade=max(i for i,d in enumerate(vm.GATES) if d<=diameter)
+        self.speed = 112.
+        self.scale = 1.
+        self.radius = radius or (520. if stage == 2 else 450.)
+        diameter = self.radius*2./69.99125
+        grade = max(i for i, d in enumerate(vm.GATES) if d <= diameter)
         self.state.update(pilot=self.pilot, controls=object(), drive=self.driver,
-                          gates=list(vm.GATES),grade=grade,diameter=diameter,
-                          mapLevel=stage, phase=4, radius=self.radius, armReach=141.,
-                          lever=[0.]*20, radOffset=[0.]*21, socketsX=[0.]*20,
-                          socketsY=[0.]*20, socketsZ=[0.]*20)
+                          gates=list(vm.GATES), grade=grade, diameter=diameter,
+                          mapLevel=stage, courseRegion=region, phase=4, radius=self.radius,
+                          armReach=141., changed=True, initialGhost=True, initialPerk=True,
+                          oldScale=self.scale, speedAV=0x2DA, lever=[0.]*20,
+                          radOffset=[0.]*21, socketsX=[0.]*20, socketsY=[0.]*20,
+                          socketsZ=[0.]*20)
+        self.run("FitGrip")
+        self.start()
+
+    def start(self):
         assert self.run("ReadyField", True)
+        self.sample = self.state["pathSample"] = Sample(self.state["pathSample"])
         self.run("StartRolling")
-        self.wheel = self.state["steering"]
-        self.sample = self.state["pathSample"]
         assert self.driver.state["sample"] is self.sample
-        assert self.driver.state["steering"] is self.wheel
 
     def static(self, cls, fn, args):
         if cls.lower() == "scraprollroutes" and fn == "InYard":
-            return False
+            return self.in_yard
         if cls.lower() == "game":
             if fn == "GetCameraState":
                 return 0
-            if fn in ("ForceFirstPerson", "ForceThirdPerson", "UpdateThirdPerson"):
+            if fn in ("ForceFirstPerson", "ForceThirdPerson", "UpdateThirdPerson",
+                      "SetGameSettingFloat"):
                 return
-        if cls.lower() == "utility" and fn == "Wait":
+        if cls.lower() == "utility" and fn in ("Wait", "SetINIFloat"):
             return
         return super().static(cls, fn, args)
 
@@ -64,312 +83,249 @@ class Course(vm.Sim):
                 return self.yaw
             if fn == "GetAngleX":
                 return 10.
-            if fn in ("GetParentCell", "GetWorldSpace", "SetScale", "SetAlpha"):
+            if fn == "SetScale":
+                self.scale = args[0]
+                return
+            if fn in ("GetValue", "ModValue"):
+                assert args[0] == 0x2DA
+                if fn == "GetValue":
+                    return self.speed
+                self.speed += args[1]
+                return
+            if fn in ("GetParentCell", "GetWorldSpace", "SetAlpha"):
                 return
         if obj is self:
             if fn in ("WaitForView", "KeepHidden", "CheckEvents", "BuildOrb"):
                 return True
-            if fn in ("Push", "Tune", "OpenLots", "Seed", "StartTimer"):
+            if fn in ("Push", "OpenLots", "Seed", "SeedStarters", "Costume"):
                 return
-        if obj is self.state["controls"] and fn == "EnableMovement":
-            return
+        if obj is self.state["controls"]:
+            if fn == "EnableMovement":
+                assert args == [True]
+                return
+            if fn in ("Reset", "Delete"):
+                return
         if obj is self.driver:
             return self.driver.call(fn, *args)
         return super().method(obj, fn, args)
 
 
 class Mover(vm.Sim):
-    """Keep one OnTimer stack alive through held keys and clock stalls."""
+    """One timer stack owns the ball while the engine moves the pilot."""
 
     def __init__(self, course):
         self.course = course
         self.state = initial(vm.DRIVE)
         self.timer = None
-        self.actor_moves = []
-        self.actor_turns = []
+        self.recoveries = []
         self.ball_moves = []
-        self.frames = []
-        self.stopped = []
+        self.stops = 0
 
     def call(self, fn, *args):
         return self.execute(vm.DRIVE, fn, args)
 
-    def drive(self, intervals, keys=None, mouse=False, lag=0):
-        # Uppercase presses a key once, lowercase releases it. No repeats.
-        self.intervals = intervals
-        self.keys = keys or {}
-        self.pressed = {}
-        self.mouse = mouse
-        self.lag = lag
-        self.frame = -1
-        self.now = 0.
-        assert self.timer == 1
-        self.call("OnTimer", self.timer)
-        assert not self.state["enabled"] and self.timer is None
-        assert self.course.sample[7] == len(self.frames) == len(intervals)
-        return self.frames
-
-    def clock(self):
+    def drive(self, poses, intervals=None, *, recover=False):
         c = self.course
-        if self.frame == -1:
-            self.frame = 0
-            return 0.
-        if self.frame:
-            self.frames.append((c.position, c.wheel[:], c.sample[:]))
-        if self.frame == len(self.intervals):
-            # Halt on the next clock read, just as a transfer invalidates
-            # an in-flight update. No extra movement may be published.
-            self.call("Halt")
-            return vm.f32(self.now)
-        for key in self.keys.get(self.frame, ""):
-            if key.islower():
-                held = self.now-self.pressed.pop(key.upper())
-                c.run("OnKeyUp", ord(key.upper()), held)
-            else:
-                self.pressed[key] = self.now
-                c.run("OnKeyDown", ord(key))
-        self.now += self.intervals[self.frame]
-        self.frame += 1
-        return vm.f32(self.now)
+        frames = []
+        intervals = intervals if intervals is not None else [.05]*len(poses)
+        assert len(poses) == len(intervals) and poses
+        self.allow_recovery = recover
+        self.now = 0.
+        self.first_clock = True
+
+        def advance():
+            n = len(frames)
+            if n == len(poses):
+                # Cancel from the actual quest, as a cell transfer would.
+                c.run("PauseWorkers")
+                return
+            c.position = tuple(poses[n][:3])
+            c.yaw = poses[n][3]
+            self.now += intervals[n]
+
+        def published():
+            frames.append(c.sample[:])
+            assert c.sample[7] == len(frames)
+            advance()
+
+        assert self.timer == 1
+        c.sample.published = published
+        advance()
+        self.call("OnTimer", self.timer)
+        c.sample.published = None
+        assert not self.state["enabled"] and self.timer is None
+        assert len(frames) == len(poses)
+        return frames
 
     def static(self, cls, fn, args):
         if cls.lower() == "utility":
             if fn == "GetCurrentRealTime":
-                return self.clock()
+                if self.first_clock:
+                    self.first_clock = False
+                    return 0.
+                return vm.f32(self.now)
             if fn == "Wait":
                 return
         return super().static(cls, fn, args)
 
     def method(self, obj, fn, args):
         c = self.course
-        if obj is self and fn == "StartTimer":
+        if obj is c.pilot:
+            if fn in ("GetAngleX", "GetAngleZ", "GetPositionX", "GetPositionY", "GetPositionZ"):
+                return c.method(obj, fn, args)
+            if fn == "SetPosition" and self.allow_recovery:
+                self.recoveries.append(tuple(args))
+                c.position = tuple(args)
+                return
+            raise AssertionError(f"Unexpected pilot operation {fn}{tuple(args)}")
+        assert obj is self
+        if fn == "StartTimer":
             self.timer = args[1]
-            return
-        if obj is self and fn == "CancelTimer":
+        elif fn == "CancelTimer":
             assert self.timer == args[0]
             self.timer = None
-            return
-        assert obj is self or obj is c.pilot, (obj, fn)
-        if fn == "StopTranslation":
-            self.stopped.append(obj)
-            return
-        if fn == "TranslateTo":
-            assert all(math.isfinite(a) for a in args) and args[6] > 0
-            if obj is self:
+        elif fn == "StopTranslation":
+            self.stops += 1
+        elif fn in ("TranslateTo", "SetPosition", "SetAngle"):
+            assert all(math.isfinite(a) for a in args)
+            if fn == "TranslateTo":
+                assert args[6] > 0
                 self.ball_moves.append(tuple(args))
-            else:
-                self.actor_moves.append(tuple(args))
-                if len(self.actor_moves) > self.lag:
-                    c.position = self.actor_moves[-1-self.lag][:3]
-                c.yaw = args[5]
-            return
-        if obj is c.pilot:
-            if fn == "GetAngleZ" and self.mouse:
-                # An independent camera can change between translation calls.
-                return (137. + self.frame*73.) % 360.
-            if fn == "SetAngle":
-                self.actor_turns.append(self.frame)
-                c.yaw = args[2]
-                return
-            return c.method(obj, fn, args)
-        raise AssertionError(f"Unexpected ball operation {fn}")
+        else:
+            raise AssertionError(f"Unexpected ball operation {fn}")
 
 
 class DriveTests(unittest.TestCase):
-    def test_reset_consumes_unmatched_pedal_edges(self):
-        c = Course()
-        c.now=1.
-        c.run("OnKeyDown",ord("A"))
-        c.run("OnKeyUp",ord("D"),.12)
-        self.assertNotEqual(c.state["pedalUp"],c.state["pedalDown"])
-        c.run("ReleasePedals")
-        self.assertEqual(c.state["pedalUp"],c.state["pedalDown"])
-        self.assertEqual(c.wheel[2:9],[0.]*7)
-        self.assertEqual(c.wheel[28:31],[0.]*3)
-        for i,ch in enumerate("WSAD",2):
-            c.now+=.25
-            c.run("OnKeyDown",ord(ch))
-            self.assertEqual(c.wheel[i],1.)
-            c.run("OnKeyUp",ord(ch),.1)
-            self.assertEqual(c.wheel[i],0.)
+    def test_scale_and_speed_are_live_and_restored_without_stacking(self):
+        for radius in (6.3, 51.79, 450.):
+            with self.subTest(radius=radius):
+                c = Course(0, 300., radius=radius)
+                self.assertAlmostEqual(c.scale, .17)
+                self.assertGreater(c.speed, 112.)
+                speed = c.speed
+                c.run("Tune", True)
+                self.assertAlmostEqual(c.speed, speed, places=4)
+                c.speed += 7.  # An unrelated effect appeared during play.
+                c.run("PauseWorkers")
+                c.run("LeaveArcade")
+                self.assertAlmostEqual(c.scale, 1.)
+                self.assertAlmostEqual(c.speed, 119., places=4)
+                self.assertEqual(c.state["addedSpeed"], 0.)
 
-    def test_overlapping_release_cannot_rearm_a_turn(self):
-        c = Course()
-        c.now=1.
-        c.run("OnKeyUp",ord("D"),.07)
-        self.assertAlmostEqual(c.wheel[30],.07,places=5)
-        # The pressed event can reach the VM after a slow render frame.
-        c.now+=.43
-        c.run("OnKeyDown",ord("D"))
-        self.assertAlmostEqual(c.wheel[30],.07,places=5)
-        self.assertEqual(c.wheel[5],0.)
-        c.run("OnKeyDown",ord("D"))
-        self.assertEqual(c.wheel[5],1.)
-        c.run("OnKeyDown",ord("A"))
-        self.assertEqual(c.wheel[4:6],[1.,0.])
-        c.run("OnKeyUp",ord("A"),.2)
-        self.assertEqual(c.wheel[4:6],[0.,0.])
-        c.run("OnKeyUp",ord("D"),.43)
-        self.assertEqual(c.state["pedalUp"],c.state["pedalDown"])
+    def test_forward_stop_reverse_and_strafe_use_measured_displacement(self):
+        for radius in (6.3, 51.79, 450.):
+            with self.subTest(radius=radius):
+                c = Course(0, 0., yard=True, radius=radius)
+                poses = [(0., 4.*n, 0., 0.) for n in range(11)]
+                poses += [poses[-1]]*4
+                poses += [(0., 40.-4.*n, 0., 0.) for n in range(1, 11)]
+                poses += [(4.*n, 0., 0., 0.) for n in range(1, 11)]
+                frames = c.driver.drive(poses)
+                for pose, a in zip(poses, frames):
+                    self.assertEqual(a[22:24], list(pose[:2]))
+                    self.assertAlmostEqual(math.hypot(*a[18:22]), 1., places=5)
+                self.assertGreater(frames[10][13], 0.)
+                self.assertLess(frames[24][13], 0.)
+                self.assertGreater(frames[-1][14], 0.)
+                self.assertGreater(frames[-1][0], frames[24][0])
+                self.assertTrue(c.driver.ball_moves)
 
-    def test_duplicate_long_release_allows_another_28_holds(self):
-        c = Course()
-        for i in range(36):
-            c.now = i*2.35+.25
-            c.run("OnKeyDown",ord("W"))
-            self.assertEqual(c.wheel[2],1.)
-            c.now += 1.965
-            c.run("OnKeyUp",ord("W"),1.965)
-            if i==7:
-                c.run("OnKeyUp",ord("W"),1.965)
-            self.assertEqual(c.wheel[2],0.)
-        self.assertEqual(c.state["discardedReleases"],1)
-        self.assertEqual(c.state["pedalDown"][2],36)
-        self.assertEqual(c.state["pedalDown"],c.state["pedalUp"])
+    def test_mouse_turns_from_rest_then_moves_in_the_new_direction(self):
+        for sign in (-1, 1):
+            c = Course(0, 320., yaw=359., radius=51.79)
+            angles = [359., 1., 8.*sign % 360., 42.*sign % 360.] + [90.*sign % 360.]*10
+            poses = [(0., 0., 320., yaw) for yaw in angles]
+            poses += [(6.*n*sign, 0., 320., angles[-1]) for n in range(1, 11)]
+            frames = c.driver.drive(poses)
+            for pose, a in zip(poses, frames):
+                self.assertAlmostEqual((a[15]-pose[3]+180.) % 360.-180., 0., places=4)
+            self.assertGreater(frames[1][4], .99)  # 359° to 1° takes the short arc.
+            self.assertGreater(sign*frames[len(angles)-1][3], .95)
+            self.assertGreater(sign*frames[-1][0], 60.)
+            self.assertGreater(frames[-1][13], 0.)
 
-    def test_old_or_duplicate_release_does_not_steal_a_later_turn(self):
-        c = Course()
-        c.now=2.
-        c.run("OnKeyUp",ord("D"),.11)
-        c.now+=1.
-        c.run("OnKeyDown",ord("D"))
-        self.assertEqual(c.wheel[5],1.)
-        c.now+=.15
-        c.run("OnKeyUp",ord("D"),.15)
-        pending=c.wheel[30]
-        c.run("OnKeyUp",ord("D"),.15)
-        self.assertEqual(c.wheel[30],pending)
-        self.assertEqual(c.state["pedalDown"],c.state["pedalUp"])
-        self.assertEqual(c.state["discardedReleases"],2)
+    def test_stalled_clock_does_not_synthesize_more_player_travel(self):
+        c = Course(0, 320., radius=51.79)
+        poses = [(0., y, 320., 0.) for y in (0., 6., 6., 6., 6., 19., 19.)]
+        frames = c.driver.drive(poses, [.05, .05, 0., 0., .41, 2.5, .05])
+        self.assertEqual([a[23] for a in frames], [p[1] for p in poses])
+        self.assertTrue(all(math.isfinite(v) for a in frames for v in a))
 
-    def test_short_turn_between_samples_is_applied_once(self):
-        c=Course()
-        c.run("OnKeyDown",ord("D"))
-        c.run("OnKeyUp",ord("D"),.12)
-        final=c.driver.drive([.05]*20)
-        self.assertAlmostEqual(final[-1][1][25],.12,places=5)
-        self.assertGreater(final[-1][1][0],12.)
-        self.assertLess(final[-1][1][0],16.2)
-        self.assertEqual(final[-1][1][30],0.)
-        self.assertEqual(final[-1][1][7],0.)
+    def test_board_offsets_are_relative_and_do_not_hide_a_fall(self):
+        # Include the Yard and legacy flat boards as well as raised maps.
+        for stage, deck, region in ((0, 0., 1), (1, 768., 1), (1, 576., 2),
+                                    (2, 576., 1), (1, 0., 1), (3, 0., 1)):
+            with self.subTest(stage=stage, deck=deck, region=region):
+                c = Course(stage, deck, yard=stage == 0, region=region)
+                self.assertEqual(c.sample[26], deck)
+                heights = (0., -2., 2., 17., 0., -18., -140.)
+                frames = c.driver.drive([(0., 0., deck+dz, 0.) for dz in heights])
+                for a, dz in zip(frames, heights):
+                    foot = 0. if abs(dz) <= 2.6 else dz
+                    self.assertAlmostEqual(a[8], foot, places=4)
+                    self.assertAlmostEqual(a[2], foot+c.radius+.6, delta=.0001)
 
-    def test_unpaired_release_does_not_block_next_press(self):
-        c=Course()
-        c.run("OnKeyUp",ord("W"),.11)
-        c.run("OnKeyDown",ord("W"))
-        self.assertEqual(c.wheel[2],1.)
-        c.run("OnKeyUp",ord("W"),.45)
-        self.assertEqual(c.wheel[2],0.)
+    def test_jump_tracks_real_rise_and_landing_and_predicts_only_the_mesh(self):
+        for stage, ground, base in ((1, 768., 0.), (2, 576., 0.), (0, 321., 321.)):
+            with self.subTest(stage=stage):
+                c = Course(stage, ground, radius=51.79)
+                c.run("OnKeyDown", 32)
+                self.assertEqual(c.sample[25], base)
+                self.assertGreater(c.sample[24], 0.)
+                heights = (0., 2., 23., 47., 52., 30., 2., 0.)
+                frames = c.driver.drive([(0., 0., ground+dz, 0.) for dz in heights])
+                for a, dz in zip(frames, heights):
+                    self.assertAlmostEqual(a[8], base+dz, places=4)
+                    self.assertAlmostEqual(a[2], base+dz+c.radius+.6, delta=.0001)
+                self.assertLess(frames[-1][24], frames[0][24])
+                self.assertTrue(any(m[2] > frames[2][2]+1. for m in c.driver.ball_moves[:2]))
 
-    def test_two_late_throttle_presses_cannot_leave_the_pedal_down(self):
-        for key in "WS":
-            c=Course()
-            c.now=2.
-            c.run("OnKeyUp",ord(key),.51)
-            c.run("OnKeyUp",ord(key),.30)
-            c.now+=.88
-            c.run("OnKeyDown",ord(key))
-            c.run("OnKeyDown",ord(key))
-            self.assertEqual(c.wheel[2:4],[0.,0.])
-            self.assertEqual(c.state["pedalDown"],c.state["pedalUp"])
-            c.now+=.22
-            c.run("OnKeyDown",ord(key))
-            self.assertEqual(c.wheel[2 if key=="W" else 3],1.)
-            c.now+=.29
-            c.run("OnKeyUp",ord(key),.29)
-            self.assertEqual(c.wheel[2:4],[0.,0.])
+    def test_recovery_only_outside_the_correct_board_perimeter(self):
+        for stage, deck, limit in ((1, 768., 17640.), (1, 576., 12180.),
+                                   (2, 576., 12180.), (0, 0., 12180.)):
+            for sign in (1., -1.):
+                with self.subTest(stage=stage, deck=deck, sign=sign):
+                    c = Course(stage, deck, x=sign*limit, y=12., yard=stage == 0)
+                    poses = [(sign*limit, 12., deck, 0.),
+                             (sign*(limit+1.), 12., deck+17., 0.),
+                             (sign*(limit+3.), -sign*(limit+2.), deck, 0.)]
+                    frames = c.driver.drive(poses, recover=True)
+                    inside = sign*(limit-105.)
+                    self.assertEqual(c.driver.recoveries,
+                                     [(inside, 12., deck+17.), (inside, -inside, deck)])
+                    self.assertEqual(frames[0][22:24], [sign*limit, 12.])
+                    self.assertEqual(frames[1][22:24], [inside, 12.])
+                    self.assertEqual(frames[2][22:24], [inside, -inside])
 
-    def test_held_forward_brake_reverse_release(self):
-        c = Course()
-        frames = c.driver.drive([.05]*52, {0: "W", 16: "S", 23: "w", 37: "s"})
-        ys = [p[1] for p, _, _ in frames]
-        speeds = [k[6] for _, k, _ in frames]
-        self.assertEqual(c.state["inputCount"], 2)
-        self.assertTrue(all(b > a for a, b in zip(ys[:15], ys[1:16])))
-        self.assertAlmostEqual(speeds[15], 1.)
-        self.assertTrue(all(a >= b >= 0 for a, b in zip(speeds[15:22], speeds[16:23])))
-        self.assertEqual(speeds[21:24], [0.]*3)
-        self.assertAlmostEqual(speeds[36], -.59, places=5)
-        self.assertLess(ys[36], ys[23]-100.)
-        self.assertEqual(speeds[-1], 0.)
-        self.assertEqual(ys[-1], ys[-3])
-        self.assertEqual(c.wheel[2:6], [0.]*4)
-        self.assertAlmostEqual(c.wheel[26], 1.05, places=5)
-        self.assertGreater(frames[15][2][13], 0.)
-        self.assertLess(frames[36][2][13], 0.)
-        self.assertIn(c.pilot, c.driver.stopped)
-        self.assertIn(c.driver, c.driver.stopped)
+    def test_world_coordinates_and_rough_ground_do_not_use_board_rules(self):
+        c = Course(0, 2., x=-41668., y=58097., radius=6.3)
+        poses = [(-41668., 58097.+i, z, 0.) for i, z in enumerate((2., -2., 13., 16.))]
+        frames = c.driver.drive(poses)
+        for a, (x, y, z, _) in zip(frames, poses):
+            self.assertEqual(a[22:24], [x, y])
+            self.assertEqual(a[8], z)
+            self.assertAlmostEqual(a[2], z+c.radius+.6, places=4)
+
+    def test_transfer_cancels_old_timer_and_reanchors_new_board(self):
+        c = Course(0, 280., x=-41668., y=58097., radius=51.79)
+        poses = [(-41668., 58097.+i*4., 280., 0.) for i in range(5)]
+        old = c.driver.drive(poses)[-1]
+        self.assertTrue(c.driver.stops)
+        c.position = (231., 163., 768.)
+        c.yaw = 90.
         c.driver.call("OnTimer", 1)
-        self.assertEqual(c.sample[7], 52)
-
-    def test_steering_ignores_mouse_and_respects_key_up(self):
-        def turn(key, mouse):
-            c = Course()
-            return c.driver.drive([.05]*28, {0: "W", 3: key, 13: key.lower(), 23: "w"}, mouse)
-        right = turn("D", False)
-        self.assertEqual(turn("D", True), right)
-        left = turn("A", True)
-        self.assertGreater(right[-1][0][0], 100.)
-        self.assertLess(left[-1][0][0], -100.)
-        self.assertAlmostEqual(right[-1][0][0], -left[-1][0][0], delta=.05)
-        self.assertAlmostEqual(right[-1][0][1], left[-1][0][1], delta=.05)
-        for frames in (left, right):
-            self.assertTrue(all(0 <= wheel[0] < 360 for _, wheel, _ in frames))
-            self.assertEqual(frames[-1][1][7], 0.)
-            self.assertAlmostEqual(frames[-1][1][0], frames[-1][2][15], places=4)
-        # Control case: with the wheel disabled, the same mouse readings
-        # really do feed the motion script's target heading.
-        passive = Course()
-        passive.wheel[1] = 0.
-        frames = passive.driver.drive([.05]*3, mouse=True)
-        self.assertNotEqual(frames[0][2][15], frames[-1][2][15])
-        self.assertFalse(passive.driver.actor_moves)
-
-    def test_moving_turn_never_overrides_translation_with_setangle(self):
-        for key,sign in (("D",1),("A",-1)):
-            moving = Course(1, 768.)
-            frames = moving.driver.drive([.095]*26, {0:"W", 5:key, 12:key.lower(), 21:"w"}, lag=2)
-            self.assertFalse(moving.driver.actor_turns)
-            self.assertGreater(sign*frames[-1][0][0], 100.)
-            self.assertGreater(frames[-1][0][1], 90.)
-            still = Course(1, 768.)
-            still.driver.drive([.095]*16, {0:key, 7:key.lower()})
-            self.assertTrue(still.driver.actor_turns)
-            self.assertFalse(still.driver.actor_moves)
-
-    def test_landing_nudge_preserves_attitude_until_the_first_deliberate_turn_or_roll(self):
-        for key in ("W","A"):
-            c=Course()
-            c.wheel[11]=0.
-            q=[.6,.8,0.,0.]
-            c.sample[18:22]=q
-            clock=c.driver.clock
-            def nudge():
-                if c.driver.frame in (2,5):
-                    x,y,z=c.position
-                    c.position=(x+47.,y+14.,z)
-                return clock()
-            c.driver.clock=nudge
-            frames=c.driver.drive([.11]*21,{9:key,15:key.lower()})
-            self.assertGreater(frames[8][2][0],90.)
-            for _,_,s in frames[:9]:
-                self.assertLess(math.dist(q,s[18:22]),.00002)
-            self.assertGreater(math.dist(q,frames[-1][2][18:22]),.04)
-
-    def test_transfer_halts_drive_before_camera_can_take_over(self):
-        class ExitCourse(Course):
-            def method(self,obj,fn,args):
-                if obj is self.driver and fn == "Halt":
-                    self.when_halted.append(self.wheel[1])
-                if obj is self and fn == "CancelTimer":
-                    return
-                return super().method(obj,fn,args)
-        c=ExitCourse()
-        c.when_halted=[]
-        c.run("PauseWorkers")
-        self.assertEqual(c.when_halted,[1.])
-        self.assertEqual(c.wheel[1],0.)
-        self.assertFalse(c.driver.state["enabled"])
+        self.assertEqual(c.sample, old)
+        c.state.update(phase=4, mapLevel=1)
+        c.start()
+        self.assertEqual(c.sample[26], 768.)
+        self.assertEqual(c.sample[22:24], [231., 163.])
+        self.assertEqual(c.sample[7], 0.)
+        carried = c.sample[18:22]
+        poses = [(x, 163., 768., 90.) for x in (231., 231., 237., 243., 249.)]
+        frames = c.driver.drive(poses)
+        self.assertLess(math.dist(carried, frames[1][18:22]), .00002)
+        self.assertGreater(math.dist(carried, frames[-1][18:22]), .01)
+        self.assertEqual(frames[-1][22:24], [249., 163.])
 
     def test_travel_keeps_the_same_surface_and_tilt_relative_to_the_pilot(self):
         # Express the working world quaternion in the new driver's frame.
@@ -400,82 +356,6 @@ class DriveTests(unittest.TestCase):
         c.state["pathSample"]=None
         c.run("AnchorView")
         self.assertEqual(c.state["pathSample"][18:22],[0.]*4)
-
-    def test_outdoor_turn_keeps_feet_on_the_same_street_tile(self):
-        for key,sign in (("A",-1),("D",1)):
-            c = Course(1,768.)
-            c.wheel[11] = 0.
-            c.driver.state["sample"][26] = 0.
-            start = c.position
-            c.driver.drive([.08]*18,{0:key,7:key.lower()})
-            self.assertTrue(c.driver.actor_moves)
-            self.assertFalse(c.driver.actor_turns)
-            self.assertTrue(all(a[:3] == start and a[7] > 0. for a in c.driver.actor_moves))
-            self.assertEqual(c.position, start)
-            self.assertGreater(sign*((c.yaw+180.)%360.-180.), 18.)
-
-    def test_held_target_accumulates_during_delayed_position_reports(self):
-        normal, delayed = Course(2, 576.), Course(2, 576.)
-        normal.driver.drive([.05]*20, {0: "W"})
-        frames = delayed.driver.drive([.05]*20, {0: "W"}, lag=2)
-        self.assertEqual(frames[1][0][1], 0.)
-        self.assertGreater(frames[1][2][23], 0.)
-        self.assertLess(delayed.position[1], normal.position[1])
-        self.assertEqual([cmd[:3] for cmd in normal.driver.actor_moves],
-                         [cmd[:3] for cmd in delayed.driver.actor_moves])
-        self.assertEqual(delayed.sample[22:24], normal.sample[22:24])
-
-    def test_idle_deck_correction_and_street_level_ball(self):
-        for stage, deck in ((1, 768.), (2, 576.), (1, 0.), (2, 0.), (3, 0.)):
-            for dz in (-18., 12., -2., 2.):
-                with self.subTest(stage=stage, deck=deck, displacement=dz):
-                    c = Course(stage, deck, x=21., y=-33.)
-                    self.assertEqual(c.sample[26], deck)
-                    c.position = (21., -33., deck+dz)
-                    keys = {0: "D"} if dz < 0 else {}
-                    c.driver.drive([.05]*3, keys)
-                    if abs(dz) > 2.6:
-                        self.assertEqual(len(c.driver.actor_moves), 1)
-                        self.assertEqual(c.driver.actor_moves[0][:3], (21., -33., deck))
-                    else:
-                        self.assertFalse(c.driver.actor_moves)
-                    self.assertEqual(c.sample[8], 0.)
-                    self.assertAlmostEqual(c.sample[2], c.radius+.6, places=4)
-                    if keys:
-                        self.assertTrue(c.driver.ball_moves)
-                    for move in c.driver.ball_moves:
-                        self.assertAlmostEqual(move[2], c.radius+.6, places=4)
-
-    def test_deck_motion_clamps_xy_without_lifting_the_ball(self):
-        for stage,deck,limit in ((1,768.,17640.),(2,576.,12180.),(1,576.,12180.)):
-            c = Course(stage, deck, y=limit-25.)
-            c.position = (0., limit-25., deck-12.)
-            c.driver.drive([.05]*14, {0: "W"})
-            self.assertEqual(c.position, (0., limit, deck))
-            self.assertTrue(all(move[2] == deck and 0 < move[6] <= 1480 for move in c.driver.actor_moves))
-            self.assertAlmostEqual(c.sample[2], c.radius+.6, places=4)
-
-    def test_jump_guard_deep_fall_and_world_height(self):
-        for stage, start, displacement, keys, foot in (
-            (1, 768., 40., {0: " "}, 40.), (2, 576., -140., {}, -140.),
-            (0, 300., 16., {}, 316.),
-        ):
-            c = Course(stage, start)
-            c.position = (0., 0., start+displacement)
-            c.driver.drive([.05]*2, keys)
-            self.assertFalse(c.driver.actor_moves)
-            self.assertAlmostEqual(c.sample[8], foot, places=4)
-            self.assertAlmostEqual(c.sample[2], foot+c.radius+.6, places=4)
-
-    def test_shared_clock_ticks_do_not_multiply_held_input(self):
-        c = Course()
-        frames = c.driver.drive([0., 0., 0., 0., .05, .05], {0: "W"})
-        self.assertGreater(frames[1][0][1], 0.)
-        self.assertEqual(frames[1][0], frames[3][0])
-        self.assertAlmostEqual(frames[3][1][10], .032, places=6)
-        self.assertAlmostEqual(c.wheel[10], .1, places=6)
-        self.assertEqual(c.wheel[15], 0.)
-        self.assertGreater(c.position[1], frames[3][0][1])
 
 
 if __name__ == "__main__":

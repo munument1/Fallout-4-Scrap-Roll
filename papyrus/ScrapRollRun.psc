@@ -52,17 +52,9 @@ ObjectReference hatStand
 Bool hatOffered
 Bool hatTaken
 Bool hatPrompt
+String promptMovie = ""
+String keysMovie = ""
 Bool takingHat
-Bool steeringActive
-Bool wheelControl
-Int inputCount
-Int[] pedalDown
-Int[] pedalUp
-Float[] pedalSpan
-Float pedalStart
-Float[] keyReleasedAt
-Int discardedReleases
-Float[] steering
 Form[] clothes
 Perk veil
 MusicType track
@@ -410,7 +402,6 @@ Function Boot()
     veil = LocalForm(0x1000) as Perk
     speedAV = Game.GetForm(0x2da) as ActorValue
     track = LocalForm(0x850) as MusicType
-    DisableSteering()
     gates = ScrapRollData.Diameters()
     records = new Int[gates.Length]
     gains = ScrapRollData.Scores()
@@ -455,10 +446,7 @@ Function Bind()
     RegisterForKey(69)
     RegisterForKey(13)
     RegisterForKey(32)
-    RegisterForKey(87)
-    RegisterForKey(83)
-    RegisterForKey(65)
-    RegisterForKey(68)
+    ; Movement keys belong to the game, including custom player bindings.
 EndFunction
 
 Form Function LocalForm(Int fid)
@@ -466,6 +454,7 @@ Form Function LocalForm(Int fid)
 EndFunction
 
 Event Actor.OnPlayerLoadGame(Actor akSender)
+    HideGuides()
     returningToMenu = false
     pendingChoice = 0
     confirmExit = false
@@ -512,6 +501,8 @@ Event OnTimer(Int id)
         Salvage(generation)
     ElseIf id == 13 && phase == 6 && actorBridge > 0 && mapLevel == 0 && !workActors
         SearchActors(generation)
+    ElseIf id == 11 && phase == 6
+        ControlGuide(generation)
     ElseIf id == 12 && phase == 6
         UpdateClock(generation)
     EndIf
@@ -519,9 +510,6 @@ EndEvent
 
 Event OnKeyDown(Int code)
     If returningToMenu || confirmExit
-        Return
-    EndIf
-    If phase == 6 && !busy && steeringActive && SteerKey(code,true)
         Return
     EndIf
     ; Arm a long hold only in an active run. Do this before any yielding
@@ -556,9 +544,6 @@ Event OnKeyDown(Int code)
             ; The mover responds only to a measured rise after a jump request.
             pathSample[25] = floorZ
             pathSample[24] = 1.60
-            If steeringActive
-                steering[12] = 1.0
-            EndIf
         ElseIf code == 119
             RegionMenu()
         ElseIf code == 69
@@ -592,10 +577,6 @@ Event OnKeyDown(Int code)
 EndEvent
 
 Event OnKeyUp(Int code, Float held)
-    If steeringActive && SteerKey(code,false,held)
-        steering[26] = held
-        Return
-    EndIf
     If code != 118
         Return
     EndIf
@@ -735,6 +716,111 @@ Function WakeInVault(MQ101QuestScript intro)
     busy = false
 EndFunction
 
+; Non-modal, keyboard-transparent one-frame Scaleform overlays. The score and
+; game-localized names keep their own HUD field. No HUD replacement is needed.
+Bool Function OpenGuide(String movie)
+    If !UI.IsMenuRegistered(movie)
+        UI:MenuData config = new UI:MenuData
+        config.menuFlags = 0x00000B02
+        config.movieFlags = 3
+        config.extendedFlags = 0
+        config.depth = 5
+        If !UI.RegisterCustomMenu(movie,movie,"root1",config)
+            Return false
+        EndIf
+    EndIf
+    Return UI.IsMenuOpen(movie) || UI.OpenMenu(movie)
+EndFunction
+
+Function SetPrompt(String movie)
+    If movie == promptMovie
+        Return
+    EndIf
+    String prior = promptMovie
+    promptMovie = movie
+    If prior != ""
+        UI.CloseMenu(prior)
+    EndIf
+    If movie == "" || promptMovie != movie
+        Return
+    EndIf
+    Bool shown = OpenGuide(movie)
+    ; Register/open can yield while E, a load, or the results screen dismisses it.
+    If promptMovie != movie
+        UI.CloseMenu(movie)
+    ElseIf !shown
+        If movie == "ScrapRollHat"
+            Debug.Notification("E    Take and wear the Scrap Roll Party Hat")
+        ElseIf movie == "ScrapRollStart"
+            Debug.Notification("E / Enter    Start Scrap Roll")
+        Else
+            Debug.Notification("E    Use door")
+        EndIf
+    EndIf
+EndFunction
+
+Function HideGuides()
+    String prior = keysMovie
+    keysMovie = ""
+    hatPrompt = false
+    SetPrompt("")
+    If prior != ""
+        UI.CloseMenu(prior)
+    EndIf
+EndFunction
+
+Function ControlGuide(Int id)
+    ; The key card is static. Check for a closed movie only occasionally.
+    ; Query door contact only after moving or growing. The activation handler
+    ; always checks the live gate again before sending the player anywhere.
+    Int check = 0
+    Float priorD = -1.0
+    Float priorX
+    Float priorY
+    Float priorZ
+    String keys = "ScrapRollKeys"
+    If timed
+        keys = "ScrapRollTimedKeys"
+    EndIf
+    While id == generation && phase == 6 && !closing && !abort
+        If !busy && !confirmExit && !finishQueued
+            If check == 0
+                If id != generation || phase != 6
+                    Return
+                EndIf
+                keysMovie = keys
+                Bool shown = OpenGuide(keys)
+                If keysMovie != keys
+                    UI.CloseMenu(keys)
+                    Return
+                EndIf
+            EndIf
+            check = (check+1)%12
+            If mapLevel == 0 && !yard
+                Float dx = px-priorX
+                Float dy = py-priorY
+                Float dz = pz-priorZ
+                If diameter != priorD || dx*dx+dy*dy+dz*dz >= 256.0
+                    priorD = diameter
+                    priorX = px
+                    priorY = py
+                    priorZ = pz
+                    Int route = ScrapRollRoutes.Contact(priorD,false)
+                    If phase != 6 || id != generation || closing || abort
+                        Return
+                    EndIf
+                    If route != 0
+                        SetPrompt("ScrapRollDoor")
+                    Else
+                        SetPrompt("")
+                    EndIf
+                EndIf
+            EndIf
+        EndIf
+        Utility.Wait(0.24)
+    EndWhile
+EndFunction
+
 Bool Function CanWearVaultHat()
     ; The gate announcement can keep the pilot in a scene while the player
     ; walks freely. Equipping this one optional item never advances the quest.
@@ -771,9 +857,11 @@ Function OfferPartyHat()
         hatOffered = true
         outfitOn = pilot.IsEquipped(helmet)
     EndIf
-    If !hatPrompt && CanWearVaultHat()
-        hatPrompt = true
-        Debug.Notification("E    Take and wear the Scrap Roll Party Hat")
+    hatPrompt = CanWearVaultHat()
+    If hatPrompt && !takingHat && !hatTaken && phase == 0
+        SetPrompt("ScrapRollHat")
+    Else
+        SetPrompt("")
     EndIf
 EndFunction
 
@@ -782,6 +870,8 @@ Function TakePartyHat()
         Return
     EndIf
     takingHat = true
+    hatPrompt = false
+    SetPrompt("")
     If pilot.GetItemCount(helmet) == 0
         pilot.AddItem(helmet,1,true)
     EndIf
@@ -797,8 +887,6 @@ Function TakePartyHat()
         Destroy(hatStand)
         hatStand = None
         Debug.Notification("Party hat equipped.    F4   Toggle while rolling")
-    Else
-        hatPrompt = false
     EndIf
     takingHat = false
 EndFunction
@@ -821,7 +909,10 @@ Function WatchStart()
         retry = 0.55
         ; Stage 6 is the Pip-Boy boot. The door can only be open after that.
         If awake && awake.IsStageDone(8) && !awake.IsStageDone(10) && !hatTaken
+            retry = 0.18
             OfferPartyHat()
+        ElseIf hatPrompt
+            HideGuides()
         EndIf
         If awake && awake.IsStageDone(0) && !awake.IsStageDone(6)
             If !pathReady
@@ -829,6 +920,9 @@ Function WatchStart()
             EndIf
         EndIf
     ElseIf pilot && pilot.GetWorldSpace() == Game.GetForm(0x3C)
+        If hatPrompt
+            HideGuides()
+        EndIf
         Quest departure = Game.GetForm(0x1CC2A) as Quest
         Float x = pilot.GetPositionX() + 88690.0
         Float y = pilot.GetPositionY() - 90487.0
@@ -897,7 +991,6 @@ Function Summon(Bool vault)
     busy = false
     startedAt = Utility.GetCurrentRealTime()
     LoadDisplay()
-    Debug.Notification("Scrap Roll    Press E or Enter by the orange ball.")
     StartTimer(0.25,2)
 EndFunction
 
@@ -915,6 +1008,10 @@ Function Contact()
         If dist > 2050.0
             StopAll()
             Return
+        ElseIf dist <= 245.0 && !Utility.IsInMenuMode() && phase == 1 && !busy
+            SetPrompt("ScrapRollStart")
+        Else
+            SetPrompt("")
         EndIf
     EndIf
     If phase == 1
@@ -1120,7 +1217,6 @@ Function RegionMenu()
     EndIf
     busy = true
     confirmExit = true
-    ReleasePedals()
     emergency = false
     Int token = generation
     Int ticket = WatchChoice()
@@ -1295,6 +1391,7 @@ Function Menu()
     EndIf
     busy = true
     CancelTimer(2)
+    HideGuides()
     HideDisplay()
     Destroy(beacon)
     beacon = None
@@ -1614,13 +1711,11 @@ Function RecenterView()
     If workView || phase != 6 || !changed || abort || busy || closing || !pilot
         Return
     EndIf
-    If steeringActive
-        ReleasePedals()
-        If narrowStreet && diameter >= 1.4
-            pilot.SetAngle(18.0,0.0,steering[0])
-        Else
-            pilot.SetAngle(10.0,0.0,steering[0])
-        EndIf
+    Float facing = pilot.GetAngleZ()
+    If narrowStreet && diameter >= 1.4
+        pilot.SetAngle(18.0,0.0,facing)
+    Else
+        pilot.SetAngle(10.0,0.0,facing)
     EndIf
     workView = true
     Int born = generation
@@ -1636,10 +1731,10 @@ Function RecenterView()
         Game.ForceThirdPerson()
         If !abort && phase == 6 && born == generation
             Game.UpdateThirdPerson()
-            If narrowStreet && diameter >= 1.4 && steeringActive
+            If narrowStreet && diameter >= 1.4
                 Utility.Wait(0.18)
                 If !abort && phase == 6 && born == generation
-                    pilot.SetAngle(18.0,0.0,steering[0])
+                    pilot.SetAngle(18.0,0.0,pilot.GetAngleZ())
                 EndIf
             EndIf
             Hint("View reset. Hold F7 to escape.")
@@ -1713,11 +1808,8 @@ Function Tune(Bool force)
     EndIf
     Game.SetGameSettingFloat("fJumpHeightMin",boost)
     If speedAV
-        ; Keep Jump live. The steering integrator supplies translation,
-        ; while the actor retains only enough native speed to leave idle.
-        If controls
-            speed = 0.20-(pilot.GetValue(speedAV)-addedSpeed)
-        EndIf
+        ; Modify the native gait once per size band. Character physics, mouse yaw,
+        ; walk/run animation and the jump stay under player control.
         pilot.ModValue(speedAV,speed-addedSpeed)
         addedSpeed = speed
     EndIf
@@ -2121,181 +2213,6 @@ Function Restart()
     Menu()
 EndFunction
 
-Bool Function SteerKey(Int code, Bool down, Float duration = 0.0)
-    If !steering
-        Return false
-    EndIf
-    Int slot
-    If code == 87
-        slot = 2
-    ElseIf code == 83
-        slot = 3
-    ElseIf code == 65
-        slot = 4
-    ElseIf code == 68
-        slot = 5
-    Else
-        Return false
-    EndIf
-    If screenSince >= 0.0
-        Return true
-    EndIf
-    ; Papyrus can complete a release before an earlier short press runs.
-    ; Count each key separately so typing W never consumes an A or D edge.
-    Float[] wheel = steering
-    Int[] pushed = pedalDown
-    Int[] lifted = pedalUp
-    If !wheel || !pushed || !lifted || !steeringActive
-        Return false
-    EndIf
-    Float[] releasedAt = keyReleasedAt
-    Float grace = 0.68
-    If slot < 4
-        ; Several short pedal taps can arrive in one frame with their
-        ; releases ahead of the presses. Match the whole burst in order.
-        grace = 1.60
-    EndIf
-    If down
-        If lifted[slot] > pushed[slot] && Utility.GetCurrentRealTime()-releasedAt[slot] > grace
-            ; An expired orphan cannot cancel the next real press.
-            lifted[slot] = pushed[slot]
-            discardedReleases += 1
-        EndIf
-        pushed[slot] += 1
-        inputCount += 1
-        If pushed[slot] > lifted[slot]
-            If slot >= 4
-                wheel[24+slot] = 0.0
-            EndIf
-            ; A fresh turn also cancels a missed opposite-direction release.
-            ; W and S stay independent so simultaneous pedals still brake.
-            If slot == 4
-                wheel[5] = 0.0
-            ElseIf slot == 5
-                wheel[4] = 0.0
-            EndIf
-            wheel[slot] = 1.0
-        EndIf
-        If lifted[slot] >= pushed[slot] || busy || confirmExit || wheel[1] <= 0.0
-            wheel[slot] = 0.0
-        EndIf
-    Else
-        If slot < 4
-            wheel[slot] = 0.0
-        EndIf
-        Float released = Utility.GetCurrentRealTime()
-        If lifted[slot] >= pushed[slot]
-            Bool duplicateEdge = releasedAt[slot] > 0.0 && released-releasedAt[slot] < 0.065
-            If duplicateEdge && slot < 4 && duration != pedalSpan[slot]
-                duplicateEdge = false
-            EndIf
-            If duration > 0.60 || duration <= 0.0 || busy || confirmExit || duration > released-pedalStart+0.012 || duplicateEdge
-                If lifted[slot] > pushed[slot] && (duration > 0.60 || released-releasedAt[slot] > grace)
-                    lifted[slot] = pushed[slot]
-                EndIf
-                discardedReleases += 1
-                Return true
-            EndIf
-            If slot >= 4 || released-releasedAt[slot] > grace || lifted[slot] >= pushed[slot]+4
-                lifted[slot] = pushed[slot]
-            EndIf
-        EndIf
-        releasedAt[slot] = released
-        lifted[slot] += 1
-        Bool early = lifted[slot] > pushed[slot]
-        Bool active = wheel[slot] > 0.0
-        wheel[slot] = 0.0
-        pedalSpan[slot] = duration
-        ; A short turn can start and finish between two movement samples.
-        ; Reconcile only the outstanding interval, without rotating twice.
-        If (active || early) && slot >= 4 && duration > 0.0 && duration < 3.0 && !busy && !confirmExit
-            Float left = duration
-            If active
-                left -= wheel[24+slot]
-            EndIf
-            If left > 0.56
-                left = 0.56
-            ElseIf left < -0.32
-                left = -0.32
-            EndIf
-            If slot == 4
-                wheel[30] -= left
-            Else
-                wheel[30] += left
-            EndIf
-        EndIf
-        ; The VM can defer a pending press for several frames. A release
-        ; may pair with one matching short press during the next 680 ms.
-        If lifted[slot] < pushed[slot]
-            lifted[slot] = pushed[slot]
-        EndIf
-    EndIf
-    Return true
-EndFunction
-
-Function ReleasePedals()
-    If steering
-        steering[2] = 0.0
-        steering[3] = 0.0
-        steering[4] = 0.0
-        steering[5] = 0.0
-        steering[6] = 0.0
-        steering[7] = 0.0
-        steering[8] = 0.0
-        steering[28] = 0.0
-        steering[29] = 0.0
-        steering[30] = 0.0
-        ; Recenter and modal choices consume the old key state. Never carry
-        ; an unpaired down or up edge across a reset or a world transfer.
-        If pedalDown && pedalUp && keyReleasedAt
-            Int k = 2
-            While k < 6
-                pedalUp[k] = pedalDown[k]
-                keyReleasedAt[k] = 0.0
-                k += 1
-            EndWhile
-        EndIf
-        pedalStart = Utility.GetCurrentRealTime()
-    EndIf
-EndFunction
-
-Function DisableSteering()
-    steeringActive = false
-    If steering
-        steering[1] = 0.0
-        ReleasePedals()
-    EndIf
-    If wheelControl && controls
-        controls.EnableMovement(true)
-    EndIf
-    wheelControl = false
-EndFunction
-
-Function SetSteering(Bool starting)
-    If starting && controls && phase == 6 && !closing && !abort
-        pedalDown = new Int[6]
-        pedalUp = new Int[6]
-        pedalSpan = new Float[6]
-        keyReleasedAt = new Float[6]
-        discardedReleases = 0
-        steering = new Float[31]
-        steering[0] = pilot.GetAngleZ()
-        steering[1] = 1.0
-        If yard
-            steering[11] = 1.0
-        ElseIf indoor
-            steering[11] = -1.0
-        EndIf
-        inputCount = 0
-        pedalStart = Utility.GetCurrentRealTime()
-        wheelControl = true
-        controls.EnableMovement(true)
-        If phase == 6 && !closing && !abort
-            steeringActive = true
-        EndIf
-    EndIf
-EndFunction
-
 Function StartRolling()
     If abort
         StopAll()
@@ -2309,14 +2226,16 @@ Function StartRolling()
     traceEnd = 0
     traceHead = 0
     phase = 6
-    SetSteering(true)
+    If controls
+        controls.EnableMovement(true)
+    EndIf
     screenSince = -1.0
     revealRequested = false
     stamp = Utility.GetCurrentRealTime()
     lastMove = stamp
     lastService = stamp
     If drive
-        drive.Begin(pilot,armReach,radius,pathSample,lever,radOffset,socketsX,socketsY,socketsZ,raised,steering)
+        drive.Begin(pilot,armReach,radius,pathSample,lever,radOffset,socketsX,socketsY,socketsZ,raised,yard)
     EndIf
     If !nativeLots && (yard || mapLevel > 0 || StarterGround() || courseCount > 0)
         StartTimer(0.02,4)
@@ -2327,6 +2246,7 @@ Function StartRolling()
     StartTimer(0.07,8)
     StartTimer(0.2,9)
     StartTimer(0.015,12)
+    StartTimer(0.12,11)
     If actorBridge > 0 && mapLevel == 0
         StartTimer(0.13,13)
     EndIf
@@ -2783,7 +2703,7 @@ Bool Function BuildOrb()
         FitGrip()
     EndIf
     If phase == 6 && drive
-        drive.Begin(pilot,armReach,radius,pathSample,lever,radOffset,socketsX,socketsY,socketsZ,raised,steering)
+        drive.Begin(pilot,armReach,radius,pathSample,lever,radOffset,socketsX,socketsY,socketsZ,raised,yard)
     EndIf
     style = 0x823
     If skin != style && !abort && born == generation
@@ -6030,15 +5950,14 @@ Function Destroy(ObjectReference obj)
 EndFunction
 
 Function PauseWorkers()
-    ; An inactive wheel makes the driver follow the camera. Halt the old
-    ; driver first so looking around cannot roll the pile as the route closes.
+    ; Stop following the pilot before switching cells.
     If drive
         drive.Halt()
     ElseIf orb
         orb.StopTranslation()
     EndIf
-    DisableSteering()
     generation += 1
+    HideGuides()
     emergency = false
     Int n = 2
     While n <= 13
@@ -6528,14 +6447,12 @@ Bool Function CoveredStreet(Int id, Float now)
         If screenSince >= 0.0
             screenSince = -1.0
             revealRequested = false
-            ReleasePedals()
             Return true
         EndIf
         Return false
     EndIf
     If screenSince < 0.0
         screenSince = now
-        ReleasePedals()
         Return true
     EndIf
     If revealRequested || now-screenSince < 3.0 || busy || coverOpen || confirmExit || finishQueued
@@ -6606,7 +6523,6 @@ Function AskToLeave()
     EndIf
     busy = true
     confirmExit = true
-    ReleasePedals()
     emergency = false
     Int prior = phase
     Int token = generation

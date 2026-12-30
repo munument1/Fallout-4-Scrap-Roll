@@ -153,6 +153,7 @@ class Sim:
         self.stop_wait = None
         self.messages, self.answers, self.transitions = [], [], []
         self.plugins = set()
+        self.guide_movies = set()
         self.invalid = set()
         self.inventory = Counter()
         self.nearby = []
@@ -194,6 +195,17 @@ class Sim:
 
     def static(self, cls, fn, args):
         cls = cls.lower()
+        if cls == "ui" and args and args[0] in {
+            "ScrapRollStart", "ScrapRollHat", "ScrapRollDoor", "ScrapRollKeys", "ScrapRollTimedKeys"
+        }:
+            if fn == "IsMenuRegistered": return True
+            if fn == "IsMenuOpen": return args[0] in self.guide_movies
+            if fn == "OpenMenu":
+                self.guide_movies.add(args[0])
+                return True
+            if fn == "CloseMenu":
+                self.guide_movies.discard(args[0])
+                return True
         if cls == "ui" and fn == "IsMenuOpen" and args == ["FaderMenu"]:
             return False
         if cls == "scraprollhud":
@@ -2278,6 +2290,10 @@ def test_recenter():
         def method(self,obj,fn,args):
             if obj==0x14 and fn=="IsDead":return False
             if obj==0x14 and fn=="IsInScene":return self.scene_active
+            if obj==0x14 and fn=="SetAngle":
+                assert args==[10.,0.,self.yaw],args
+                return
+            if obj is self and fn=="ControlGuide":return  # Its own loop has separate overlay tests.
             if obj is self and fn=="Transit":
                 self.travel.append(args)
                 return
@@ -2290,6 +2306,7 @@ def test_recenter():
                "other_run":1.4,"unarmed":1.3,"fast":.065,"invalid":-1.0,"hold_busy_view":1.3}
     for mode,seconds in durations.items():
         v=View()
+        v.yaw=113.5
         d=v.state
         if mode=="blocked":v.scene_active=True
         if mode in ("already","hold_busy_view"):d["workView"]=True
@@ -3191,10 +3208,16 @@ def test_vault_hat():
         sim=Gate()
         assert not sim.run("CanBegin")
         sim.run("OfferPartyHat")
-        assert sim.state["hatPrompt"] and not sim.inventory
+        assert sim.state["hatPrompt"] and not sim.inventory and sim.guide_movies=={"ScrapRollHat"}
+        sim.deny="distance"
+        sim.run("OfferPartyHat")
+        assert not sim.state["hatPrompt"] and not sim.guide_movies
+        sim.deny=None
+        sim.run("OfferPartyHat")
+        assert sim.guide_movies=={"ScrapRollHat"}
         sim.deny="equip"
         sim.run("OnKeyDown",code)
-        assert not sim.stand.deleted and sim.inventory[item]==1 and not sim.equipped
+        assert not sim.stand.deleted and sim.inventory[item]==1 and not sim.equipped and not sim.guide_movies
         sim.deny=None
         for _ in range(2):sim.run("OnKeyDown",code)
         assert sim.equipped and sim.inventory[item]==1 and sim.stand.deleted
@@ -3323,12 +3346,28 @@ def test_vault_path():
     test.run("Contact")
     assert not test.transitions and test.state["phase"]==1
     for code in (69,13):
+        assert test.guide_movies=={"ScrapRollStart"}
         test.approach=246.
+        test.run("Contact")
+        assert not test.guide_movies
         test.run("OnKeyDown",code)
         assert not test.transitions
         test.approach=138.
+        test.run("Contact")
+        assert test.guide_movies=={"ScrapRollStart"}
         test.run("OnKeyDown",code)
         assert test.transitions.pop()==("Menu",())
+    test.run("HideGuides")
+    assert not test.guide_movies
+    for timed,card in ((False,"ScrapRollKeys"),(True,"ScrapRollTimedKeys")):
+        test.state.update(phase=6,timed=timed,yard=True)
+        test.stop_wait=.24
+        test.run("ControlGuide",test.state["generation"])
+        assert test.guide_movies=={card}
+        test.run("SetPrompt","ScrapRollDoor")
+        assert test.guide_movies=={card,"ScrapRollDoor"}
+        test.run("HideGuides")
+        assert not test.guide_movies
     print("Vault 111 verified two doors, two marker groups, one explicit start and the F6 guard")
 
 

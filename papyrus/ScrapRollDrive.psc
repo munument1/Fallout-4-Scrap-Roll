@@ -2,7 +2,7 @@ Scriptname ScrapRollDrive extends ObjectReference
 ; One mover per active ball. The quest manages pickups on a separate stack.
 Actor subject
 Float[] sample
-Float[] steering
+Bool flatBoard
 Float[] lever
 Float[] pivot
 Float[] normalX
@@ -20,13 +20,13 @@ Function Tune(Float reach, Float r, Bool raised)
     tall = raised
 EndFunction
 
-Function Begin(Actor who, Float reach, Float r, Float[] shared, Float[] tips, Float[] mounts, Float[] sx, Float[] sy, Float[] sz, Bool raised, Float[] wheel)
+Function Begin(Actor who, Float reach, Float r, Float[] shared, Float[] tips, Float[] mounts, Float[] sx, Float[] sy, Float[] sz, Bool raised, Bool board)
     If enabled
         Return
     EndIf
     revision += 1
     sample = shared
-    steering = wheel
+    flatBoard = board
     subject = who
     distance = reach
     height = r
@@ -44,9 +44,6 @@ Function Halt()
     enabled = false
     revision += 1
     CancelTimer(1)
-    If subject && steering
-        subject.StopTranslation()
-    EndIf
     StopTranslation()
 EndFunction
 
@@ -71,23 +68,17 @@ Event OnTimer(Int id)
     Float smooth = 0.10
     Bool settle = false
     Int steps = a[7] as Int
-    ; A passenger can arrive beside a crowd. Until the first rolling input,
-    ; let the center follow a nudge without rolling the inherited surface.
-    Bool onLanding = steps == 0 && steering && steering[1] > 0.0 && (a[18] != 0.0 || a[19] != 0.0 || a[20] != 0.0 || a[21] != 0.0)
-    Float aim
-    If steering && steering[1] > 0.0
-        aim = steering[0]
-    Else
-        aim = p.GetAngleZ()
+    ; Only the ball is driven. Fallout owns the character controller and
+    ; advances the locomotion animation even when this stack is busy.
+    Bool board = flatBoard
+    Float edge = 12180.0
+    If deck > 680.0
+        edge = 17640.0
     EndIf
+    Float aim = p.GetAngleZ()
     ScrapRollMotion.Start(a,s,p.GetPositionX(),p.GetPositionY(),aim,distance,height)
-    Float intendedX = p.GetPositionX()
-    Float intendedY = p.GetPositionY()
-    Int moving = 0
     While enabled && seq == revision
-        If !steering || steering[1] <= 0.0
-            aim = p.GetAngleZ()
-        EndIf
+        aim = p.GetAngleZ()
         Float px = p.GetPositionX()
         Float py = p.GetPositionY()
         Float now = Utility.GetCurrentRealTime()
@@ -98,104 +89,27 @@ Event OnTimer(Int id)
         EndIf
         Float r = height
         Float foot = p.GetPositionZ()-deck
-        If steering && steering[1] > 0.0 && enabled && seq == revision
-            Float[] k = steering
-            Float previousAim = k[0]
-            Float stride = ScrapRollMotion.AdvanceWheel(k,r,dt)
-            aim = k[0]
-            If onLanding
-                s[0] = px
-                s[1] = py
-                If stride != 0.0 || k[12] > 0.0 || Math.Abs(aim-previousAim) > 0.0005
-                    onLanding = false
-                EndIf
-            EndIf
-            If k[12] > 0.0
-                k[12] = 0.0
-                p.StopTranslation()
-                k[13] = a[25]
-                k[14] = 1.65
-                k[21] = 0.0
-            EndIf
-            If k[14] > 0.0
-                k[14] -= k[16]
-                If foot-k[13] > k[21]
-                    k[21] = foot-k[13]
-                    k[22] += 1.0
-                EndIf
-            EndIf
-            ; A movement animation may still report the previous frame's
-            ; position when the next Papyrus update starts. Keep an absolute
-            ; horizontal target while driving and through the last two frames.
-            Float errorX = intendedX-px
-            Float errorY = intendedY-py
-            Float allowance = 76.0+r*1.1
-            If moving <= 0 || errorX*errorX+errorY*errorY > allowance*allowance
-                intendedX = px
-                intendedY = py
-            EndIf
-            If k[14] > 0.0 && (k[14] > 1.38 || foot > k[13]+3.0)
-                moving = 0
-            ElseIf stride != 0.0
-                moving = 3
-            EndIf
-            ; TranslateTo owns yaw throughout a moving turn. A second actor
-            ; rotation in the same update can interrupt the previous stride.
-            If moving <= 0 && Math.Abs(aim-previousAim) > 0.005 && enabled && seq == revision && k[1] > 0.0
-                If k[11] == 0.0
-                    ; SetAngle can move the small pilot below a street tile and
-                    ; start a loading fade. Keep the same foot point on turns.
-                    p.TranslateTo(px,py,foot+deck,p.GetAngleX(),0.0,aim,420.0,540.0)
-                Else
-                    p.SetAngle(p.GetAngleX(),0.0,aim)
-                EndIf
-            EndIf
-            ; A scaled actor can be displaced down by its pivot when a
-            ; stationary turn is applied. Keep the board at street level.
-            ; Outside on uneven ground the actual foot height stays in use.
-            If k[11] > 0.0 && k[14] <= 0.0 && foot > -135.0
-                If moving <= 0 && (foot < -2.6 || foot > 2.6) && enabled && seq == revision
-                    p.TranslateTo(px,py,deck,p.GetAngleX(),0.0,aim,420.0,0.0)
-                EndIf
+        If board
+            ; The board is a physical floor. Ignore only its tiny resting
+            ; offset. Preserve airborne motion, falling and landing.
+            If foot >= -2.6 && foot <= 2.6 && a[24] <= 0.0
                 foot = 0.0
             EndIf
-            If moving > 0
-                Float hereX = px
-                Float hereY = py
-                px = intendedX+Math.Sin(aim)*stride
-                py = intendedY+Math.Cos(aim)*stride
-                moving -= 1
-                If k[11] > 0.0
-                    Float edge = 12180.0
-                    If deck > 680.0
-                        edge = 17640.0
-                    EndIf
-                    If px > edge
-                        px = edge
-                    ElseIf px < -edge
-                        px = -edge
-                    EndIf
-                    If py > edge
-                        py = edge
-                    ElseIf py < -edge
-                        py = -edge
-                    EndIf
+            ; The collision wall is just outside this band. Only recover
+            ; an escaped pilot, never chase a moving player with TranslateTo.
+            If px > edge || px < -edge || py > edge || py < -edge
+                If px > edge
+                    px = edge - 105.0
+                ElseIf px < -edge
+                    px = 105.0 - edge
                 EndIf
-                If enabled && seq == revision && k[1] > 0.0
-                    intendedX = px
-                    intendedY = py
-                    ; Translate continuously. Teleporting a player to each
-                    ; step can start a black cell-loading frame on every turn.
-                    Float distanceNow = Math.Sqrt((px-hereX)*(px-hereX)+(py-hereY)*(py-hereY))
-                    If distanceNow > 0.02
-                        Float pace = distanceNow/(0.030+smooth*0.61)
-                        If pace > 1480.0
-                            pace = 1480.0
-                        EndIf
-                        p.TranslateTo(px,py,foot+deck,p.GetAngleX(),0.0,aim,pace,0.0)
-                    EndIf
-                Else
-                    Return
+                If py > edge
+                    py = edge - 105.0
+                ElseIf py < -edge
+                    py = 105.0 - edge
+                EndIf
+                If enabled && seq == revision && p == subject
+                    p.SetPosition(px,py,foot+deck)
                 EndIf
             EndIf
         EndIf
@@ -208,7 +122,7 @@ Event OnTimer(Int id)
             Return
         EndIf
         Float previous = a[8]
-        ScrapRollMotion.Step(a,s,lever,pivot,normalX,normalY,normalZ,px,py,previous,aim,front,r,dt,highGrip)
+        ScrapRollMotion.Step(a,s,lever,pivot,normalX,normalY,normalZ,px,py,foot,aim,front,r,dt,highGrip)
         Float x = a[0]
         Float y = a[1]
         Float z = foot+r+0.6+a[9]

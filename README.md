@@ -28,7 +28,7 @@ Pick an orange ball between 18 cm and 2.90 m across outside Vault 111. Catch a b
 
 ## First run
 
-**New Game** skips from character creation to Vault 111. The optional green party hat is beside the lift. At the orange ball outside, press **E** or **Enter** to choose your mode, diameter and starting area.
+**New Game** skips from character creation to Vault 111. Stand by the optional green party hat near the lift and press **E** to wear it. Look for the orange ball outside. When its prompt appears, press **E** or **Enter** to choose your mode, diameter and starting area.
 
 The pilot stays at **17% of normal size**. Holster your weapon for the **two-handed pushing pose**.
 
@@ -40,21 +40,20 @@ Choose **Free Play → 0.18 m Tiny → Here** to start on the hillside outside V
 
 | Key | Action |
 | --- | --- |
-| W | Accelerate forward. Release to coast to a stop |
-| S | Release W and hold S to brake, then reverse. Hold W and S together to brake without reversing |
-| A / D | Steer left or right, even when stopped |
-| Mouse | Orbit the third-person camera independently of steering |
+| Mouse | Turn to aim the ball. Look up or down to adjust the view |
+| W / S | Move forward or back in the direction you are facing |
+| A / D | Sidestep left or right |
 | Space | Jump. Height grows with the ball outdoors and drops in small rooms |
 | E while rolling | Use a supported local entrance or exit. On a miniature map, E points you to F8 |
 | F3 | Toggle the original soundtrack |
 | F4 | Toggle the green party hat while rolling. You keep your character's face and clothes |
 | F6 | Ask to end the round and return to the main menu. While idle outside the vault, summon a missing ball |
-| Tap F7 | Recenter the camera and clear steering input while the clock keeps running |
+| Tap F7 | Recenter the camera while the clock keeps running |
 | Hold F7 for at least one second, then release | Return to the map landing or escape to open ground |
 | F8 | Travel between regions, return to Scrap Yard or resume the map for your size |
 | Enter | Finish Free Play or Scavenge early, or set up another round after dismissing the result |
 
-Large balls take longer to turn. Brake before a sharp corner. If a menu interrupts your movement, release the keys and press them again when the round resumes.
+The controls panel on the right shows the default keys. Fallout 4 handles walking and running. Ease off W before a tight turn with a large ball. If a menu interrupts your movement, release the keys and press them again when the round resumes.
 
 The upper-left display shows diameter, time, pickup count and the last pickup. On a city or regional map, the third line shows your progress and directions toward a remaining pickup. Directions follow the ball's heading, even when you look around. Brief notifications cover times when the tutorial display is busy. Controls and prompts are in English. Pickup names use your game language where available. Scavenge checks an object's own name first, then a translated category or an English fallback.
 
@@ -97,7 +96,7 @@ The [travel guide](docs/LOCATIONS.md) lists every start, supported door and size
 
 ## View or escape
 
-**Tap F7** if a wall pushes the camera into the ball or if the ball keeps turning after you release a key. The view briefly switches to first person, then returns to third person. If you are still stuck, **hold F7 for at least one second and release it**.
+**Tap F7** if a wall pushes the camera into the ball or you lose sight of the road. The view briefly switches to first person, then returns to third person. If you are still stuck, **hold F7 for at least one second and release it**.
 
 - On a miniature map you return to its landing.
 - Elsewhere, a ball of 9 m or more goes to Scrap Yard. Smaller balls and balls leaving the yard go to Starlight Drive-In. Hold and release F7 again near that landing to reach Scrap Yard.

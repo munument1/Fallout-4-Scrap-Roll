@@ -28,6 +28,7 @@ try:
     import merge_plugin, pack_ba2
     from contact import SKINS, pins
     from shutters import files as transitions
+    from controls_art import files as control_art
     from nif import Nif
     from pex import Pex
 finally:
@@ -74,7 +75,7 @@ BUILDER = ("BuildCatalog.py", "extensions/__init__.py", "extensions/catalog.py",
 GUIDES = ("README.md", "LICENSE.txt", "docs/REGIONS.md", "docs/LOCATIONS.md", "docs/PLAYTEST.md", "docs/SCALE.md", "travel/SAFETY.md")
 LOOSE = re.compile(r"(?:Meshes/ScrapRoll/(?:Wear/)?[A-Za-z0-9_]+\.nif|Materials/ScrapRoll/[A-Za-z0-9_]+\.bgsm"
                    r"|Textures/ScrapRoll/[A-Za-z0-9_]+_[dns]\.dds)\Z")
-REQUIRED = {*CORE, *POSES, *PEX, *MUSIC, "Interface/ScrapRollIris.swf", "Interface/ScrapRollTransit.swf"}
+REQUIRED = {*CORE, *POSES, *PEX, *MUSIC, *control_art(), "Interface/ScrapRollIris.swf", "Interface/ScrapRollTransit.swf"}
 PROBES = {"grid", "maptest", "measure", "spinfx", "effecttest", "axisread", "posefx", "readpose", "switchview", "solidtest", "lineup", "tryview", "rollingprobe", "slideprobe", "snapslide"}
 
 
@@ -665,8 +666,8 @@ def load(*, allow_missing_readme=False):
     require(not unused, f"Unreferenced assets {sorted(unused)}")
     script_checks(files)
     media_checks(files)
-    for name,content in transitions().items():
-        require(files[name]==content,f"Unexpected transition {name}")
+    for name,content in {**transitions(), **control_art()}.items():
+        require(files[name]==content,f"Unexpected interface movie {name}")
     for key in GUIDES:
         path = ROOT / key
         if path.exists() or key != "README.md" or not allow_missing_readme:

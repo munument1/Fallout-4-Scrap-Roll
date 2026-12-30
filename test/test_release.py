@@ -132,7 +132,7 @@ class ReleaseChecks(unittest.TestCase):
             self.assertEqual({key for key in archive if key.endswith(".pex")}, set(r.PEX))
             self.assertEqual({key for key in archive if key.endswith(".hkx")}, set(r.POSES))
             self.assertEqual({name for name in archive if name.startswith("Interface/")},
-                             {"Interface/ScrapRollIris.swf","Interface/ScrapRollTransit.swf"})
+                             {"Interface/ScrapRollIris.swf","Interface/ScrapRollTransit.swf", *r.control_art()})
             for name in archive:
                 self.assertFalse(name.startswith(("Data/", "F4SE/", "test/", "build/")))
                 self.assertNotIn(Path(name).suffix.lower(), (".dll", ".exe", ".py", ".ba2", ".ini", ".esm"))

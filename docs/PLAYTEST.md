@@ -9,16 +9,17 @@ The following checks describe expected behavior for the seven miniature maps and
 Use only the distributed `ScrapRoll.esp`, `ScrapRoll - Main.ba2` and `ScrapRoll - Textures.ba2` for the mod. Make sure no files from an older build override these in the profile. The on-location video and screenshots were captured during development, before the final plugin merge and archive conversion.
 
 1. Verify the mirror shortcut, two unlocked passages, no active radroaches and no indoor start via F6.
-2. Verify the green party hat is optional and the lift works with or without it.
-3. At the surface, check that **E** or **Enter** by the orange ball opens setup. Check **F6** if the ball is missing.
+2. Check that the hat prompt appears when you approach, disappears when you step away and returns when you come back. Wear the hat with E or leave it beside the lift.
+3. At the surface, watch for the ball prompt. Step out of range and back. Check that **E** or **Enter** by the orange ball opens setup. Check **F6** if the ball is missing.
 4. Choose **Free Play → 0.18 m Tiny → Here** outside Vault 111. Roll toward a nearby small item. Check the name, diameter and count. Up to eight small Fallout 4 extras can be scattered nearby. Waiting in one place should leave the same set. Moving several meters away should clear the extras behind you.
 5. At **0.92 m**, check that all remaining starter pieces on the ground clear. Start at this size or larger to skip them. Check that a loose item already present in the world can still score once and return at cleanup in Free Play and Time Attack.
 6. At **1.48 m**, steer over the stack of tires beside the Red Rocket price sign. Watch for each tire to register once. Pickups can arrive a little after you pass. Look for the localized tire name and check that uncollected tires stay in place. A turn around the stack should leave tires outside the ball's path alone.
 
 | Input during a round | What to check |
 | --- | --- |
-| **W** and **S** | W drives forward. Release W and hold S to brake, then reverse. Allow time for the change of direction. |
-| **A** and **D** | Turn left and right. Start a turn before reaching a pickup. Try the same turn with a larger ball. |
+| **Mouse** | Hold W and turn toward a landmark. The ball should follow your heading. Watch the right side of the screen for the control guide. |
+| **W** and **S** | Walk or run forward, then reverse. Check that the feet alternate as the character pushes. |
+| **A** and **D** | Strafe left and right. Watch for a side step while the ball stays ahead. |
 | **Space** | Jump on clear ground. Check that the ball rises and settles with the pilot. |
 | **F3** | Toggle the four-track instrumental playlist off and on. |
 | **F4** | Toggle the green party hat while the pilot is visible. |
@@ -78,7 +79,7 @@ The **Source ZIP** includes `docs/BUILD.md` and the scripts below. Run `build_al
 | `test/test_ground_edges.py` | Slopes, triangle coverage, intact shore and lot edges, common lighting coordinates and opaque vertex colors |
 | `test/ground_anchors.py` | Active vehicle and road dimensions and all 48 wheel contacts at six shared sites, with a stacked interchange and open water as controls |
 | `test/test_shell_streets.py` | Dimensions, UVs, opposing edge pairs, exposed depth and pointed bases for 24 torn terrain models |
-| `test/test_drive_pex.py` | Acceleration, braking, reversal, steering, key releases between updates, camera-independent heading, raised deck heights, jump and bounds |
+| `test/test_drive_pex.py` | Native character movement, mouse heading, raised deck heights, jump and bounds |
 | `test/test_lod_tables.py` | Near and distant building references, ownership and initial visibility in a synthetic yard plugin |
 | `tools/lot_titles.py --check` and `test/test_lot_grid.py --pex build/Arcade/Scripts/ScrapRollLots.pex` | Lot titles, detail pairs and compiled contact queries against all six collection maps |
 | `test/yard_lots.py` | Idle starts, swept contacts, duplicate prevention, mounting, detail changes, region detours and cleanup |
