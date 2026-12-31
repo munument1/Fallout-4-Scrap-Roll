@@ -1,4 +1,4 @@
-"""Compile the arcade scripts against verified, local game and F4SE signatures."""
+"""Compile Collector scripts against verified, local game and F4SE signatures."""
 from pathlib import Path as P
 import os, shutil, struct, subprocess, tempfile, re
 from ba2 import BA2
@@ -7,8 +7,8 @@ ROOT=P(__file__).resolve().parents[1]
 DATA=P(os.environ.get("FALLOUT4_DATA",r"C:\Program Files (x86)\Steam\steamapps\common\Fallout 4\Data"))
 SE=P(os.environ.get("F4SE_SCRIPTS",DATA/"Scripts"))
 CAP=P(os.environ.get("CAPRICA") or shutil.which("Caprica.exe") or "Caprica.exe")
-S=ROOT/"papyrus"
-OUT=ROOT/"build/Arcade"
+S=ROOT/"test/collect"
+OUT=ROOT/"build/collect/isolated"
 API={
     "ScriptObject":"OnInit OnKeyDown OnKeyUp OnTimer StartTimer CancelTimer RegisterForDistanceLessThanEvent UnregisterForDistanceEvents OnDistanceLessThan RegisterForKey UnregisterForKey RegisterForRemoteEvent UnregisterForRemoteEvent CallFunctionNoWait RegisterForMenuOpenCloseEvent OnMenuOpenCloseEvent",
     "Quest":"OnQuestInit OnQuestShutdown IsRunning IsStageDone SetStage Stop",
@@ -29,7 +29,7 @@ API={
     "Utility":"GetCurrentRealTime RandomInt Wait IsInMenuMode WaitMenuMode SetINIFloat CallGlobalFunctionNoWait",
     "UI":"IsMenuOpen IsMenuRegistered RegisterCustomMenu OpenMenu CloseMenu Load Invoke Get Set",
 }
-def compile_all(names=('ScrapRollRun',),source=S,output=OUT/"Scripts"):
+def compile_all(names=('SRCProbe',),source=S,output=OUT/"Scripts"):
     flags="Flag Hidden 0\nFlag Conditional 1\n"
     output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sroll-psc-") as td:
@@ -61,7 +61,7 @@ def compile_all(names=('ScrapRollRun',),source=S,output=OUT/"Scripts"):
                         source_text.append(f"{pre}Function {key}({args}){gl} Native")
                 (dst/(k+".psc")).write_text("\n".join(source_text)+"\n","utf8")
         finally:a.f.close()
-        for path in [ROOT/"travel/ScrapRollRoutes.psc",ROOT/"travel/ScrapRollArcade.psc.in",*S.glob("*.psc")]:
+        for path in S.glob("*.psc"):
             if not path.exists():continue
             name=path.name.split('.')[0]
             if name in names:continue
@@ -86,4 +86,4 @@ def compile_all(names=('ScrapRollRun',),source=S,output=OUT/"Scripts"):
             print(name,len(data),len(p.functions),"functions",len(p.variables),"variables")
 if __name__=="__main__":
     import sys
-    compile_all(tuple(sys.argv[1:]) or ("ScrapRollRun",))
+    compile_all(tuple(sys.argv[1:]) or ("SRCProbe",))

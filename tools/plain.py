@@ -1,10 +1,4 @@
-"""Build the five round Fallout 4 display meshes in one pass with make().
-
-Dependencies are Python 3.14, NumPy and Pillow, plus this project's kit.py,
-geometry.py, nif.py, models.py and polar.py. No game installation, preview
-renderer or additional geometry libraries are needed for the production build.
-Run python tools/polar.py --render separately for the optional UV comparison.
-"""
+"""Source and calibration checks for the plain orange core."""
 from functools import lru_cache
 from kit import Model,X,SIZE,put,sha,save,QA,ROOT
 from models import ell
@@ -12,7 +6,7 @@ from nif import Nif
 import struct
 import numpy as np
 
-RADII={'Core':16.,'CoreLarge':64.,'Salvage':64.,'Furniture':64.,'District':128.}
+RADII={'Core':16.,'CoreLarge':64.}
 COLOR=(134.5/512,195.5/512)
 
 @lru_cache(maxsize=4)
@@ -50,13 +44,8 @@ def reference(skin):
 def sphere(skin):
     """Return one production NIF and the metrics verified on its final buffer."""
     radius=RADII[skin]
-    plain=skin in ('Core','CoreLarge')
-    mat='Orange' if plain else skin
-    if plain:
-        data=reference('Core')
-    else:
-        from polar import compact_sphere
-        data=compact_sphere(skin)
+    mat='Orange'
+    data=reference('Core')
     f=Nif(data)
     assert f.types==['NiNode','BSTriShape','BSLightingShaderProperty','BSShaderTextureSet']
     if skin=='CoreLarge':
@@ -86,12 +75,7 @@ def sphere(skin):
     assert radius<bounds[3]<radius+.41
     assert np.max(abs(bounds[:3]))<1.e-6
     count=len(np.unique(uv,axis=0))
-    if plain:
-        assert count==1 and np.all(uv==np.array(COLOR,'<f2'))
-    else:
-        assert count>2500 and np.all(np.isfinite(uv))
-        assert len(np.unique(uv[p[:,2]==radius],axis=0))==1
-        assert len(np.unique(uv[p[:,2]==-radius],axis=0))==1
+    assert count==1 and np.all(uv==np.array(COLOR,'<f2'))
     f.b[1]=bytes(shape)
     b=f.write()
     assert Nif(b).write()==b
@@ -99,7 +83,7 @@ def sphere(skin):
     return b,dict(skin=skin,material=mat,vertices=nv,triangles=nt,batches=1,
                   radius=[float(r.min()),float(r.max())],nativeRadius=radius,
                   boundingSphere=bounds.tolist(),rootScale=1.,uniqueUV=count,
-                  projection='solid color' if plain else 'conformal belt with two object outlines',
+                  projection='solid color',
                   sha256=sha(b))
 
 def make():

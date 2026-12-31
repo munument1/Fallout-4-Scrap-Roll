@@ -184,7 +184,13 @@ def build_esl():
     return (record('TES4',0,data,0x201)+group('ARMO',armo(CAP))+
             group('ARMA',arma(CAP)))
 
-def verify_skin(item,data,rig):
+def verify_skin(item,data,rig,assets=None):
+    # A clean Collector checkout has no legacy build/Data tree. Check the
+    # actual package inputs in memory, retaining the standalone disk check.
+    def present(relative):
+        if assets is None:
+            return (BASE/relative).is_file()
+        return bool(assets.get(relative.replace('\\', '/')))
     src=models.GENERATORS[NAMES[item]]()
     authored=list(src.tris())
     n=nif.Nif(data)
@@ -218,9 +224,9 @@ def verify_skin(item,data,rig):
         assert struct.unpack_from('<I',shader,40)[0]==q+4
         assert struct.unpack_from('<I',shader,16)[0]&2
         path=n.str[struct.unpack_from('<I',shader,4)[0]]
-        assert path==f'Materials\\{MOD}\\{mat}.bgsm' and (BASE/path).is_file()
+        assert path==f'Materials\\{MOD}\\{mat}.bgsm' and present(path)
         assert tx==kit.textures(mat)
-        for path in kit.maps(mat):assert (BASE/'Textures'/path).is_file()
+        for path in kit.maps(mat):assert present('Textures/'+path)
         nt,nv,sz=struct.unpack_from('<IHI',b,108)
         assert sz==32*nv+6*nt and nt==len(orig)
         total+=nt

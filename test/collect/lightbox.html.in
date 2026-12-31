@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Scrap Roll · Collector lab</title>
+<style>
+:root{color-scheme:dark;--lime:#c8ed77;--rim:#394640;--mute:#a6b1a8}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{background:#101815;color:#f5f5e7;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid var(--rim);border-radius:22px;background:#18211e;color:inherit;font:inherit;padding:9px 17px;min-height:42px;gap:8px}
+button:hover,button:focus-visible{background:#2d3e35;border-color:var(--lime)}button:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-offset:4px}
+[hidden]{display:none!important}main{max-width:1550px;margin:auto;padding:0 clamp(15px,4vw,70px) 26px}
+header,#foot,.actions,#transport,.identity,.right,nav{display:flex;align-items:center;gap:12px}
+header,#foot{justify-content:space-between}header{height:80px}.identity{font-size:21px;letter-spacing:-.6px;font-weight:700}.disc{width:29px;height:29px;background:radial-gradient(circle at 30% 25%,#ffcc65,#fd8122 48%,#d34810 90%);border-radius:50%;box-shadow:inset 0 0 0 1px #fcbc6170}
+small,label,.count,#clock{font:600 12px/1.5 ui-monospace,"Cascadia Mono",monospace;letter-spacing:1.3px;color:var(--mute)}
+label{color:var(--lime)}small{border-left:1px solid var(--rim);padding-left:15px}
+#stage{height:clamp(285px,calc(100svh - 296px),930px);display:flex;justify-content:center;align-items:center;position:relative;background:#080d0d;overflow:hidden;border:1px solid #37433e;border-radius:16px;touch-action:pan-y}
+img,canvas{display:block;max-height:100%;max-width:100%;height:auto;width:auto;object-fit:contain}#still{cursor:zoom-in;user-select:none;-webkit-user-drag:none}#movie{aspect-ratio:16/9;width:100%;height:100%;background:radial-gradient(ellipse at 45% 100%,#234258,#071123 65%)}
+#stage.zoom{overflow:auto;align-items:flex-start;justify-content:flex-start;touch-action:auto}
+#stage.zoom #still{max-height:none;max-width:none;flex:none;width:175%;cursor:zoom-out}
+#transport{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(88%,530px);background:#0d1919ed;padding:7px 15px 7px 7px;border:1px solid #55635c;border-radius:30px}
+#toggle{font-size:13px;min-height:34px;padding:4px 13px;min-width:76px}input{width:100%;min-width:45px;accent-color:var(--lime);cursor:pointer}
+#clock{letter-spacing:0;white-space:nowrap;color:#fff}#foot{min-height:119px;padding:21px 0;gap:20px}h1{font-size:clamp(22px,2vw,30px);letter-spacing:-.7px;margin:1px 0 3px;line-height:1.17}p{color:#bdc8c0;margin:5px 0 0}
+.right,.actions{flex-shrink:0}.actions button{font-size:21px;width:46px;height:46px;padding:0}.count{color:#fff}
+nav{border-top:1px solid #324039;padding-top:15px;gap:10px;overflow:auto}nav button{position:relative;flex-shrink:0;width:105px;height:60px;overflow:hidden;border-radius:9px;padding:0;opacity:.64;background:#0b1210}nav button[aria-current=true]{border:2px solid var(--lime);opacity:1}
+nav img,nav canvas{height:100%;width:100%;object-fit:cover}nav span{position:absolute;left:4px;bottom:4px;background:#091410bf;padding:0 5px;color:#fff;border-radius:4px;font:12px/18px monospace}
+#wide svg{width:15px;fill:none;stroke:currentColor;stroke-width:1.6}
+:fullscreen{background:#101815;overflow-y:auto}
+@media(max-width:670px){header{height:64px}.identity{font-size:18px}.disc{width:22px;height:22px}.identity small,#wide span{display:none}#stage{height:clamp(200px,57vw,365px)}#foot{align-items:flex-start;flex-direction:column;gap:14px;padding:17px 0}.actions{width:100%;justify-content:flex-end}.actions button{width:42px;height:42px}.count{margin-right:auto}.right button{padding:7px 12px;min-height:36px}nav button{width:88px;height:51px}#transport{bottom:5px;padding:3px 9px 3px 3px;width:96%}#toggle{min-height:30px}h1{font-size:24px}}
+#transport{position:static;transform:none;margin:10px auto 0;max-width:540px}
+#stage:has(+ #transport:not([hidden])){height:clamp(240px,calc(100svh - 362px),870px)}
+@media(max-width:670px){#stage:has(+ #transport:not([hidden])){height:clamp(180px,52vw,345px)}}
+</style>
+<main>
+<header><div class="identity"><i class="disc"></i>Scrap Roll <small>COLLECTOR LAB</small></div>
+<div class="right"><button id="zoom" title="Zoom in or out">Zoom</button><button id="wide" aria-label="Toggle full screen"><svg viewBox="0 0 18 18"><path d="M2 7V2h5m4 0h5v5m0 4v5h-5m-4 0H2v-5"/></svg><span>Full screen</span></button></div></header>
+<section id="stage" aria-label="Preview"><img id="still" alt=""><canvas id="movie" width="1280" height="720" aria-label="The Star Keeper gives a thumbs-up in a starry sky"></canvas>
+</section>
+<div id="transport"><button id="toggle">Play</button><input id="track" type="range" min="0" max="252" step="1" value="0" aria-label="Animation frame"><output id="clock"></output></div>
+<section id="foot"><div aria-live="polite"><label id="kind"></label><h1></h1><p></p></div>
+<div class="actions"><div class="count"></div><button id="prev" aria-label="Previous preview" title="Previous (←)">←</button><button id="next" aria-label="Next preview" title="Next (→)">→</button></div></section>
+<nav aria-label="All previews"></nav>
+</main>
+<script>
+"use strict";
+const {pages,library,frames,fps}=__EMBEDDED_DATA__;
+const $=q=>document.querySelector(q), stage=$("#stage"), frame=$("#movie"), still=$("#still"), seek=$("#track"), zoom=$("#zoom");
+const two=n=>String(n).padStart(2,"0");
+for(const shape of Object.values(library)){
+  if(!shape.rings) continue;
+  const p=new Path2D();
+  for(const ring of shape.rings){p.moveTo(...ring[0]);for(const point of ring.slice(1)) p.lineTo(...point);p.closePath()}
+  shape.path=p;
+}
+function draw(ctx,layers) {
+  for(const [key,mat,alpha] of layers) {
+    if(!alpha) continue;
+    const item=library[key];ctx.save();ctx.transform(...mat);ctx.globalAlpha*=alpha;
+    if(item.children) draw(ctx,item.children);
+    else if(item.color){ctx.fillStyle=item.color;ctx.fill(item.path,"evenodd")}
+    else {
+      ctx.clip(item.path,"evenodd");ctx.transform(...item.transform);
+      const r=819.2,grad=item.radial?ctx.createRadialGradient(0,0,0,0,0,r):ctx.createLinearGradient(-r,0,r,0);
+      for(const [pos,color] of item.stops)grad.addColorStop(pos,color);
+      ctx.fillStyle=grad;ctx.fillRect(-r*24,-r*24,r*48,r*48);
+    }
+    ctx.restore();
+  }
+}
+function paint(el,i){const ctx=el.getContext("2d");ctx.clearRect(0,0,el.width,el.height);ctx.save();ctx.scale(el.width/1280,el.height/720);draw(ctx,frames[i]);ctx.restore()}
+let active=0, af=0, origin=0;
+const thumbs=pages.map(([type,name,caption,src],index)=>{
+  const b=document.createElement("button"), media=document.createElement(src?"img":"canvas"), counter=document.createElement("span");
+  if(src){media.src=src;media.alt=""}else{media.width=256;media.height=144;paint(media,126)}
+  b.title=name;b.setAttribute("aria-label",name);b.onclick=()=>show(index);counter.textContent=two(index+1);b.append(media,counter);$("nav").append(b);return b
+});
+function render(i){paint(frame,i);seek.value=i;$("#clock").textContent=(i/fps).toFixed(2)+" / 4.20 s"}
+function pause(){cancelAnimationFrame(af);af=0;$("#toggle").textContent="Play"}
+function tick(t){const i=Math.max(0,Math.round((t-origin)*fps/1000));if(i>252){render(252);pause();$("#toggle").textContent="Replay";return}
+  if(+seek.value!==i)render(i);af=requestAnimationFrame(tick)
+}
+function play(){if(af){pause();return}if(+seek.value===252)render(0);origin=performance.now()-Number(seek.value)*1000/fps;$("#toggle").textContent="Pause";af=requestAnimationFrame(tick)}
+function size(enlarge){const on=enlarge&&!still.hidden;stage.classList.toggle("zoom",on);zoom.textContent=on?"Fit":"Zoom";if(on)requestAnimationFrame(()=>stage.scrollTo((stage.scrollWidth-stage.clientWidth)/2,(stage.scrollHeight-stage.clientHeight)/2))}
+function show(k){
+  pause();active=(k+pages.length)%pages.length;
+  const [type,name,caption,src]=pages[active];
+  still.hidden=!src;frame.hidden=!!src;$("#transport").hidden=!!src;zoom.hidden=!src;size(false);
+  if(src){still.src=src;still.alt=name}else{render(126);if(!matchMedia("(prefers-reduced-motion: reduce)").matches){render(0);play()}}
+  $("#kind").textContent=type;$("h1").textContent=name;$("p").textContent=caption;$(".count").textContent=two(active+1)+" / "+two(pages.length);
+  thumbs.forEach((b,i)=>b.setAttribute("aria-current",String(i===active)));thumbs[active].scrollIntoView({block:"nearest",inline:"nearest"});
+}
+$("#prev").onclick=()=>show(active-1);$("#next").onclick=()=>show(active+1);$("#toggle").onclick=play;
+seek.oninput=()=>{pause();render(+seek.value)};
+still.onclick=zoom.onclick=()=>size(!stage.classList.contains("zoom"));
+$("#wide").hidden=!document.fullscreenEnabled;$("#wide").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape")size(false);
+ if(e.target===seek||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.key==="ArrowRight")show(active+1);if(e.key==="ArrowLeft")show(active-1);
+ if(e.code==="Space"&&!frame.hidden&&e.target.tagName!=="BUTTON"){e.preventDefault();play()}
+});
+let start;stage.addEventListener("touchstart",e=>{start=e.touches.length===1&&!stage.classList.contains("zoom")&&!e.target.closest("#transport")?e.touches[0].clientX:null},{passive:true});
+stage.addEventListener("touchend",e=>{if(start==null)return;const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>68)show(active+(dx<0?1:-1));start=null},{passive:true});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
+show(0)
+</script></html>

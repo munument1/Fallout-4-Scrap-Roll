@@ -1,0 +1,53 @@
+# Collector source map
+
+Run [collector/check.py](../collector/check.py) from the root. The prototype builds from the files in this checkout and the [external game inputs](BUILD.md). The old maps, route menus, soundtrack, quest rewrites, frame-callback experiment and actor cloning code are kept in [the previous branch](https://github.com/munument1/Fallout-4-Scrap-Roll/tree/156d15606514e7b238c83f1c89500acf1e93b10b).
+
+| Area | Start here | Scope at handoff |
+|---|---|---|
+| ESP and archives | [buildkit.py](../collector/buildkit.py), [pack_ba2.py](../tools/pack_ba2.py) | Local IDs 0x800–0xFFF. One ESL-flagged ESP and two BA2 files. Archive decode and byte comparison. |
+| Equipment | [gear.py](../collector/gear.py), [costume.py](../wear/costume.py) | Custom short melee controller, party hat with the character's face, brass Star Token. Hat uses slots 30 and 46. The installed HEAD rest transform is read at build time. |
+| Drop collision | [gear_physics.py](../collector/gear_physics.py) | Experimental convex payload writer. No game test. These payloads are disconnected from the diagnostic. |
+| Ball and display | [shell.py](../collector/shell.py), [contact.py](../tools/contact.py), [plain.py](../tools/plain.py) | Plain orange sphere with radius 64 game units, about 1.83 m across. Helpers for a hidden cargo container and twenty visual slots. No carrier script yet. |
+| Candidate lists | [catalog.py](../collector/catalog.py), [master reader](../extensions/catalog.py) | Positive selection from locally installed master records. No live contact or inventory mutation. |
+| Offering | [sky.py](../collector/sky.py), [shutters.py](../tools/shutters.py) | Original Star Keeper figure, hat, thumbs-up, star token. The script-free 1280 × 720 SWF has 4.2 seconds of action at 60 fps and a blank tail. |
+| Reproduction | [SRCProbe.psc](../test/collect/SRCProbe.psc), [fixture.py](../test/collect/fixture.py) | The only compiled Papyrus script is an experiment. The old 160-socket fixtures are generated directly for comparison. |
+| Inspection | [inspect_sky.py](../test/collect/inspect_sky.py), [lightbox.py](../test/collect/lightbox.py) | Decode original SWF bytes and review the timeline. Optional local stills never enter the build. |
+
+The [original materials](../art/PROVENANCE.md) include matched diffuse, normal and specular artwork. [Shared material inputs](../art/shared/prompts.json) travel with this checkout. Generated game binaries, local logs, captures, profiles, original game data, third-party tools and editor caches are excluded.
+
+## Local record IDs
+
+Use `Game.GetFormFromFile(localID, "ScrapRollCollector.esp")`. The runtime light-plugin prefix varies with load order. Never hard-code the displayed FE prefix.
+
+| ID | Record | State |
+|---|---|---|
+| 800 | SRCCollector quest | Probe script only |
+| 801 / 802 / 803 / 804 | Weapon / hat / armor addon / token | Probe records |
+| 810 / 811 / 812 | Ball / carrier / reference frame | Probe versions differ from future display helpers |
+| 813 | Non-respawning cargo hold | Generated in memory only |
+| 840–847 | Eight candidate FormLists | Checked in memory only |
+| 900–913 / 920–933 | Twenty ARTO and RFCT pairs | Checked in memory only |
+
+### Candidate counts on the reference installation
+
+| Hex | Forms | Role |
+|---|---:|---|
+| 840 | 2,736 | Ground misc and loose mods |
+| 841 | 755 | Other ordinary items |
+| 842 | 161 | Generic loot container bases |
+| 843 | 502 | Enemy search candidates including leveled entries |
+| 844 | 2,699 | Excluded inventory |
+| 845 | 26 | Candidate enemy factions |
+| 846 | 440 | Filtered enemy actor bases |
+| 847 | 15 | Actor-type keywords for searches |
+
+Each count measures base records. A single base can have many placed references. Unknown entries receive no automatic approval. Entries in 843 or 847 alone never authorize collection. Reference ownership, workshop links, locks, quest reservation, companions, scripted behavior, death and the resolved enemy base need separate live checks. Re-evaluate before transfer. Leaving a source unchanged is the safe outcome on uncertainty.
+
+## Implementation order after the movement test
+
+1. Connect the weapon lifecycle. Save displaced headgear, restore it when appropriate and handle power armor, switching, cell changes and reload. The hat must not replace the body outfit.
+2. Add bounded contact sampling and preserve the actual item instances and their modifications in a separate cargo store. Visible props can be capped without discarding cargo. Keep large or long objects visible and never rewrite a master item's model path.
+3. Add an opt-in MCM setting for locked containers. Leave the lock state unchanged. Use only eligible loose items and contents. Do not drain player storage or flatten an entire source inventory with a blanket remove.
+4. Permit only already dead ordinary hostiles after validating their resolved actor base, factions and current state. Skip quests, named and protected actors, children, important NPCs, teammates and living actors. Test the body and loot as a single transaction. No live clone or kill operation is needed.
+5. Verify complete deposit, cancellation, restricted items, save/load and repeat input before adding irreversible offerings. Award once for confirmed cargo after the camera returns. Restore the camera on interruption. Spend the tokens on deliberate ball-size upgrades.
+6. Decide the actual bindings, prices, size tiers, capacity and supported mod-added items during testing. None of those values are approved defaults in this checkpoint.

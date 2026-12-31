@@ -1,0 +1,23 @@
+{
+  "catalog_counts": {
+    "840": 2736,
+    "841": 755,
+    "842": 161,
+    "843": 502,
+    "844": 2699,
+    "845": 26,
+    "846": 440,
+    "847": 15
+  },
+  "display_slots": 20,
+  "first_blank": 253,
+  "mesh_roundtrips": 9,
+  "probe_sha256": {
+    "ScrapRollCollector - Main.ba2": "cd32849a2e1d69e0ca8f90e1c333e5a299397d454dcb6b1424c1e15117aa1f7e",
+    "ScrapRollCollector - Textures.ba2": "37c54c59ef65f7c8302668490a6de65ff83e6a37c2630a30af832bfbd61e5810",
+    "ScrapRollCollector.esp": "b8afbac96c28fd85bcf89268a9218c5b349fde8947fb60819a6eda0081ed068e"
+  },
+  "swf_frames": 973,
+  "swf_sha256": "dda5378c8068a261c9c6ec67e1ad0d49ea188cefe9bf24d410a2b076380c52ba",
+  "swf_symbols": 406
+}

@@ -18,3 +18,20 @@ __pycache__/
 *.pex
 *.pdb
 /papyrus/ScrapRollLots.psc
+
+# Never commit game, editor, profile, harness or build artifacts.
+*.esl
+*.esp
+*.f4se
+*.swf
+*.dmp
+*.zip
+*.log
+*.nif
+*.dds
+*.bgsm
+*.ini
+*.env
+.env.*
+.vscode/
+.idea/
