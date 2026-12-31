@@ -2,6 +2,11 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-01 · First task on the next PC
+
+- Added [the Korean copy-and-paste task](docs/NEXT_TASK.ko.md) and [repository instructions](AGENTS.md). The task keeps the failed diagnostic intact and describes how to measure and verify one rolling ball in a separate test.
+- Documentation only. The last executable baseline remains [317ded5](https://github.com/munument1/Fallout-4-Scrap-Roll/commit/317ded5690c81c141eccd6a85f93d5450be7d7f2). No follow fix or new game session is claimed.
+
 ## 2027-01-01 · Cross-PC handoff
 
 - Split Collector into `wip/collector` from [156d156](https://github.com/munument1/Fallout-4-Scrap-Roll/commit/156d15606514e7b238c83f1c89500acf1e93b10b). A shallow checkout contains only the new components, diagnostic and the shared sources and artwork they need. The previous branch keeps its original history, uncompleted travel changes and map assets.

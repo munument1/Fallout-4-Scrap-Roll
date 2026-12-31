@@ -1,5 +1,7 @@
 # Scrap Roll 수집판 개발 인계
 
+새 PC에서 시작할 때는 [다음 작업 지시서](NEXT_TASK.ko.md)의 첫 번째 코드 블록을 Codex에 붙여넣는다. 프로젝트 공통 기준은 [작업 지침](../AGENTS.md)에 있다.
+
 **2027년 1월 1일 한국 시각 기준.** [수집판 브랜치](https://github.com/munument1/Fallout-4-Scrap-Roll/tree/wip/collector)의 첫 과제는 **플레이어가 걸을 때 공이 제자리에 남는 현상**을 해결하는 것이다. 게임용 완성본은 아직 없다. 현재 빌드는 개인 세이브에 설치하지 않는다.
 
 ## 다른 PC에서 바로 시작
