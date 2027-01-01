@@ -2,6 +2,18 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-01 · The dead stick to the ball
+
+- Dead enemies stick when the ball touches them, up to twelve at a time, stiff and with arms and legs spread as in the game this bows to. That pose was the user's remark. What they carry stays on them. Emptying the ball puts them down one after the other on one heap; launching takes them along, and what they carry counts for the caps. That a body has no price of its own is a proposal. [Rules](docs/COLLECTION.ko.md#시체-붙이기)
+- The body itself goes to the room the ball's things lie in, and the ball shows a copy. The list is kept by the script, so it is in the save. After a load every body is fetched for a moment far below the player to be copied again.
+- Left alone: the living, companions, essential and unique people, quest bodies and carriers of quest things, settlers, turrets, and creatures with a radius above 140.
+- Two ways the game broke down, both found and fixed. Copying a body along with its animation controllers crashed on a mirelurk hunter; they are taken off while the copy is made. And in three runs the game crashed when the ball was emptied after a change of region: the ball hangs in the player's body, so the game had noted the cloth of a copied body as the player's, without holding on to it, and still used it after the copy was gone. A log of both lists showed the same address just before the crash. Copies have no cloth now.
+- A first guess, that the animation still hung on the physics world of the last region, was wrong. A body in the holding room has no animation at all.
+- A body put down hangs in the air as it was until its ragdoll is added to the world and given a push.
+- The bones of a fresh copy have no places in the world yet. Until they were worked out from the parents, bodies stood on the ball instead of lying on it.
+- With bodies on it the ball is held 14 units further away, or arms and legs reach into the player.
+- [Measured](docs/FOLLOW.md#줍기와-비우기) on 1.11.240 only.
+
 ## 2027-01-01 · Caps instead of tokens, the workshop, and skins
 
 - Decisions by the user: no Star Tokens, no ball sizes, no buffs. Launching pays in caps what a trader would pay, and charisma counts. Inside the player's own settlement the other choice is the workshop instead of the inventory. Skins are made for caps at the weapons workbench. The choice of skins and their prices are proposals.

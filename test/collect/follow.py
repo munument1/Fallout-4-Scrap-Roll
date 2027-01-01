@@ -600,6 +600,70 @@ def launch(s):
     s.note("caps after", caps())
 
 
+def around(s, name):
+    x, y, z = s.pos(); a = math.radians(s.call("world.get", ref="0x14")["ref"]["angle"][2])
+    bx, by = x + 88*math.sin(a), y + 88*math.cos(a)
+    for i, (u, v, h) in enumerate(((230, 60, 130), (60, 230, 150), (60, -230, 150))):
+        s.cam((bx + u*math.sin(a) + v*math.cos(a), by + u*math.cos(a) - v*math.sin(a), z + h), (bx, by, z + 64)); s.shot(f"{name}-{i}")
+    s.third()
+
+
+def bodies(s):
+    """The dead stick to the ball, survive a load and a change of region, and come down on one heap with all they carry."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1"); b.equip()
+    look = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("bodies", "pieces", "refused", "worth", "kept", "layer", "held_items")})
+    look("before")
+    kinds, dead = os.environ.get("SRC_KINDS", "20F489 EDCCF 63EA0 B2BF2 64C5E").split(), []
+    for i, kind in enumerate(kinds):
+        s.c("player.setangle z 270")
+        r = s.call("world.place", form="0x" + kind, distance=330, direction=0); dead.append(r.get("ref", r)["formId"][2:])
+        s.wait(25); s.c(f"{dead[-1]}.kill"); s.wait(60); s.shot(f"lying-{kind}")
+        at = [float(s.c(f"{dead[-1]}.getpos {q}").split(">>")[1]) for q in "xy"]
+        if abs(at[1] - 58097) < 900: s.c(f"player.setpos x {at[0] + 260}"); s.c(f"player.setpos y {at[1]}"); s.wait(15)          # not yet on the ball
+        s.key("event:Forward", 1000, 20); look(f"after {kind}"); s.shot(f"carried-{kind}")
+        s.c("player.setpos x -41668"); s.c("player.setpos y 58097"); s.wait(15)
+    s.note("dead", dict(zip(dead, kinds)))
+    if os.environ.get("SRC_LEAVE"):          # one more stays behind where it fell
+        r = s.call("world.place", form="0x" + os.environ["SRC_LEAVE"], distance=900, direction=0); d = r.get("ref", r)["formId"][2:]
+        s.wait(25); s.c(f"{d}.kill"); s.wait(40); s.note("stays", d)
+    around(s, "ball")
+    s.c("save srcbodies"); s.wait(60); s.c("load srcbodies"); loaded(s); s.third(); s.wait(300); look("loaded"); around(s, "loaded")
+    day = float(s.c("getglobalvalue gamedayspassed").split(">>")[1]); s.c(f"set gamedayspassed to {day + 45}")        # long after the region has been filled again
+    s.c("coc SanctuaryExt"); loaded(s); s.third(); s.wait(100); look("elsewhere, 45 days later")
+    x, y, z = s.pos(); s.key("R", 90, 25); s.shot("ask"); s.key("Down", 90, 8); s.key("Enter", 90, 1)
+    a = math.radians(s.call("world.get", ref="0x14")["ref"]["angle"][2])
+    s.cam((x + 88*math.sin(a) + 330*math.cos(a), y + 88*math.cos(a) - 330*math.sin(a), z + 150), (x + 88*math.sin(a), y + 88*math.cos(a), z + 40), 1)
+    for i in range(5): s.shot(f"falling-{i}"); s.wait(10)
+    s.wait(60); look("down"); b.equip(False); s.wait(30)
+    hx, hy = x + 88*math.sin(a), y + 88*math.cos(a)
+    for i, (u, v) in enumerate(((260, 0), (0, 260))): s.cam((hx + u, hy + v, z + 170), (hx, hy, z + 30)); s.shot(f"heap-{i}")
+    s.third()
+    s.note("where", [(k, s.c(f"{d}.getpos z")[-8:], s.c(f"{d}.getdead")[-4:], s.c(f"{d}.getitemcount F")[-5:]) for k, d in zip(kinds, dead)]); s.note("player", z)
+
+
+def crowd(s):
+    """As many bodies as the ball takes, what they cost, and all of them up into the sky for caps."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1"); b.equip(); dead = []
+    b.phase("crowd-empty", lambda: s.key("event:StrafeLeft", 900, 0), shot=False); s.c("player.setpos y 58097")
+    for i in range(14):
+        s.c("player.setangle z 270"); r = s.call("world.place", form="0x" + ("20F489", "EDCCF")[i % 2], distance=190, direction=0); dead.append(r.get("ref", r)["formId"][2:])
+        s.wait(8); s.c(f"{dead[-1]}.kill"); s.wait(30)
+        s.key("event:Forward", 250, 6); s.key("event:Back", 250, 6)
+    look = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("bodies", "pieces", "refused", "worth", "kept", "layer", "held_items")})
+    look("crowd"); around(s, "crowd")
+    b.phase("crowd-full", lambda: s.key("event:StrafeLeft", 900, 0))
+    s.c("player.moveto 14"); s.c("coc DebugRange"); loaded(s); s.third(); s.wait(60)
+    s.note("caps before", s.c("player.getitemcount F")); launched(s); begin = time.time(); last = -9
+    while time.time() - begin < 22:
+        t = b.ask(do="state")["scene"]["t"]
+        if t >= 0 and t - last > 1.2: last = t; s.shot(f"sky-{int(t*100):04d}")
+        elif last >= 0 and t < 0: break
+        else: time.sleep(.03)
+    s.wait(150); look("after"); s.note("caps after", s.c("player.getitemcount F")); s.note("left", [(d, s.c(f"{d}.getdisabled")[-5:]) for d in dead if "Invalid" not in s.c(f"{d}.getdead")]); s.shot("after")
+
+
 def workshop(s):
     """In a settlement of the player's own the workshop is offered instead of the inventory, elsewhere and in others' it is not."""
     b = outdoors(s)
@@ -667,7 +731,7 @@ def skins(s):
         x, y, z = s.pos(); s.cam((x + 170, y - 250, z + 120), (x, y - 88, z + 62)); s.shot(f"skin-{n}"); s.third()
 
 
-PARTS = {"heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+PARTS = {"bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():

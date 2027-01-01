@@ -6,6 +6,7 @@ Bool changed
 Bool gave
 Bool want
 Bool busy
+Actor[] bodies
 
 Form Function F(Int id) Global
     Return Game.GetFormFromFile(id, "ScrapRollCollector.esp")
@@ -31,11 +32,92 @@ Function Empty(Int id) Global
     (F(0x817) as GlobalVariable).SetValue(4)
 EndFunction
 
+; The dead wait in our room with all they carry. The array keeps them in the save and the list tells the plugin.
+Function Carry(Int id) Global
+    SRCCollector me = F(0x800) as SRCCollector
+    Actor body = Game.GetForm(id) as Actor
+    If me && body && body.IsDead() && !body.IsEssential() && !body.IsPlayerTeammate() && !body.IsDisabled() && !body.IsDeleted()
+        me.Lift(body)
+    EndIf
+EndFunction
+
+Function Lift(Actor body)
+    FormList all = F(0x848) as FormList
+    If !bodies
+        bodies = new Actor[0]
+    EndIf
+    If bodies.Find(body) < 0
+        bodies.Add(body)
+        all.AddForm(body)
+        body.MoveTo(F(0x815) as ObjectReference, 0.0, 0.0, 0.0, false)
+    EndIf
+EndFunction
+
+; After a load the plugin needs to see a body once to show it on the ball again.
+Function Fetch(Int id) Global
+    SRCCollector me = F(0x800) as SRCCollector
+    Actor body = Game.GetForm(id) as Actor
+    If me && body && me.Has(body)
+        body.MoveTo(Game.GetPlayer(), 0.0, 0.0, -3000.0, false)
+        Float waited = 0.0
+        While waited < 5.0 && !body.Is3DLoaded()
+            Utility.Wait(0.1)
+            waited += 0.1
+        EndWhile
+        Utility.Wait(0.7)
+        If me.Has(body)
+            body.MoveTo(F(0x815) as ObjectReference, 0.0, 0.0, 0.0, false)
+        EndIf
+    EndIf
+EndFunction
+
+Bool Function Has(Actor body)
+    Return bodies && bodies.Find(body) >= 0
+EndFunction
+
+; Back into the world. The plugin calls this for one after the other.
+Function Put(Int id, Float x, Float y, Float z) Global
+    SRCCollector me = F(0x800) as SRCCollector
+    Actor body = Game.GetForm(id) as Actor
+    If me && body && me.Has(body)
+        me.Lay(body, x, y, z)
+    EndIf
+EndFunction
+
+Function Lay(Actor body, Float x, Float y, Float z)
+    Actor pilot = Game.GetPlayer()
+    bodies.Remove(bodies.Find(body))
+    (F(0x848) as FormList).RemoveAddedForm(body)
+    body.MoveTo(pilot, x - pilot.GetPositionX(), y - pilot.GetPositionY(), z - pilot.GetPositionZ(), false)
+    Float waited = 0.0
+    While waited < 4.0 && !body.Is3DLoaded()
+        Utility.Wait(0.05)
+        waited += 0.05
+    EndWhile
+    ; It hangs in the air as it was until something wakes it.
+    body.ForceAddRagdollToWorld()
+    body.ApplyHavokImpulse(0.0, 0.0, -1.0, 20.0)
+EndFunction
+
+Function Gone()
+    Actor[] all = bodies
+    bodies = new Actor[0]
+    (F(0x848) as FormList).Revert()
+    Int i = 0
+    While all && i < all.Length
+        If all[i]
+            all[i].Disable(false)
+            all[i].Delete()
+        EndIf
+        i += 1
+    EndWhile
+EndFunction
+
 ; Called by the plugin for the key, with what it counted in the hold and the caps that come back for all of it.
-Function Ask(Int things, Int caps) Global
+Function Ask(Int things, Int dead, Int caps) Global
     SRCCollector me = F(0x800) as SRCCollector
     If me
-        me.Choose(things, caps)
+        me.Choose(things, dead, caps)
     EndIf
 EndFunction
 
@@ -54,9 +136,9 @@ ObjectReference Function Shed(Actor pilot)
 EndFunction
 
 ; The plugin waits for the answer in 0x817: 1 up into the sky, 2 into the inventory or the workshop, 3 nothing. 4 comes from Empty.
-Function Choose(Int things, Int caps)
+Function Choose(Int things, Int dead, Int caps)
     GlobalVariable answer = F(0x817) as GlobalVariable
-    If things == 0
+    If things + dead == 0
         (F(0x818) as Message).Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         answer.SetValue(3)
         Return
@@ -68,11 +150,12 @@ Function Choose(Int things, Int caps)
     If shed
         question = 0x819
     EndIf
-    Int pick = (F(question) as Message).Show(things, caps, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    Int pick = (F(question) as Message).Show(things, dead, caps, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     If pick == 0
         hold.RemoveAllItems(None, false)
         Bool show = !pilot.IsInCombat() && Raise(pilot)
         answer.SetValue(1)
+        Gone()
         If show
             ; The plugin runs the picture and says when it is over. Should it ever fail to, the caps come all the same.
             GlobalVariable scene = F(0x858) as GlobalVariable

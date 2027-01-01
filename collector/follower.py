@@ -16,7 +16,7 @@ BALL = "Meshes/ScrapRoll/Collector/Ball.nif"
 DLL = "F4SE/Plugins/ScrapRollCollector.dll"
 HOLD, ROOM, HOLD_REF = 0x813, 0x814, 0x815
 SCRIPT = "SRCCollector"
-ASK, ANSWER, EMPTY, ASK_HOME = 0x816, 0x817, 0x818, 0x819
+ASK, ANSWER, EMPTY, ASK_HOME, BODIES = 0x816, 0x817, 0x818, 0x819, 0x848
 UPRIGHT = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
 
@@ -40,11 +40,12 @@ def message(form, name, text, buttons=()):
 
 
 def choice():
-    text = "On the ball: %.0f things.\n\nThe Star Keeper pays %.0f caps for all of it. What is launched does not come back."
+    text = "On the ball: %.0f things, %.0f bodies.\n\nThe Star Keeper pays %.0f caps for all of it, with what the bodies carry. What is launched does not come back. Otherwise the bodies are put down here."
     return [
         message(ASK, "SRCAsk", text, ("Launch it for caps", "Put it into my inventory", "Keep rolling")),
         message(ASK_HOME, "SRCAskHome", text, ("Launch it for caps", "Put it into the workshop", "Keep rolling")),
         message(EMPTY, "SRCEmpty", "Nothing is on the ball yet."),
+        ("FLST", BODIES, K.fields(EDID=K.z("SRCBodies")), 0),
         ("GLOB", ANSWER, K.fields(EDID=K.z("SRCAnswer"), FLTV=K.P("<f", 0.)), 0),
     ]
 
@@ -56,7 +57,7 @@ def build(dll: Path | None, marks=False):
     files.update(skins.files())
     files["Meshes/ScrapRoll/Collector/Port.nif"] = meshes["Meshes/ScrapRoll/Collector/Port.nif"]
     files.update(K.scripts(K.ROOT / "papyrus", [SCRIPT],
-                           {"ObjectReference": "IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "Actor": "GetWornItem SetHeadTracking",
+                           {"ObjectReference": "ForceAddRagdollToWorld ApplyHavokImpulse IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "FormList": "RemoveAddedForm Revert AddForm", "Actor": "GetWornItem SetHeadTracking IsEssential IsPlayerTeammate",
                             "Math": "Sin Cos"}))
     scene, _ = keeper.files()
     files.update(scene)

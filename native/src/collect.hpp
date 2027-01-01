@@ -68,8 +68,22 @@ struct Collector {
         bool  done{};
         std::unordered_map<RE::TESBoundObject*, std::uint32_t> before;
     } box;
+    // The dead. The script moves them into our room and keeps the list of them in the save. On the ball is a copy of each as it lay
+    // there, which is kept while the game runs. After a load they are fetched one by one, far below the floor, to copy them again.
+    static constexpr std::size_t mostBodies = 12;
+    struct Body { RE::NiPointer<RE::NiAVObject> copy; Vec side; float size; Vec off; };      // off: from where the game has it to where it lies
+    RE::BGSListForm* bodies{};
+    RE::BGSKeyword*  turret{};
+    std::unordered_map<std::uint32_t, Body> carried;
+    std::unordered_map<std::uint32_t, float> dropped;       // put down by the player, seconds ago. Left alone until the ball has been away from them
+    std::deque<std::uint32_t>               fetching;
+    struct Fall { std::uint32_t id; Vec to; };
+    std::deque<Fall>                        falling;
+    float pouring{};
+    float fetched{-1};
+    bool  arrived{};                                        // the first look around after a load
     int   placed{}, emptied{};
-    int   taken{}, kept{}, refused[10]{};                            // why things near the ball were left alone, for the tests
+    int   taken{}, kept{}, refused[11]{};                            // why things near the ball were left alone, for the tests
     std::uint32_t last{};
 
     void ready(RE::TESDataHandler* data, const char* plugin) {
@@ -79,6 +93,9 @@ struct Collector {
         if (auto* f = data->LookupForm(0x817, plugin); f) reply = f->As<RE::TESGlobal>();
         settlement = RE::TESForm::GetFormByID<RE::BGSKeyword>(0x83C9A);
         workshopItem = RE::TESForm::GetFormByID<RE::BGSKeyword>(0x54BA6);
+        bodies = nullptr;
+        if (auto* f = data->LookupForm(0x848, plugin); f) bodies = f->As<RE::BGSListForm>();
+        turret = RE::TESForm::GetFormByID<RE::BGSKeyword>(0xB2BF3);
         listed.clear();
         for (const auto id : {0x840u, 0x841u})
             if (auto* f = data->LookupForm(id, plugin); f)
@@ -93,6 +110,8 @@ struct Collector {
         for (auto& p : pieces) if (p->parent) p->parent->DetachChild(p.get());
         pieces.clear();
         waiting.clear();
+        fetching.clear();
+        fetched = -1;
         models.clear();
         layer = {};
         placed = 0;
@@ -102,16 +121,21 @@ struct Collector {
         near.clear();
         asked.clear();
         doubts.clear();
+        carried.clear();
+        dropped.clear();
+        falling.clear();
+        arrived = false;
         box = {};
         dressed = choosing = false;
         asking = -1;
         scan = sound = 0;
     }
 
-    enum Why { kTaken, kGone, kKind, kUnlisted, kQuest, kOwned, kSettlement, kWall, kLocked, kStorage };
+    enum Why { kTaken, kGone, kKind, kUnlisted, kQuest, kOwned, kSettlement, kWall, kLocked, kStorage, kFull };
     // Anything not plainly allowed stays where it is.
     Why judge(RE::TESObjectREFR* r) {
         if (!r || r->IsDeleted() || r->IsDisabled() || !r->Get3D()) return kGone;
+        if (auto* who = r->As<RE::Actor>()) return judgeBody(who);
         auto* base = r->GetObjectReference();
         if (!base || !base->GetPlayable(nullptr)) return kKind;
         using T = RE::ENUM_FORM_ID;
@@ -146,6 +170,34 @@ struct Collector {
     static bool quest(const RE::ExtraDataList* x) {
         return x && (x->HasType(RE::EXTRA_DATA_TYPE::kAliasInstanceArray) || x->HasType(RE::EXTRA_DATA_TYPE::kFromAlias));
     }
+    static bool questIn(RE::TESObjectREFR* r) {
+        auto* list = r->inventoryList;
+        if (!list) return false;
+        const RE::BSAutoReadLock lock{list->rwLock};
+        for (auto& item : list->data)
+            for (auto* s = item.stackData.get(); s; s = s->nextStack.get())
+                if (quest(s->extra.get())) return true;
+        return false;
+    }
+    std::vector<std::uint32_t> load() const {
+        std::vector<std::uint32_t> all;
+        if (!bodies) return all;
+        for (auto* f : bodies->arrayOfForms) if (f) all.push_back(f->GetFormID());
+        if (bodies->scriptAddedTempForms) for (const auto id : *bodies->scriptAddedTempForms) all.push_back(id);
+        std::erase_if(all, [&](auto id) { return dropped.contains(id); });
+        return all;
+    }
+    // The dead of no name. Somebody a quest may still ask for stays, and so does what is too big for the ball.
+    Why judgeBody(RE::Actor* a) {
+        if (a->IsPlayerRef() || !a->IsDead(false) || !bodies || dropped.contains(a->GetFormID())) return kKind;
+        const auto* npc = a->GetNPC();
+        if (!npc || npc->IsEssential() || npc->IsUnique() || (turret && a->HasKeyword(turret))) return kUnlisted;
+        if (auto* x = a->extraList.get(); x && x->HasType(RE::EXTRA_DATA_TYPE::kAshpileRef)) return kKind;
+        if (a->Get3D()->worldBound.fRadius > 140) return kUnlisted;
+        if (quest(a->extraList.get()) || questIn(a)) return kQuest;
+        if (workshopItem && a->GetLinkedRef(workshopItem)) return kSettlement;
+        return load().size() < mostBodies ? kTaken : kFull;
+    }
     // Only boxes the game fills again. What does not fill again is where players put their own things.
     Why judgeBox(RE::TESObjectREFR* r, RE::TESBoundObject* base) {
         const auto id = base->GetFormID();
@@ -154,12 +206,7 @@ struct Collector {
         if (!gore && !(static_cast<int>(base->As<RE::TESObjectCONT>()->data.contFlags) & 2)) return kStorage;
         if (const auto* lock = r->GetLock(); lock && (static_cast<int>(lock->flags) & 1)) return kLocked;
         if (quest(r->extraList.get())) return kQuest;
-        if (auto* list = r->inventoryList) {
-            const RE::BSAutoReadLock lock{list->rwLock};
-            for (auto& item : list->data)
-                for (auto* s = item.stackData.get(); s; s = s->nextStack.get())
-                    if (quest(s->extra.get())) return kQuest;
-        }
+        if (questIn(r)) return kQuest;
         const auto* owner = r->GetOwner();
         if (r->IsCrimeToActivate() || (owner && owner->GetFormID() != 0x7 && owner->GetFormID() != 0x1C21C)) return kOwned;
         auto* place = r->GetCurrentLocation();
@@ -201,6 +248,40 @@ struct Collector {
         box = {};
     }
 
+    // Things that glow or flow have controllers, and the game can crash copying those. They are taken off for the moment of the copy.
+    // Cloth on a copy is taken off. The ball hangs in the player's body, and after a change of region the game notes all cloth in there
+    // as the player's, without holding on to it: when the ball was emptied, the next frame worked on cloth that was gone.
+    static void stiffen(RE::NiAVObject* o) {
+        if (!o) return;
+        if (o->extra) {
+            auto& all = o->extra->extra;
+            for (auto i = all.begin(); i != all.end();)
+                if (const auto* e = i->get(); e && e->GetRTTI() && std::string_view{e->GetRTTI()->GetName()} == "BSClothExtraData") i = all.erase(i);
+                else ++i;
+        }
+        if (auto* n = o->IsNode()) for (auto& c : n->children) stiffen(c.get());
+    }
+    static RE::NiAVObject* copyOf(RE::NiAVObject* shape) {
+        std::vector<std::pair<RE::NiObjectNET*, RE::NiPointer<RE::NiTimeController>>> off;
+        const auto take = [&](RE::NiObjectNET* o) {
+            if (!o || !o->controllers) return;
+#ifdef SRC_DIAGNOSTICS
+            REX::INFO("controller {} on {} {}", o->controllers->GetRTTI() ? o->controllers->GetRTTI()->GetName() : "?", o->GetRTTI() ? o->GetRTTI()->GetName() : "?", o->name.c_str());
+#endif
+            off.emplace_back(o, std::move(o->controllers));
+            o->controllers = nullptr;
+        };
+        const auto walk = [&](const auto& self, RE::NiAVObject* o) -> void {
+            take(o);
+            if (auto* g = o->IsGeometry()) for (auto& p : g->properties) take(p.get());
+            if (auto* n = o->IsNode()) for (auto& c : n->children) if (c) self(self, c.get());
+        };
+        walk(walk, shape);
+        auto* copy = static_cast<RE::NiAVObject*>(shape->Clone());
+        for (auto& [o, c] : off) o->controllers = c;
+        stiffen(copy);
+        return copy;
+    }
     static void strip(RE::NiAVObject* o) {
         if (!o) return;
         o->collisionObject = nullptr;
@@ -219,9 +300,83 @@ struct Collector {
         pieces.emplace_back(copy);
         layer.add(out, size);
     }
+    static RE::NiTransform within(const RE::NiTransform& a, const RE::NiTransform& b) {
+        RE::NiTransform out;
+        const auto& r = b.rotate;
+        const auto  along = [&](float x, float y, float z, int k) { return x*r[k][0] + y*r[k][1] + z*r[k][2]; };
+        for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k) out.rotate[i][k] = along(a.rotate[i][0], a.rotate[i][1], a.rotate[i][2], k);
+        const auto d = a.translate - b.translate;
+        out.translate = {along(d.x, d.y, d.z, 0)/b.scale, along(d.x, d.y, d.z, 1)/b.scale, along(d.x, d.y, d.z, 2)/b.scale};
+        out.scale = a.scale/b.scale;
+        return out;
+    }
+    // Ragdolls move the bones in the world. The copy gets every bone where it is seen.
+    static void freeze(RE::NiAVObject* from, RE::NiAVObject* to) {
+        auto *a = from->IsNode(), *b = to->IsNode();
+        if (!a || !b) return;
+        for (auto& child : a->children) {
+            if (!child) continue;
+            for (auto& other : b->children) {
+                if (!other || other->name != child->name) continue;
+                other->local = within(child->world, from->world);
+                freeze(child.get(), other.get());
+                break;
+            }
+        }
+    }
+    // Where the bones of a body are, and the direction in which it is thinnest.
+    struct Bones {
+        std::vector<Vec> at;
+        Vec middle, thin;
+        bool in{};
+        void gather(RE::NiAVObject* o) {
+            auto* n = o->IsNode();
+            if (!n) return;
+            at.push_back({n->world.translate.x, n->world.translate.y, n->world.translate.z});
+            for (auto& c : n->children) if (c) gather(c.get());
+        }
+        // The same from the places of the bones in each other. The game does not work out the world of a copy before it is drawn.
+        void gather(RE::NiAVObject* o, Vec place, const std::array<Vec, 3>& axes, float scale, const RE::BSFixedString& from) {
+            auto* n = o->IsNode();
+            if (!n) return;
+            const auto along = [&](Vec v) { return axes[0]*v.x + axes[1]*v.y + axes[2]*v.z; };
+            const auto& l = o->local;
+            place = place + along({l.translate.x, l.translate.y, l.translate.z})*scale;
+            const std::array<Vec, 3> mine{along({l.rotate[0][0], l.rotate[0][1], l.rotate[0][2]}), along({l.rotate[1][0], l.rotate[1][1], l.rotate[1][2]}), along({l.rotate[2][0], l.rotate[2][1], l.rotate[2][2]})};
+            const bool start = !in && n->name == from;
+            if (start) at.clear(), in = true;
+            at.push_back(place);
+            const bool before = in;
+            for (auto& c : n->children) if (c && !(done && !before)) gather(c.get(), place, mine, scale*l.scale, from);
+            if (start) done = true;
+        }
+        bool done{};
+        explicit Bones(RE::NiAVObject* body, bool copied = false) {
+            static const RE::BSFixedString name{"COM"};
+            auto* start = body->GetObjectByName(name);
+            if (copied) gather(body, {}, {Vec{1, 0, 0}, Vec{0, 1, 0}, Vec{0, 0, 1}}, 1, name);
+            else gather(start ? start : body);
+            if (at.empty()) at.push_back({body->world.translate.x, body->world.translate.y, body->world.translate.z});
+            for (const auto& p : at) middle = middle + p*(1.f/at.size());
+            float m[3][3]{};
+            for (const auto& p : at) {
+                const Vec   d = p - middle;
+                const float v[]{d.x, d.y, d.z};
+                for (int i = 0; i < 3; ++i) for (int k = 0; k < 3; ++k) m[i][k] += v[i]*v[k];
+            }
+            // With the sum of the diagonal in front, the smallest axis becomes the one that grows fastest.
+            const float all = m[0][0] + m[1][1] + m[2][2] + .001f;
+            thin = {.13f, .17f, 1};
+            for (int i = 0; i < 40; ++i)
+                thin = unit({all*thin.x - Vec{m[0][0], m[0][1], m[0][2]}.dot(thin), all*thin.y - Vec{m[1][0], m[1][1], m[1][2]}.dot(thin), all*thin.z - Vec{m[2][0], m[2][1], m[2][2]}.dot(thin)});
+        }
+        Vec nearest(Vec to) const {
+            return *std::ranges::min_element(at, {}, [&](const Vec& p) { return (p - to).len(); });
+        }
+    };
     // A copy of the thing as it lies there, turned with the ball from now on and sunk in a little.
     bool stick(RE::NiNode* ball, RE::NiAVObject* shape) {
-        auto* copy = static_cast<RE::NiAVObject*>(shape->Clone());
+        auto* copy = copyOf(shape);
         if (!copy) return false;
         const auto& b = ball->world;
         const auto& s = shape->world;
@@ -241,9 +396,96 @@ struct Collector {
         add(ball, copy, side, shape->worldBound.fRadius/b.scale);
         return true;
     }
+    // Bodies stick to the ball with arms and legs spread, as stiff as in the game this is a bow to. The pose is the one the skeleton
+    // of their race was made in.
+    static void stretch(RE::NiAVObject* body, RE::NiAVObject* skeleton) {
+        auto* n = skeleton->IsNode();
+        if (!n) return;
+        for (auto& bone : n->children) {
+            if (!bone || !bone->IsNode()) continue;
+            if (auto* own = bone->name.empty() ? nullptr : body->GetObjectByName(bone->name)) own->local = bone->local;
+            stretch(body, bone.get());
+        }
+    }
+    // Most bodies keep their bones in one long row, and only the bones something hangs on are nodes as well.
+    static RE::BSFlattenedBoneTree* row(RE::NiAVObject* o) {
+        if (!o) return nullptr;
+        if (const auto* t = o->GetRTTI(); t && std::string_view{t->GetName()} == "BSFlattenedBoneTree") return static_cast<RE::BSFlattenedBoneTree*>(o);
+        if (auto* n = o->IsNode()) for (auto& c : n->children) if (auto* found = row(c.get())) return found;
+        return nullptr;
+    }
+    bool carry(RE::NiNode* ball, RE::Actor* who, RE::NiAVObject* shape, const Vec* place) {
+        auto* copy = copyOf(shape);
+        if (!copy) return false;
+        freeze(shape, copy);
+        if (auto* race = who->race) {
+            const auto* npc = who->GetNPC();
+            const bool  she = npc && npc->actorData.actorBaseFlags.all(RE::ACTOR_BASE_DATA::Flag::kFemale);
+            const char* path = race->skeletonModel[she].GetModel();
+            if (!path || !*path) path = race->skeletonModel[0].GetModel();
+            RE::NiPointer<RE::NiNode>      skeleton;
+            RE::BSModelDB::DBTraits::ArgsType how{};
+            how.prepareAfterLoad = true;
+            if (path && *path && RE::BSModelDB::Demand(path, &skeleton, how) == RE::BSResource::ErrorCode::kNone && skeleton) {
+                stretch(copy, skeleton.get());
+                if (auto* all = row(copy); all && all->bone)
+                    for (int i = 0; i < all->boneCount; ++i)
+                        if (auto& o = all->bone[i]; !o.name.empty())
+                            if (const auto* made = skeleton->GetObjectByName(o.name)) o.local = made->local;
+            }
+        }
+        const auto&  b = ball->world;
+        const float  scale = shape->world.scale/b.scale;
+        for (int i = 0; i < 3; ++i) copy->local.rotate[i] = {i == 0 ? 1.f : 0.f, i == 1 ? 1.f : 0.f, i == 2 ? 1.f : 0.f, 0};
+        copy->local.translate = {0, 0, 0};
+        copy->local.scale = scale;
+        const Bones stiff{copy, true}, lying{shape};
+        const Vec   out = lying.middle - Vec{b.translate.x, b.translate.y, b.translate.z};
+        const Vec   side = place ? *place : unit(Vec{out.dot({b.rotate[0][0], b.rotate[0][1], b.rotate[0][2]}), out.dot({b.rotate[1][0], b.rotate[1][1], b.rotate[1][2]}), out.dot({b.rotate[2][0], b.rotate[2][1], b.rotate[2][2]})});
+        const int   n = static_cast<int>(carried.size());
+        const Quat  q = Quat::turn(side, n*2.4f)*between(stiff.thin*(n%3 == 2 ? -1.f : 1.f), side);      // some lie on their faces
+        const Vec   row[]{q.apply({1, 0, 0}), q.apply({0, 1, 0}), q.apply({0, 0, 1})};
+        for (int r = 0; r < 3; ++r) copy->local.rotate[r] = {row[r].x, row[r].y, row[r].z, 0};
+        const Vec at = side*(Layer::radius + layer.height(side) + 2) - q.apply(stiff.middle);
+        copy->local.translate = {at.x, at.y, at.z};
+        const float size = shape->worldBound.fRadius/b.scale*.35f;                 // long and flat
+        add(ball, copy, side, size);
+        const auto home = who->GetPosition();
+        carried[who->GetFormID()] = {pieces.back(), side, size, lying.middle - Vec{home.x, home.y, home.z}};
+        return true;
+    }
+    void fetch(RE::NiNode* ball, float dt) {
+        if (fetching.empty()) return;
+        const auto id = fetching.front();
+        auto* who = RE::TESForm::GetFormByID<RE::Actor>(id);
+        auto* shape = who ? who->Get3D() : nullptr;
+        if (fetched < 0) fetched = who && callScript("Fetch", static_cast<std::int32_t>(id)) ? 0 : 99;
+        else fetched += dt;
+        if (shape && fetched < 90) {
+            if (fetched < 50) fetched = 50;                  // seen for the first time, the bones are not in place yet
+            if (fetched < 50.2f) return;
+            const Vec out = spread(placed++);
+            carry(ball, who, shape, &out);
+        } else if (fetched < 8) return;
+        fetching.pop_front();
+        fetched = -1;
+    }
+    // They come down where the ball is, one after the other. Goes on with the ball put away.
+    void pour(float dt) {
+        if (falling.empty() || (pouring += dt) < .25f) return;
+        pouring = 0;
+        const auto [id, to] = falling.front();
+        falling.pop_front();
+        callScript("Put", static_cast<std::int32_t>(id), to.x, to.y, to.z);
+    }
     // The picture is not saved. After loading, the ball is covered again from what lies in the hold.
-    void plan() {
+    void plan(RE::NiNode* ball) {
         clearPieces();
+        for (const auto id : load()) {
+            const auto known = carried.find(id);
+            if (known == carried.end()) fetching.push_back(id);
+            else ball->AttachChild(known->second.copy.get(), true), pieces.push_back(known->second.copy), layer.add(known->second.side, known->second.size);
+        }
         auto* list = hold ? hold->inventoryList : nullptr;
         if (!list) return;
         const RE::BSAutoReadLock lock{list->rwLock};
@@ -262,7 +504,7 @@ struct Collector {
             how.prepareAfterLoad = how.performProcess = how.loadTextures = how.createFadeNode = true;
             if (RE::BSModelDB::Demand(path.c_str(), &source.node, how) != RE::BSResource::ErrorCode::kNone) source.node = nullptr;
         }
-        auto* copy = source.node ? static_cast<RE::NiAVObject*>(source.node->Clone()) : nullptr;
+        auto* copy = source.node ? copyOf(source.node.get()) : nullptr;
         if (!copy) return;
         if (!source.size) {
             RE::NiUpdateData data{};
@@ -287,6 +529,7 @@ struct Collector {
             if ((d.age += dt) < 2) return false;
             if (d.piece && d.piece->parent) d.piece->parent->DetachChild(d.piece.get());
             std::erase(pieces, d.piece);
+            carried.erase(d.id);
             ++kept;
             return true;
         });
@@ -304,7 +547,7 @@ struct Collector {
     void update(const Follower& ball, RE::NiNode* node, RE::PlayerCharacter* p, const std::function<bool(Vec, Vec)>& free, bool menu, float dt) {
         if (!hold) return;
         if (!dressed) {
-            plan();
+            plan(node);
             dressed = true;
         }
         // A full ball takes some moments to cover after a load. No frame gets more than two milliseconds of it.
@@ -313,6 +556,7 @@ struct Collector {
         if (menu) return;
         settle(dt);
         unpack(p, dt);
+        fetch(node, dt);
         if (choosing || box.id) return;
         sound += dt, scan += dt;
         for (auto& [id, age] : asked) age += dt;
@@ -321,14 +565,34 @@ struct Collector {
             near.clear();
             std::erase_if(asked, [](const auto& a) { return a.second > 3 && !RE::TESForm::GetFormByID(a.first); });
             std::fill(std::begin(refused), std::end(refused), 0);
+            std::erase_if(dropped, [&](auto& d) {
+                auto* r = RE::TESForm::GetFormByID<RE::TESObjectREFR>(d.first);
+                if (!r) return true;
+                if ((d.second += .1f) < 15) return false;      // it may still be on its way
+                const auto at = r->GetPosition();
+                return r->Get3D() && (Vec{at.x, at.y, at.z} - ball.centre).len() > 400;
+            });
             RE::TES::GetSingleton()->ForEachReferenceInRange(RE::NiPoint3{ball.centre.x, ball.centre.y, ball.centre.z}, 260, [&](RE::TESObjectREFR* r) {
+                if (!arrived && r->As<RE::Actor>() && r->IsDead(false)) dropped[r->GetFormID()] = 15;
                 if (!asked.contains(r->GetFormID())) {
                     const auto why = judge(r);
+#ifdef SRC_DIAGNOSTICS
+                    if (auto* a = r->As<RE::Actor>(); a && !a->IsPlayerRef() && r->Get3D()) {
+                        static std::unordered_map<std::uint32_t, int> told;
+                        if (auto [it, fresh] = told.try_emplace(r->GetFormID(), -1); it->second != why) {
+                            it->second = why;
+                            const auto* npc = a->GetNPC();
+                            REX::INFO("body {:08X}, verdict {}, dead {}, essential {}, unique {}, turret {}, radius {:.0f}", r->GetFormID(), static_cast<int>(why), a->IsDead(false), npc && npc->IsEssential(), npc && npc->IsUnique(),
+                                turret && a->HasKeyword(turret), r->Get3D()->worldBound.fRadius);
+                        }
+                    }
+#endif
                     ++refused[why];
                     if (why == kTaken) near.emplace_back(r);
                 }
                 return RE::BSContainer::ForEachResult::kContinue;
             });
+            arrived = true;
         }
         int now = 0;
         for (auto& r : near) {
@@ -337,6 +601,25 @@ struct Collector {
             if (!shape || r->IsDisabled() || r->IsDeleted() || asked.contains(r->GetFormID())) continue;
             const auto& c = shape->worldBound.center;
             const float size = shape->worldBound.fRadius;
+            if (auto* who = r->As<RE::Actor>()) {
+                if (!ball.touches({c.x, c.y, c.z}, size + 20)) continue;
+                const Vec at = Bones{shape}.nearest(ball.centre);
+                if (!ball.touches(at, 10)) continue;
+                const Vec way = at + Z*10 - ball.centre;
+                if (!free(ball.centre, ball.centre + way*.85f)) {
+                    ++refused[kWall];
+                    continue;
+                }
+                if (judge(who) != kTaken || !callScript("Carry", static_cast<std::int32_t>(who->GetFormID()))) continue;
+                last = who->GetFormID();
+                asked[last] = 0;
+                if (carry(node, who, shape, nullptr)) doubts.push_back({last, pieces.back(), 0});
+                if (sound > .07f) {
+                    p->PlayPickUpSound(hold->GetObjectReference(), true, false);
+                    sound = 0;
+                }
+                break;                                       // no more than one in a frame
+            }
             if (!ball.touches({c.x, c.y, c.z}, size*.5f)) continue;
             if (r->GetObjectReference()->GetFormType() == RE::ENUM_FORM_ID::kCONT) {
                 // The ray would end on the box itself, so it goes to the side that looks at the ball.
@@ -379,13 +662,18 @@ struct Collector {
     // What the Star Keeper pays for everything in the hold, like any trader. Caps are counted whole. A gun is worth what it is
     // worth with the parts that are on it.
     std::pair<int, int> worth() const {
-        auto* list = hold ? hold->inventoryList : nullptr;
-        if (!list) return {};
-        const RE::BSAutoReadLock lock{list->rwLock};
-        int things = 0, caps = 0;
+        int   things = 0, caps = 0, ignored = 0;
         float value = 0;
+        count(hold, things, caps, value);
+        for (const auto id : load()) count(RE::TESForm::GetFormByID<RE::TESObjectREFR>(id), ignored, caps, value);      // what the dead carry
+        return {things, caps + static_cast<int>(price(value, trader))};
+    }
+    static void count(RE::TESObjectREFR* in, int& things, int& caps, float& value) {
+        auto* list = in ? in->inventoryList : nullptr;
+        if (!list) return;
+        const RE::BSAutoReadLock lock{list->rwLock};
         for (auto& item : list->data) {
-            if (!item.object) continue;
+            if (!item.object || !item.object->GetPlayable(nullptr)) continue;
             things += static_cast<int>(item.GetCount());
             if (item.object->GetFormID() == 0xF) {
                 caps += static_cast<int>(item.GetCount());
@@ -397,20 +685,31 @@ struct Collector {
                 value += static_cast<float>(std::max(0, one))*static_cast<float>(s->GetCount());
             }
         }
-        return {things, caps + static_cast<int>(price(value, trader))};
     }
     void open() {
         if (hold && !choosing) choosing = true, asking = 0;
     }
     // Nothing is picked up between the key and the answer, so what was counted is what is launched.
     // Returns true when the ball goes up.
-    bool answer(float dt) {
+    bool answer(const Follower& ball, float dt) {
         const float said = reply ? reply->value : 0;
         if (said) reply->value = 0;
         if (said == 4) {                    // a box is empty
             box.done = true;
             return false;
         }
+        if (said == 1 || said == 2)
+            for (int i = 0; const auto id : load()) {
+                if (said == 2) {
+                    const auto  known = carried.find(id);
+                    const float turn = 2.4f*i++;
+                    const Vec   to{ball.centre.x + 18*std::cos(turn), ball.centre.y + 18*std::sin(turn), ball.feet.z + 55};
+                    falling.push_back({id, known == carried.end() ? to : to - known->second.off});
+                }
+                dropped[id] = 0;
+                asked.erase(id);
+                carried.erase(id);
+            }
         if (said == 1) {
             choosing = false;
             return true;
@@ -418,7 +717,7 @@ struct Collector {
         if (said) choosing = false, dressed = said == 3;
         if (choosing && asking >= 0 && (asking += dt) > .15f && doubts.empty() && !box.id) {
             const auto [things, caps] = worth();
-            choosing = callScript("Ask", things, caps);
+            choosing = callScript("Ask", things, static_cast<int>(load().size()), caps);
             asking = -1;
         }
         return false;

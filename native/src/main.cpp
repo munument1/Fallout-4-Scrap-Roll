@@ -271,7 +271,7 @@ void frame() {
 #endif
     const bool world = !loading && cell && body && ui && !ui->GetMenuOpen("LoadingMenu") && !ui->GetMenuOpen("MainMenu") && !p->IsDead(false);
     const bool on = world && equipped(p), menu = ui && ui->GameIsPaused();
-    if (world && !menu) hat(on, dt);
+    if (world && !menu) hat(on, dt), collector.pour(dt);
     if (world && !menu) scene.comeDown(p, dt);
     if (!on || seated != RE::SIT_SLEEP_STATE::kNormal || !show()) {
         if (ball.live || (node && node->parent)) hide();
@@ -281,9 +281,14 @@ void frame() {
     const bool eyes = camera && camera->QCameraEquals(RE::CameraState::kFirstPerson);
     const float yaw = p->data.angle.z;
     const Ground ground{cell};
-    ball.update(ground, vec(p->GetPosition()), yaw, eyes ? first : third, dt);
+    // Bodies lie thicker on the ball than things, so it is held a little further away.
+    static float room = 0;
+    room += ((collector.carried.empty() ? 0.f : 14.f) - room)*std::min(1.f, dt*3);
+    auto place = eyes ? first : third;
+    place.ahead += room;
+    ball.update(ground, vec(p->GetPosition()), yaw, place, dt);
     tapped(menu || ui->GetMenuOpen("Console"), dt);
-    if (!menu && collector.answer(dt)) {
+    if (!menu && collector.answer(ball, dt)) {
         flight = 0, launched = ball.centre;
         skip = false;
         if (scene.asked()) {
@@ -583,11 +588,12 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
         answer += "]";
         if (in.find("\"dress\"") != std::string::npos) collector.dressed = false;
         if (const auto at = in.find("\"skin\":"); at != std::string::npos) forced = std::atoi(in.c_str() + at + 7);
+        answer += std::format(",\"bodies\":[{},{},{},{}]", collector.load().size(), collector.carried.size(), collector.dropped.size(), collector.fetching.size());
         answer += std::format(",\"layer\":{:.1f}", collector.layer.mean());
         answer += std::format(",\"skin\":{},\"worth\":{},\"flight\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
             worn ? static_cast<int>(worn - skins) + 1 : 0, collector.worth().second, flight, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
             arms.hands.phase, dressedAs);
-        for (int i = 0; i < 10; ++i) answer += std::format("{}{}", i ? "," : "", collector.refused[i]);
+        for (int i = 0; i < 11; ++i) answer += std::format("{}{}", i ? "," : "", collector.refused[i]);
         answer += "]";
         if (in.find("read") != std::string::npos) {
             answer += ",\"samples\":[";
