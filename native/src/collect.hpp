@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What the ball picks up. This file decides and shows, the script SRCCollector moves the thing itself into the hold,
+// a container of our own that the game saves. So nothing that was collected depends on this plugin.
+#pragma once
+#include "follow.hpp"
+#include <deque>
+#include <functional>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace src {
+constexpr auto script = "SRCCollector";
+
+template <class... Args> bool callScript(const char* function, Args... args) {
+    auto* game = RE::GameVM::GetSingleton();
+    auto  vm = game ? game->GetVM() : nullptr;
+    return vm && vm->DispatchStaticCall(script, function, RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor>{}, args...);
+}
+
+struct Collector {
+    using Ref = RE::NiPointer<RE::TESObjectREFR>;
+    static constexpr std::size_t shown = 60;        // things seen on the ball, the oldest go first
+    static constexpr int perFrame = 4;
+
+    RE::TESObjectREFR* hold{};
+    RE::TESGlobal*     reply{};
+    RE::BGSKeyword    *settlement{}, *workshopItem{};
+    std::unordered_set<std::uint32_t>        listed;        // base game things on our own lists
+    std::unordered_set<std::uint32_t>        boxes;         // kinds of containers with loot
+    std::vector<Ref>                         near;
+    std::unordered_map<std::uint32_t, float> asked;         // given to the script, seconds ago
+    std::deque<RE::NiPointer<RE::NiAVObject>> pieces;
+    std::deque<std::string>                  waiting;       // models still to be put on the ball after loading
+    float scan{}, sound{}, asking{-1};
+    bool  dressed{}, choosing{};           // the question is open, nothing is picked up
+    struct Doubt { std::uint32_t id; RE::NiPointer<RE::NiAVObject> piece; float age; };
+    std::vector<Doubt> doubts;                              // shown on the ball, not yet known to be in the hold
+    // A box stays where it is, only what lies in it comes to the ball. One at a time, and nothing else meanwhile, so that what is
+    // new in the hold came out of it.
+    struct {
+        std::uint32_t id{};
+        float age{};
+        bool  done{};
+        std::unordered_map<RE::TESBoundObject*, std::uint32_t> before;
+    } box;
+    int   placed{}, emptied{};
+    int   taken{}, kept{}, refused[10]{};                            // why things near the ball were left alone, for the tests
+    std::uint32_t last{};
+
+    void ready(RE::TESDataHandler* data, const char* plugin) {
+        hold = nullptr;
+        if (auto* f = data->LookupForm(0x815, plugin); f && f->IsReference()) hold = static_cast<RE::TESObjectREFR*>(f);
+        reply = nullptr;
+        if (auto* f = data->LookupForm(0x817, plugin); f) reply = f->As<RE::TESGlobal>();
+        settlement = RE::TESForm::GetFormByID<RE::BGSKeyword>(0x83C9A);
+        workshopItem = RE::TESForm::GetFormByID<RE::BGSKeyword>(0x54BA6);
+        listed.clear();
+        for (const auto id : {0x840u, 0x841u})
+            if (auto* f = data->LookupForm(id, plugin); f)
+                if (auto* l = f->As<RE::BGSListForm>())
+                    for (auto* e : l->arrayOfForms) if (e) listed.insert(e->GetFormID());
+        boxes.clear();
+        if (auto* f = data->LookupForm(0x842, plugin); f)
+            if (auto* l = f->As<RE::BGSListForm>())
+                for (auto* e : l->arrayOfForms) if (e) boxes.insert(e->GetFormID());
+    }
+    void clearPieces() {
+        for (auto& p : pieces) if (p && p->parent) p->parent->DetachChild(p.get());
+        pieces.clear();
+        waiting.clear();
+    }
+    void reset() {          // another game was loaded
+        clearPieces();
+        near.clear();
+        asked.clear();
+        doubts.clear();
+        box = {};
+        dressed = choosing = false;
+        asking = -1;
+        scan = sound = 0;
+    }
+
+    enum Why { kTaken, kGone, kKind, kUnlisted, kQuest, kOwned, kSettlement, kWall, kLocked, kStorage };
+    // Anything not plainly allowed stays where it is.
+    Why judge(RE::TESObjectREFR* r) {
+        if (!r || r->IsDeleted() || r->IsDisabled() || !r->Get3D()) return kGone;
+        auto* base = r->GetObjectReference();
+        if (!base || !base->GetPlayable(nullptr)) return kKind;
+        using T = RE::ENUM_FORM_ID;
+        const auto type = base->GetFormType();
+        if (type == T::kCONT) return judgeBox(r, base);
+        if (type != T::kMISC && type != T::kALCH && type != T::kINGR && type != T::kAMMO && type != T::kWEAP && type != T::kARMO) return kKind;
+        // The lists cover the base game and its DLC. Things of other mods go by their kind, loose ones only if they are scrap.
+        const auto id = base->GetFormID();
+        if ((id >> 24) < 7) {
+            if (!listed.contains(id)) return kUnlisted;
+        } else if (type == T::kMISC) {
+            auto* m = base->As<RE::TESObjectMISC>();
+            if (!m || !m->componentData || m->componentData->empty()) return kUnlisted;
+        }
+        if (auto* x = r->extraList.get(); x && (x->HasType(RE::EXTRA_DATA_TYPE::kAliasInstanceArray) || x->HasType(RE::EXTRA_DATA_TYPE::kFromAlias)))
+            return kQuest;
+        if (r->IsCrimeToActivate()) return kOwned;
+        // Somebody's own, even where taking it would not count as stealing. Loot in a place that merely belongs to raiders is free.
+        if (auto* x = r->extraList.get(); x && x->HasType(RE::EXTRA_DATA_TYPE::kOwnership)) {
+            const auto* owner = r->GetOwner();
+            if (owner && owner->GetFormID() != 0x7 && owner->GetFormID() != 0x1C21C) return kOwned;       // the player, the player's faction
+        }
+        if (workshopItem && r->GetLinkedRef(workshopItem)) return kSettlement;
+        // In a settlement, things made while playing are what the player built or laid down there.
+        if ((r->GetFormID() >> 24) == 0xFF) {
+            auto* place = r->GetCurrentLocation();
+            if (place && settlement && place->HasKeyword(settlement)) return kSettlement;
+        }
+        return kTaken;
+    }
+
+    static bool quest(const RE::ExtraDataList* x) {
+        return x && (x->HasType(RE::EXTRA_DATA_TYPE::kAliasInstanceArray) || x->HasType(RE::EXTRA_DATA_TYPE::kFromAlias));
+    }
+    // Only boxes the game fills again. What does not fill again is where players put their own things.
+    Why judgeBox(RE::TESObjectREFR* r, RE::TESBoundObject* base) {
+        const auto id = base->GetFormID();
+        if (!boxes.contains(id)) return kUnlisted;
+        const bool gore = id >= 0x245AA5 && id <= 0x245AA8;             // the meat bags of the super mutants
+        if (!gore && !(static_cast<int>(base->As<RE::TESObjectCONT>()->data.contFlags) & 2)) return kStorage;
+        if (const auto* lock = r->GetLock(); lock && (static_cast<int>(lock->flags) & 1)) return kLocked;
+        if (quest(r->extraList.get())) return kQuest;
+        if (auto* list = r->inventoryList) {
+            const RE::BSAutoReadLock lock{list->rwLock};
+            for (auto& item : list->data)
+                for (auto* s = item.stackData.get(); s; s = s->nextStack.get())
+                    if (quest(s->extra.get())) return kQuest;
+        }
+        const auto* owner = r->GetOwner();
+        if (r->IsCrimeToActivate() || (owner && owner->GetFormID() != 0x7 && owner->GetFormID() != 0x1C21C)) return kOwned;
+        auto* place = r->GetCurrentLocation();
+        if ((workshopItem && r->GetLinkedRef(workshopItem)) || (place && settlement && place->HasKeyword(settlement))) return kSettlement;
+        return kTaken;
+    }
+    std::unordered_map<RE::TESBoundObject*, std::uint32_t> contents() const {
+        std::unordered_map<RE::TESBoundObject*, std::uint32_t> all;
+        if (auto* list = hold ? hold->inventoryList : nullptr) {
+            const RE::BSAutoReadLock lock{list->rwLock};
+            for (auto& item : list->data) all[item.object] += item.GetCount();
+        }
+        return all;
+    }
+    static const char* model(RE::TESBoundObject* thing) {
+        const auto* m = RE::fallout_cast<const RE::TESModel*>(thing);
+        const char* path = m ? m->GetModel() : nullptr;
+        return path && *path ? path : nullptr;
+    }
+    void unpack(RE::PlayerCharacter* p, float dt) {
+        if (!box.id || (!box.done && (box.age += dt) < 2)) return;
+        bool any = false;
+        for (const auto& [thing, n] : contents()) {
+            const auto old = box.before.find(thing);
+            const auto more = n - std::min(n, old == box.before.end() ? 0u : old->second);
+            if (!more) continue;
+            if (!any) p->PlayPickUpSound(thing, true, false);
+            any = true;
+            taken += static_cast<int>(more);
+            if (const char* path = model(thing))
+                for (std::uint32_t i = 0; i < std::min(more, 3u); ++i) waiting.emplace_back(path);
+        }
+        emptied += any;
+        box = {};
+    }
+
+    static void strip(RE::NiAVObject* o) {
+        if (!o) return;
+        o->collisionObject = nullptr;
+        o->userData = 0;
+        if (auto* fade = o->IsFadeNode()) {
+            fade->currentFade = fade->currentDecalFade = fade->previousMaxA = 1;
+            fade->flags.flags |= 1ull << 37;
+        }
+        if (auto* n = o->IsNode())
+            for (auto& c : n->children) strip(c.get());
+    }
+    void add(RE::NiNode* ball, RE::NiAVObject* copy) {
+        strip(copy);
+        copy->SetAppCulled(false);
+        ball->AttachChild(copy, true);
+        pieces.emplace_back(copy);
+        while (pieces.size() > shown) {
+            if (auto& p = pieces.front(); p && p->parent) p->parent->DetachChild(p.get());
+            pieces.pop_front();
+        }
+    }
+    // A copy of the thing as it lies there, turned with the ball from now on and sunk in a little.
+    bool stick(RE::NiNode* ball, RE::NiAVObject* shape) {
+        auto* copy = static_cast<RE::NiAVObject*>(shape->Clone());
+        if (!copy) return false;
+        const auto& b = ball->world;
+        const auto& s = shape->world;
+        const Vec   row[]{{b.rotate[0][0], b.rotate[0][1], b.rotate[0][2]}, {b.rotate[1][0], b.rotate[1][1], b.rotate[1][2]},
+                          {b.rotate[2][0], b.rotate[2][1], b.rotate[2][2]}};
+        const Vec middle{shape->worldBound.center.x, shape->worldBound.center.y, shape->worldBound.center.z};
+        const Vec centre{b.translate.x, b.translate.y, b.translate.z}, out = middle - centre;
+        const float far = 64*b.scale + shape->worldBound.fRadius*.1f;
+        const Vec at = Vec{s.translate.x, s.translate.y, s.translate.z} + unit(out)*(far - out.len()) - centre;
+        for (int i = 0; i < 3; ++i) {
+            const Vec axis{s.rotate[i][0], s.rotate[i][1], s.rotate[i][2]};
+            for (int k = 0; k < 3; ++k) copy->local.rotate[i][k] = axis.dot(row[k]);
+        }
+        copy->local.translate = {at.dot(row[0])/b.scale, at.dot(row[1])/b.scale, at.dot(row[2])/b.scale};
+        copy->local.scale = s.scale/b.scale;
+        add(ball, copy);
+        return true;
+    }
+    // The picture is not saved. After loading, the ball is covered again from what lies in the hold.
+    void plan() {
+        clearPieces();
+        auto* list = hold ? hold->inventoryList : nullptr;
+        if (!list) return;
+        const RE::BSAutoReadLock lock{list->rwLock};
+        for (auto& item : list->data) {
+            const char* path = item.object ? model(item.object) : nullptr;
+            for (std::uint32_t i = 0, n = std::min(item.GetCount(), 3u); path && i < n && waiting.size() < shown; ++i) waiting.emplace_back(path);
+        }
+    }
+    void dress(RE::NiNode* ball) {
+        const std::string path = std::move(waiting.front());
+        waiting.pop_front();
+        RE::BSModelDB::DBTraits::ArgsType how{};
+        how.prepareAfterLoad = how.performProcess = how.loadTextures = how.createFadeNode = true;
+        RE::NiPointer<RE::NiNode> source;
+        if (RE::BSModelDB::Demand(path.c_str(), &source, how) != RE::BSResource::ErrorCode::kNone || !source) return;
+        auto* copy = static_cast<RE::NiAVObject*>(source->Clone());
+        if (!copy) return;
+        const int   i = placed++;
+        const float h = 1 - 2*(std::fmod(i*.618034f, 1.f)), a = i*2.399963f, w = std::sqrt(std::max(0.f, 1 - h*h));
+        const Vec   out{w*std::cos(a), w*std::sin(a), h};
+        const Quat  q = between(Z, out)*Quat::turn(Z, a*1.7f);
+        const Vec   row[]{q.apply({1, 0, 0}), q.apply({0, 1, 0}), q.apply({0, 0, 1})};
+        for (int r = 0; r < 3; ++r) copy->local.rotate[r] = {row[r].x, row[r].y, row[r].z, 0};
+        copy->local.translate = {out.x*63, out.y*63, out.z*63};
+        copy->local.scale /= ball->world.scale;      // the ball is scaled, the things on it are not
+        add(ball, copy);
+    }
+    // The script has the last word. What it left lying, a quest item for one, comes off the ball again.
+    void settle(float dt) {
+        std::erase_if(doubts, [&](Doubt& d) {
+            auto* r = RE::TESForm::GetFormByID<RE::TESObjectREFR>(d.id);
+            if (!r || r->IsDeleted() || r->IsDisabled() || !r->Get3D()) return true;
+            if ((d.age += dt) < 2) return false;
+            if (d.piece && d.piece->parent) d.piece->parent->DetachChild(d.piece.get());
+            std::erase(pieces, d.piece);
+            ++kept;
+            return true;
+        });
+    }
+    std::uint32_t count() const {
+        auto* list = hold ? hold->inventoryList : nullptr;
+        if (!list) return 0;
+        const RE::BSAutoReadLock lock{list->rwLock};
+        std::uint32_t n = 0;
+        for (auto& item : list->data) n += item.GetCount();
+        return n;
+    }
+
+    // free(a, b) tells whether nothing solid stands between two points.
+    void update(const Follower& ball, RE::NiNode* node, RE::PlayerCharacter* p, const std::function<bool(Vec, Vec)>& free, bool menu, float dt) {
+        if (!hold) return;
+        if (!dressed) {
+            plan();
+            dressed = true;
+        }
+        if (!waiting.empty()) dress(node);
+        if (menu) return;
+        settle(dt);
+        unpack(p, dt);
+        if (choosing || box.id) return;
+        sound += dt, scan += dt;
+        for (auto& [id, age] : asked) age += dt;
+        if (scan > .1f) {
+            scan = 0;
+            near.clear();
+            std::erase_if(asked, [](const auto& a) { return a.second > 3 && !RE::TESForm::GetFormByID(a.first); });
+            std::fill(std::begin(refused), std::end(refused), 0);
+            RE::TES::GetSingleton()->ForEachReferenceInRange(RE::NiPoint3{ball.centre.x, ball.centre.y, ball.centre.z}, 260, [&](RE::TESObjectREFR* r) {
+                if (!asked.contains(r->GetFormID())) {
+                    const auto why = judge(r);
+                    ++refused[why];
+                    if (why == kTaken) near.emplace_back(r);
+                }
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
+        }
+        int now = 0;
+        for (auto& r : near) {
+            if (now == perFrame) break;
+            auto* shape = r ? r->Get3D() : nullptr;
+            if (!shape || r->IsDisabled() || r->IsDeleted() || asked.contains(r->GetFormID())) continue;
+            const auto& c = shape->worldBound.center;
+            const float size = shape->worldBound.fRadius;
+            if (!ball.touches({c.x, c.y, c.z}, size*.5f)) continue;
+            if (r->GetObjectReference()->GetFormType() == RE::ENUM_FORM_ID::kCONT) {
+                // The ray would end on the box itself, so it goes to the side that looks at the ball.
+                const Vec middle{c.x, c.y, c.z}, way = ball.centre - middle;
+                if (!free(ball.centre, middle + unit(way)*std::min(size, way.len()*.9f))) {
+                    ++refused[kWall];
+                    continue;
+                }
+                if (!doubts.empty()) continue;              // what was just picked up has to arrive in the hold first
+                box = {r->GetFormID(), 0, false, contents()};
+                asked[r->GetFormID()] = 0;
+                if (!callScript("Empty", static_cast<std::int32_t>(r->GetFormID()))) box = {};
+                break;
+            }
+            // Not through a wall. The upper side of the thing counts, since a thing on the floor lies half in it.
+            const Vec top{c.x, c.y, c.z + size*.5f + 4};
+            if (!free(ball.centre, top) && !free(ball.feet + Z*80, top)) {
+                ++refused[kWall];
+                continue;
+            }
+            auto* base = r->GetObjectReference();
+            if (!callScript("Take", static_cast<std::int32_t>(r->GetFormID()))) continue;
+            asked[r->GetFormID()] = 0;
+#ifdef SRC_DIAGNOSTICS
+            const auto* owner = r->GetOwner();
+            auto*       x = r->extraList.get();
+            REX::INFO("taking {:08X}, base {:08X}, owner {:08X}, owner data {}, crime {}, has owner {}", r->GetFormID(), base->GetFormID(), owner ? owner->GetFormID() : 0,
+                x && x->HasType(RE::EXTRA_DATA_TYPE::kOwnership), r->IsCrimeToActivate(), r->GetHasOwner());
+#endif
+            last = r->GetFormID();
+            if (stick(node, shape)) doubts.push_back({r->GetFormID(), pieces.back(), 0});
+            if (sound > .07f) {
+                p->PlayPickUpSound(base, true, false);
+                sound = 0;
+            }
+            ++taken;
+            ++now;
+        }
+    }
+    // What everything in the hold is worth: 1 + root of the value + weight, 20 at the most. Caps do not count.
+    // Ammunition counts as one thing however much there is of it.
+    std::pair<int, int> worth() const {
+        auto* list = hold ? hold->inventoryList : nullptr;
+        if (!list) return {};
+        const RE::BSAutoReadLock lock{list->rwLock};
+        int things = 0, points = 0;
+        for (auto& item : list->data) {
+            if (!item.object) continue;
+            const int n = static_cast<int>(item.GetCount());
+            things += n;
+            if (item.object->GetFormID() == 0xF) continue;
+            const bool  ammo = item.object->GetFormType() == RE::ENUM_FORM_ID::kAMMO;
+            const float many = ammo ? static_cast<float>(n) : 1.f;
+            const float value = RE::TESValueForm::GetFormValue(item.object, nullptr)*many, weight = RE::TESWeightForm::GetFormWeight(item.object, nullptr)*many;
+            points += std::min(20, 1 + static_cast<int>(std::sqrt(std::max(0.f, value))) + static_cast<int>(std::ceil(std::max(0.f, weight) - 1e-3f)))*(ammo ? 1 : n);
+        }
+        return {things, points};
+    }
+    void open() {
+        if (hold && !choosing) choosing = true, asking = 0;
+    }
+    // Nothing is picked up between the key and the answer, so what was counted is what is launched.
+    // Returns true when the ball goes up.
+    bool answer(float dt) {
+        const float said = reply ? reply->value : 0;
+        if (said) reply->value = 0;
+        if (said == 4) {                    // a box is empty
+            box.done = true;
+            return false;
+        }
+        if (said == 1) {
+            choosing = false;
+            return true;
+        }
+        if (said) choosing = false, dressed = said == 3;
+        if (choosing && asking >= 0 && (asking += dt) > .15f && doubts.empty() && !box.id) {
+            const auto [things, points] = worth();
+            choosing = callScript("Ask", things, points);
+            asking = -1;
+        }
+        return false;
+    }
+};
+}

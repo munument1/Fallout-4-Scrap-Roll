@@ -105,6 +105,7 @@ struct Follower {
         const Vec   dir = arm*(1/reach);
 
         // Look along the ground, not level, or the upper steps of a staircase would count as a wall.
+        // Closer than four fifths of the way the ball would swallow the player. It sinks into the wall instead.
         float fit = 1;
         // The feet hang in the air on the way down, so the slope starts from the ground under them.
         const float base = w.floor(feet + Z*step, step + jump).value_or(feet.z);
@@ -112,7 +113,7 @@ struct Follower {
         slope = rise, hit = -1;
         if (auto h = w.wall(feet + Z*radius, (dir + Z*rise)*(1/slant), (reach + radius)*slant)) {
             hit = *h/slant;
-            fit = std::clamp((hit - radius)/reach, .3f, 1.f);
+            fit = std::clamp((hit - radius)/reach, .8f, 1.f);
         }
         open = snap ? fit : open + (fit - open)*ease(dt, fit < open ? 22.f : 8.f);
 

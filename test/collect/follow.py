@@ -19,7 +19,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 STAGE = ROOT / "build/collect"
 RESULTS = STAGE / "follow-results"
-FIELDS = ("dt", "cost", "yaw", "feet", "body", "target", "drawn", "contact", "mark", "eyes", "slope", "hit")
+FIELDS = ("dt", "cost", "yaw", "feet", "body", "target", "drawn", "contact", "mark", "eyes", "slope", "hit", "arms", "palm_left", "palm_right")
 RADIUS = 64.
 
 
@@ -50,11 +50,13 @@ def measure(samples):
         "ball_step_max": round(max(math.dist(a["drawn"], b["drawn"]) for a, b in pairs), 2),
         "frames_player_moved": len(moving),
         "frames_ball_moved_with_player": sum(flat(a["drawn"], b["drawn"]) > .05 for a, b in moving),
-        "update_ms_median_p99_max": [round(x, 2) for x in (statistics.median(gaps), sorted(gaps)[int(len(gaps)*.99)], max(gaps))],
+        "frame_ms_median_p99_max": [round(x, 2) for x in (statistics.median(gaps), sorted(gaps)[int(len(gaps)*.99)], max(gaps))],
         "plugin_ms_median_max": [round(f([r["cost"] for r in rows]), 3) for f in (statistics.median, max)],
         "mark_turn_degrees": round(math.degrees(roll), 1),
         "feet_rise": round(max(r["feet"][2] for r in rows) - min(r["feet"][2] for r in rows), 1),
         "yaw_turned_degrees": round(math.degrees(sum(abs(math.remainder(b["yaw"]-a["yaw"], 2*math.pi)) for a, b in pairs)), 1),
+        "palm_gap_median_max": [round(f([max(r["palm_left"], r["palm_right"]) for r in rows if r["arms"] > .95] or [-1.]), 1)
+                                for f in (statistics.median, max)] if "palm_left" in rows[0] else None,
         "first_mark_offset": [round(v, 1) for v in forward[0]],
     })
     return out
@@ -121,7 +123,7 @@ class Ball:
         (self.out / f"{name}.json").write_text(json.dumps(r), "utf8")
         m = measure(r["samples"])
         self.s.note(name, {k: m.get(k) for k in ("frames", "player_net", "ball_net", "distance_min_median_max",
-                                                 "feet_rise", "yaw_turned_degrees", "height_step_max", "update_ms_median_p99_max")} | {"later": r["laterMoves"], "tasks": r["tasks"]})
+                                                 "feet_rise", "yaw_turned_degrees", "height_step_max", "frame_ms_median_p99_max")} | {"later": r["laterMoves"], "tasks": r["tasks"]})
         if shot:
             self.s.shot(name)
         return r
@@ -296,7 +298,197 @@ def plain(s):
     s.third()
 
 
-PARTS = {"eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+def burst(s, name, count, step=2):
+    """Photographs a few frames apart while the player keeps walking by himself."""
+    for i in range(count):
+        s.ctx.shot(f"{s.prefix}-{name}-{i:02}"); s.wait(step)
+
+
+def hands(s):
+    """Third person. Auto-move keeps the player walking while the pictures are taken from the side."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1")
+    s.c("player.additem 000F6D86 1"); s.c("player.equipitem 000F6D86"); s.wait(40); s.shot("before")
+    b.equip(); s.wait(90)
+    b.state("still")
+    x, y, z = s.pos()
+    s.cam((x-40, y-230, z+110), (x-45, y, z+75)); s.shot("still-side")
+    b.phase("free-camera", lambda: s.wait(60), settle=0)
+    s.cam((x+150, y+40, z+120), (x-45, y, z+75)); s.shot("still-behind"); s.cam((x-60, y-150, z+190), (x-45, y, z+75)); s.shot("still-above")
+    s.third(); s.wait(10)
+    b.phase("hands-right", lambda: s.key("event:StrafeRight", 1600, 0), settle=0)
+    b.phase("hands-left", lambda: s.key("event:StrafeLeft", 1400, 0), settle=0)
+    b.phase("hands-back", lambda: s.key("event:Back", 1000, 0), settle=0)
+    face(s, 270)
+    s.key("event:AutoMove", 90, 20)
+    x, y, z = s.pos()
+    s.cam((x-170, y-300, z+120), (x-170, y, z+70), 1)
+    burst(s, "walk", 4)
+    s.third(); s.key("event:AutoMove", 90, 20)
+    s.c("player.drawweapon"); s.wait(50); s.shot("drawn")
+    b.phase("punch", lambda: s.key("MouseLeft", 120, 0), shot=False, settle=8); s.shot("punching"); s.wait(40); s.shot("punched")
+    b.equip(False); s.wait(90); s.shot("after")
+    s.note("hard hats", s.c("player.getitemcount 000F6D86"))
+    s.note("party hats", s.c(f"player.getitemcount {b.weapon[:-1]}2"))
+
+
+THINGS = {"can": "0x1F90A", "pistol": "0x4822", "ammo": "0x1F276", "stimpak": "0x23736", "cup": "0x211C4"}
+
+
+def loaded(s):
+    time.sleep(3)
+    for i in range(20):
+        if s.call("wait.state", state="ingame", timeoutMs=2000)["reached"]:
+            break
+        if "MessageBoxMenu" in s.call("input.state")["menus"]:
+            s.call("input.button", key="Enter", holdMs=75)
+    else:
+        raise AssertionError("the game did not come back")
+    s.wait(90)
+
+
+def collect(s):
+    """In a settlement, things made while playing stay. Elsewhere they are picked up, put in the hold and kept by a save."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1")
+    b.equip()
+    def put(form, distance, direction=0):
+        r = s.call("world.place", form=form, distance=distance, direction=direction)
+        return r.get("ref", r)["formId"]
+    def gone(ids):
+        out = []
+        for i in ids:
+            try:
+                r = s.call("world.get", ref=i); r = r.get("ref", r); out.append(bool(r["deleted"] or r["disabled"]))
+            except Exception:
+                out.append(True)
+        return out
+    def brief(label):
+        r = b.ask(do="state")
+        s.note(label, {k: r[k] for k in ("taken", "kept", "held_items", "radius", "flight", "choosing", "pieces", "waiting", "near", "refused", "hat", "live")})
+        return r
+    home = [put(THINGS["can"], d) for d in (200, 260)]
+    s.wait(50); s.key("event:Forward", 1300, 20)
+    s.note("settlement, gone", gone(home)); brief("settlement")
+    s.c("coc ConcordMuseum01"); loaded(s)
+    s.third(); s.wait(30); brief("museum")
+    ids = {k: put(f, 150 + 26*i) for i, (k, f) in enumerate(THINGS.items())}
+    s.wait(50); s.shot("collect-before")
+    s.key("event:Forward", 1300, 20)
+    s.wait(60); s.shot("collect-after")
+    x, y, z = s.pos(); a = math.radians(s.call("world.get", ref="0x14")["ref"]["angle"][2])
+    bx, by = x + 88*math.sin(a), y + 88*math.cos(a)
+    for i, (u, v, h) in enumerate(((150, 40, 110), (60, 150, 150), (60, -150, 150))):
+        s.cam((bx + u*math.sin(a) + v*math.cos(a), by + u*math.cos(a) - v*math.sin(a), z + h), (bx, by, z + 64)); s.shot(f"ball-{i}")
+    s.third()
+    s.note("museum, gone", dict(zip(ids, gone(ids.values())))); kept = brief("collected")
+    s.c("save srccollect"); s.wait(60); s.c("load srccollect"); loaded(s); s.wait(90)
+    back = brief("loaded"); s.shot("collect-loaded")
+    s.note("collect", {"kept over a load": kept["held_items"] == back["held_items"] > 0, "covered again": back["pieces"] > 0})
+    counts = lambda: {k: s.c(f"player.getitemcount {f}") for k, f in (THINGS | {"token": b.weapon[:-1] + "4", "cap": "F"}).items()}
+    s.note("before", counts())
+    s.key("R", 90, 60); s.note("menus", s.call("input.state")["menus"]); s.shot("ask")
+    s.key("Down", 90, 15); s.key("Enter", 90, 60); brief("into the inventory"); s.note("after", counts())
+    s.key("R", 90, 90); brief("nothing left"); s.shot("empty")
+
+
+def there(s, i):
+    try:
+        r = s.call("world.get", ref=i); r = r.get("ref", r); return not (r["deleted"] or r["disabled"])
+    except Exception:
+        return False
+
+
+def owned(s):
+    """The ball is put right on top of things that belong to somebody in the base game."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1"); b.equip()
+    for cell, at, ids in (("GoodneighborTheMemoryDen", (1925, -165, 2), ("0x106E6B", "0x106E6A", "0x106E69")),
+                          ("Vault81", (-2665, -2365, -526), ("0x19DAA1", "0x19DAA0", "0x19DA9F"))):
+        s.c(f"coc {cell}"); loaded(s); s.call("camera.set", mode="first"); s.move(at, 0); s.third(); s.wait(90)
+        r = b.ask(do="state", watch=list(ids)); s.shot(cell)
+        s.note(cell, {"left alone": [there(s, i) for i in ids], "taken": r["taken"], "held_items": r["held_items"], "refused as owned": r["refused"][5],
+                      "gaps": r["gaps"], "at": [round(v) for v in s.pos()]})
+
+
+def boxes(s):
+    """Loot leaves a box and the box stays. A locked one and somebody's own are left alone, and so is a key in a box."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1"); b.equip()
+    s.c("coc ConcordMuseum01"); loaded(s); s.third(); s.wait(30)
+    def put(form, distance, direction):
+        r = s.call("world.place", form=form, distance=distance, direction=direction); return r.get("ref", r)["formId"]
+    ids = {"plain": put("0x670B1", 200, 0)}
+    def fill(i): s.c(f"{i[2:]}.additem 1F90A 3"); s.c(f"{i[2:]}.additem 23E372 1")      # three cans and a key
+    fill(ids["plain"])
+    def inside(label, **watch):
+        r = b.ask(do="state", **watch); s.note(label, dict(zip(ids, r["inside"]))); return r
+    s.wait(50); inside("things and lock before", watch=list(ids.values())); s.shot("box-before")
+    s.key("event:Forward", 1100, 20); s.wait(90); s.shot("box-after")
+    r = inside("things and lock after"); s.note("still there", {k: there(s, i) for k, i in ids.items()})
+    s.note("boxes", {k: r[k] for k in ("taken", "held_items", "pieces", "emptied", "refused")} | {"closest": dict(zip(ids, r["gaps"]))})      # below 0 the ball was on it
+    # The locked one: laid down without the ball, which then comes out right on top of it.
+    s.c(f"player.unequipitem {b.weapon}"); s.wait(60)
+    ids = {"locked": put("0x670B1", 110, 0)}; fill(ids["locked"]); s.note("lock", s.c(f"{ids['locked'][2:]}.lock 50")); s.wait(40)
+    inside("locked before", watch=list(ids.values())); b.equip(); s.wait(90); s.shot("locked"); k = inside("locked after")
+    s.note("locked box", {"closest": k["gaps"], "refused as locked": k["refused"][8], "emptied": k["emptied"] - r["emptied"], "still there": there(s, ids["locked"])})
+    s.c("coc GoodneighborHotelRexford"); loaded(s); s.call("camera.set", mode="first"); s.move((2338, -345, -254), 180); s.third(); s.wait(90)
+    q = b.ask(do="state"); s.shot("owned-locker")
+    s.note("owned locker", {"taken": q["taken"] - r["taken"], "emptied": q["emptied"] - r["emptied"], "refused as owned": q["refused"][5], "at": [round(v) for v in s.pos()]})
+
+
+def launch(s):
+    """Everything goes up, caps come back, and a full hundred points is a token."""
+    b = outdoors(s)
+    s.c("coc ConcordMuseum01"); loaded(s); s.third(); s.wait(30)
+    s.c(f"player.additem {b.weapon} 1")
+    hold = b.weapon[:-2] + "15"
+    def put(form, distance):
+        r = s.call("world.place", form=form, distance=distance, direction=0)
+        return r.get("ref", r)["formId"]
+    can = put(THINGS["can"], 230)
+    s.wait(40); b.equip(); s.wait(40)
+    s.key("event:Forward", 1300, 20); s.wait(60)
+    s.note("can still there", there(s, can))
+    for form, n in ((THINGS["can"][2:], 45), ("F", 25)):
+        s.c(f"{hold}.additem {form} {n}")
+    tokens = lambda: [s.c(f"player.getitemcount {f}") for f in (b.weapon[:-1] + "4", "F")]
+    s.note("tokens and caps before", tokens())
+    r = b.ask(do="state"); s.note("in the hold", r["held_items"])
+    s.key("R", 90, 25); s.shot("ask"); s.key("Enter", 90, 1)
+    for i in range(7):
+        s.wait(9); s.ctx.shot(f"{s.prefix}-up-{i}")
+    s.wait(120); s.shot("next-ball")
+    r = b.ask(do="state"); s.note("launched", {k: r[k] for k in ("held_items", "pieces", "choosing", "flight", "radius", "arms", "palms", "busy", "grown", "off")})
+    s.note("tokens and caps after", tokens())
+
+
+def bench(s):
+    """The way a player does it: tokens, the weapons workbench, the list, one size after the other."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1"); s.c(f"player.additem {b.weapon[:-2]}04 12"); b.equip(); s.wait(40)
+    s.c("coc DebugRange"); loaded(s)            # a room of the base game with a workbench at (-752, -144, 0)
+    for i, (x, y, yaw) in enumerate(((-752, -230, 0), (-752, -58, 180), (-838, -144, 90), (-666, -144, 270))):
+        s.call("camera.set", mode="first"); s.move((x, y, 2), yaw); s.c("player.setangle x 25"); s.wait(45); s.shot(f"side-{i}")
+        s.key("E", 90, 150)
+        menus = s.call("input.state")["menus"]; s.note(f"side {i}", menus)
+        if any("Workbench" in m or "Examine" in m for m in menus):
+            break
+    s.shot("bench")
+    for i, key in enumerate(os.environ.get("SRC_KEYS", "").split()):
+        s.key(key, 90, 25); s.shot(f"key-{i}-{key}")
+    for key in ("Tab", "Tab", "Tab", "Enter"):        # out of the list, the slot, the weapon, and yes to leaving
+        s.key(key, 90, 60)
+    s.note("bench left", "ExamineMenu" not in s.call("input.state")["menus"])
+    s.wait(90); s.note("tokens left", s.c(f"player.getitemcount {b.weapon[:-2]}04"))
+    s.move((-752, -900, 2), 180); s.third(); s.wait(90)
+    r = b.ask(do="state"); s.note("size", {k: r[k] for k in ("radius", "palms", "arms", "live", "off")}); s.shot("sized")
+    x, y, z = s.pos(); s.cam((x - 420, y - 90, z + 130), (x, y - 90, z + 90)); s.shot("sized-side"); s.third()
+    b.phase("sized-walk", lambda: s.key("event:Forward", 900, 0), settle=10)
+    s.call("camera.set", mode="first"); s.wait(40); s.shot("sized-eyes")
+
+
+PARTS = {"hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():
@@ -310,6 +502,12 @@ def main():
     from session import Session
     parts = [PARTS[p] for p in sys.argv[2:] or ["walk"]]
     install(L, STAGE / os.environ.get("SRC_STAGE", "FollowMarked"))
+    if os.environ.get("SRC_TRACE"):         # script messages, in Documents/My Games/Fallout4/Logs/Script
+        plain_profile = L.profile
+        def traced(*a, **k):
+            prefs, custom = plain_profile(*a, **k)
+            return prefs, custom + b"[Papyrus]\r\nbEnableLogging=1\r\nbEnableTrace=1\r\nbLoadDebugInformation=1\r\n"
+        L.profile = traced
     started = time.monotonic()
     L.run(lambda ctx: [part(Session(ctx)) for part in parts])
     print("Session", round(time.monotonic()-started), "s", flush=True)

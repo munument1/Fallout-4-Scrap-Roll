@@ -2,6 +2,18 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-01 · The ball collects
+
+- The wand in the hand is gone. In third person the plugin lays both hands on the ball and the party hat is worn with it. The hat worn before comes back.
+- Loose junk, ammunition, aid, food, weapons and armor stick when the ball touches them. No key. A loot box stays where it is and only its contents come to the ball. Left alone: what has an owner, quest things, locked boxes, boxes that do not fill again, and things laid down in a settlement.
+- The things themselves lie in a container of our own, so the game saves them. The plugin shows at most 60 copies and covers the ball again after a load.
+- A tap of the reload key asks: up into the sky for points, 100 make a Star Token, or into the inventory. Caps are always returned.
+- Four ball sizes as weapon mods at the base game's weapons workbench, paid with tokens. Points and prices are proposals.
+- Measured on 1.11.240 only. [Table](docs/FOLLOW.md#줍기와-비우기). **1.10.984 and 1.10.163 are untested.**
+- Lessons: the CELL group has to come last in the plugin or the placed container is an empty object. With a free camera the game undoes the arms but not the fingers, so there the body is left to the game. Recording the game through the test harness crashed it, still pictures do not. The console command `setownership` made no owner, so the owner test uses things that belong to somebody in the base game.
+- The DLL no longer contains folder names of the PC it was built on, and packaging refuses one that does.
+- Next: the launch cutscene with Father as the in-game model in a hat after the King's, bodies, taking the gear of living enemies, settlement cleanup, MCM.
+
 ## 2027-01-01 · The ball follows, moved by an F4SE plugin
 
 - Dropped the planned `SRCFollow.psc`. [native/src](native/src) is an F4SE plugin that shows one ball while weapon 0x801 is equipped and places it every frame. One DLL targets 1.11.240, 1.10.984 and 1.10.163. **1.10.984 and 1.10.163 are untested**, their address tables were not available here.

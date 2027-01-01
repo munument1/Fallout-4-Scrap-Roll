@@ -129,9 +129,9 @@ def probe():
 
 
 def follow(dll, marks):
-    """Gear, ball and plugin for the follow test. Kept apart from the recorded probe."""
+    """The playable package, or the one with a marked ball for the tests. Kept apart from the recorded probe."""
     dependencies()
-    package = follower.build(*gear.make(), dll, marks)
+    package = follower.build(dll, marks)
     esp = package[K.PLUGIN]
     assert esp[:4] == b"TES4" and struct.unpack_from("<I", esp, 8)[0] == 0x200
     folder = "FollowMarked/" if marks else "Follow/"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Motion checks without the game.
 #include "follow.hpp"
+#include "reach.hpp"
 #include <cstdio>
 #include <functional>
 using namespace src;
@@ -111,7 +112,7 @@ int main() {
     {
         Land land; Follower f; land.wallY = 120;
         for (int i = 0; i < 90; ++i) f.update(land, {0, 0, 0}, 0, front, 1/60.f);
-        check("rests against a wall", std::abs(f.centre.y - 56) < 1, f.centre.y);
+        check("drawn in by a wall, not into the player", std::abs(f.centre.y - front.ahead*.8f) < 1, f.centre.y);
         f.update(land, {5000, 0, 0}, 1, front, 1/60.f);
         check("teleport does not roll", f.rolled < 45, f.rolled);
     }
@@ -121,6 +122,46 @@ int main() {
         check("contact with a can it rides over", f.touches({0, 160, -4}, 2.5f), f.gap({0, 160, -4}, 2.5f));
         check("no contact behind", !f.touches({0, -10, 5}, 4), 0);
         check("no contact beside", !f.touches({80, 200, 64}, 4), 0);
+    }
+    {
+        const Vec shoulder{16, 0, 102};
+        float worst = 0, length = 0, sink = 1e6f;
+        for (int i = 0; i < 400; ++i) {
+            Hands h; h.phase = i/400.f; h.moving = 1;
+            const auto g = h.hand(1, {0, 88, 64.5f}, 64, {0, 1, 0});
+            const Vec  wrist = g.palm - g.fingers*5.5f + g.out*2.6f;
+            const Arm  a = bend(shoulder + Vec{0, 6, -1}, wrist, 18, 18.5f, Vec{.75f, -.25f, -.7f});
+            if (g.holds) worst = std::max(worst, (a.wrist - wrist).len());
+            length = std::max({length, std::abs((a.elbow - shoulder - Vec{0, 6, -1}).len() - 18), std::abs((a.wrist - a.elbow).len() - 18.5f)});
+            sink = std::min(sink, (g.palm - Vec{0, 88, 64.5f}).len() - 64);
+        }
+        check("a pushing hand reaches the ball", worst < 1, worst);
+        for (const float r : {44.f, 84.f, 104.f}) {
+            float far = 0, high = 0; Hands b;
+            const Vec c{0, 88 + (r - 64)*(r < 64 ? 1.5f : 1.f), r + .5f};
+            for (int i = 0; i < 400; ++i) {
+                b.roll(3, 1/60.f);
+                const auto g = b.hand(1, c, r, {0, 1, 0});
+                const Vec  wrist = g.palm - g.fingers*5.5f + g.out*2.6f;
+                if (g.holds) far = std::max(far, (bend(shoulder + Vec{0, 6, -1}, wrist, 18, 18.5f, Vec{.75f, -.25f, -.7f}).wrist - wrist).len());
+                high = std::max(high, g.palm.z);
+            }
+            std::printf("    radius %.0f: %.1f short of the ball, palm up to %.0f\n", r, far, high);
+            check("hands stay on a ball of another size", far < 4 && high < 125, far);
+        }
+        check("arm bones keep their length", length < .01f, length);
+        check("palms never inside the ball", sink > -.01f, sink);
+        Hands h; float jump = 0; Vec last = h.hand(-1, {0, 88, 64}, 64, {0, 1, 0}).palm;
+        for (int i = 0; i < 300; ++i) {
+            h.roll(i < 100 ? 1.5f : i < 200 ? 6.2f : 0.f, 1/60.f);
+            const Vec now = h.hand(-1, {0, 88, 64}, 64, {0, 1, 0}).palm;
+            jump = std::max(jump, (now - last).len());
+            last = now;
+        }
+        check("hands move without a jump", jump < 9, jump);
+        check("hands rest when the ball does", h.moving < .02f, h.moving);
+        Hands b; b.roll(0, 1/60.f); const float p0 = b.phase = .5f; b.roll(-5, 1/60.f);
+        check("rolling back turns the motion round", b.phase < p0, b.phase);
     }
     std::printf(failed ? "%d failed\n" : "All motion checks passed.\n", failed);
     return failed != 0;

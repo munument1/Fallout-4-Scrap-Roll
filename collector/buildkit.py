@@ -63,7 +63,17 @@ def message(local,name,body,*choices):
         d+=sub("ITXT",z(c))
     return ('MESG',local,d,0)
 
-def plugin(rows):
+def holding_cell(cell,ref,name,base):
+    """A room nobody can enter with one persistent container in it. Its contents are kept by the game's own saves."""
+    body=fields(EDID=z(name),DATA=P('<H',1),LTMP=u(0x300E2),XCLW=P('<f',0))
+    thing=rec('REFR',SELF+ref,fields(NAME=u(SELF+base),DATA=bytes(24)),0x400)
+    def group(label,kind,data):
+        return P('<4sI4sIII',b'GRUP',24+len(data),label,kind,0,0)+data
+    i=u(SELF+cell)
+    inner=rec('CELL',SELF+cell,body)+group(i,6,group(i,8,thing))
+    return group(u(cell%10),2,group(u(cell//10%10),3,inner)),(cell,ref)
+
+def plugin(rows,cells=()):
     groups=defaultdict(list)
     seen=set()
     for sig,i,data,flags in rows:
@@ -72,10 +82,19 @@ def plugin(rows):
         seen.add(i)
         groups[sig].append(rec(sig,SELF+i,data,flags))
     masterlist=b''.join(fields(MAST=z(m),DATA=bytes(8)) for m in MASTERS)
-    header=fields(HEDR=P('<fII',1.,len(seen)+len(groups),max(seen)+1),
+    rooms=b''
+    for data,ids in cells:
+        if seen&set(ids):
+            raise ValueError(ids)
+        seen|=set(ids)
+        rooms+=data
+    if rooms:
+        groups['CELL']=[rooms]
+    header=fields(HEDR=P('<fII',1.,len(seen)+len(groups)+4*len(cells),max(seen)+1),
                   CNAM=z('Party1Noodle'),SNAM=z('Scrap Roll Collector'))+masterlist
     r=rec("TES4",0,header,0x200)
-    for key in sorted(groups):
+    # Rooms last, as in the base game: a reference read before its base object becomes an empty thing.
+    for key in sorted(groups, key=lambda k: (k == 'CELL', k)):
         body=b''.join(groups[key])
         r+=P("<4sI4sIII",b'GRUP',24+len(body),key.encode(),0,0,0)+body
     return r
@@ -94,8 +113,8 @@ def scripts(source, names, extra=None):
     finally:
         pap.API, pap.S=old_api,old_paths
 
-def package(rows,files):
-    result={PLUGIN:plugin(rows)}
+def package(rows,files,cells=()):
+    result={PLUGIN:plugin(rows,cells)}
     for texture,kind in ((False,'Main'),(True,'Textures')):
         chosen={k:v for k,v in files.items() if k.startswith('Textures/')==texture}
         name=Path(PLUGIN).stem+' - '+kind+'.ba2'

@@ -2,7 +2,7 @@
 
 **Fallout 4 development checkpoint · GPL-3.0-only · No playable release**
 
-This branch is the campaign scavenging prototype. Equip the Scrap Roll weapon and one big orange ball rolls along with the player, moved by an F4SE plugin. [Measured in the game on 1.11.240](docs/FOLLOW.md). **The same DLL targets 1.10.984 and 1.10.163, both untested.** It does not pick anything up yet. The next step is [collecting loose junk and items](docs/COLLECTION.ko.md).
+This branch is the campaign scavenging prototype. Equip the Scrap Roll weapon and one big orange ball rolls along with the player, moved by an F4SE plugin. [Measured in the game on 1.11.240](docs/FOLLOW.md). **The same DLL targets 1.10.984 and 1.10.163, both untested.** Loose junk and items stick to the ball when it touches them, and loot boxes give up their contents while the box stays. A tap of the reload key sends everything into the sky for Star Tokens or into the inventory. Tokens buy four ball sizes at the weapons workbench. The sky cutscene, bodies, settlement cleanup and MCM are still to come.
 
 [다음 작업 지시서 · 복사용](docs/NEXT_TASK.ko.md) · [작업 지침](AGENTS.md) · [한국어 개발 인계](docs/HANDOFF.ko.md) · [Work log](WORKLOG.md) · [Build & verify](docs/BUILD.md) · [Source map](docs/SOURCE.md) · [License](LICENSE.txt)
 

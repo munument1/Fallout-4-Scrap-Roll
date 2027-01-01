@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Scrap Roll Collector: while the Scrap Roll weapon is equipped, one ball rolls along with the player.
+// Scrap Roll Collector: while the Scrap Roll weapon is equipped, one ball rolls along with the player and picks up loose things.
 // The ball is a picture in the scene, not a reference. It has no collision and is never saved. Movement, camera and
 // controls are left alone. Built on CommonLibF4 (GPL-3.0 with its modding exception).
 #include <F4SE/F4SE.h>
 #include <RE/Fallout.h>
-#include "follow.hpp"
 #include <algorithm>
 #include <chrono>
 #include <format>
 #include <string>
 #include <vector>
+#include <spdlog/spdlog.h>
+#include "arms.hpp"
+#include "collect.hpp"
 
 F4SE_PLUGIN_VERSION = []() noexcept {
     F4SE::PluginVersionData v{};
-    v.PluginVersion({0, 1, 0, 0});
+    v.PluginVersion({0, 2, 0, 0});
     v.PluginName("ScrapRollCollector");
     v.AuthorName("Party1Noodle");
     v.UsesAddressLibrary(true);
@@ -23,6 +25,10 @@ F4SE_PLUGIN_VERSION = []() noexcept {
     v.CompatibleVersions({F4SE::RUNTIME_1_10_163, F4SE::RUNTIME_1_10_984, F4SE::RUNTIME_1_11_240});
     return v;
 }();
+
+#ifdef SRC_DIAGNOSTICS
+unsigned long watchFaults(void (*)(const std::string&));
+#endif
 
 namespace {
 using Clock = std::chrono::steady_clock;
@@ -35,12 +41,22 @@ Vec           vec(const RE::NiPoint3& p) { return {p.x, p.y, p.z}; }
 RE::NiPoint3  point(Vec p) { return {p.x, p.y, p.z}; }
 
 // The ball keeps clear of the crosshair in first person, where a ball straight ahead would fill the lower half of the view.
-src::Place third{96, 0}, first{92, -66};
+// Both are for the plain ball and are moved outwards for a bigger one.
+src::Place third{88, 0}, first{92, -66};
+// The keywords that the sizes from the workbench put on the weapon. Same table as in collector/gear.py.
+struct Size { std::uint32_t id; float radius; RE::BGSKeyword* key; } sizes[]{{0x830, 44}, {0x831, 64}, {0x832, 84}, {0x833, 104}};
+float flight{-1}, grown{1};         // seconds since the launch, -1 on the ground; share of its size the next ball has reached
+constexpr float airborne = 1.8f;
+Vec   launched{};
 
 src::Follower             ball{64};
+src::Arms                 arms;
+src::Collector            collector;
 RE::NiPointer<RE::NiNode> node;
 RE::TESForm*              weapon{};
 bool                      loading{true}, missing{};
+int                       dressedAs{-1};   // what the script was last told about the hat, -1 after loading
+float                     since{};         // seconds since the weapon was last seen to change
 Clock::time_point         last{};
 float                     cost{};          // milliseconds spent on the last frame
 
@@ -71,7 +87,14 @@ bool equipped(RE::PlayerCharacter* p) {
     if (!weapon || !process) return false;
     const RE::BSAutoLock lock{process->equippedItemsLock};
     for (auto& e : process->equippedItems)
-        if (e.item.object == weapon) return true;
+        if (e.item.object == weapon) {
+            auto* data = e.item.instanceData.get();
+            auto* words = data ? data->GetKeywordData() : nullptr;
+            ball.radius = 64;
+            for (auto& s : sizes)
+                if (words && s.key && words->HasKeyword(s.key)) ball.radius = s.radius;
+            return true;
+        }
     return false;
 }
 // Entering first person, the game hides the player's body as a whole, and the ball hangs in it. So the parts of the body are
@@ -102,6 +125,9 @@ void hollowOut(RE::NiNode* body) {
 }
 void hide() {
     fill();
+    arms.release();
+    if (flight >= 0) collector.dressed = false;
+    flight = -1, grown = 1;
     if (node && node->parent) node->parent->DetachChild(node.get());
     ball.reset();
 }
@@ -144,13 +170,48 @@ void pose() {
     const auto& up = node->parent->world;
     const Vec   row[]{{up.rotate[0][0], up.rotate[0][1], up.rotate[0][2]}, {up.rotate[1][0], up.rotate[1][1], up.rotate[1][2]},
                       {up.rotate[2][0], up.rotate[2][1], up.rotate[2][2]}};
-    const Vec   way = ball.centre - vec(up.translate);
+    Vec at = ball.centre;
+    if (flight >= 0) at = launched + src::Z*(60*flight + 1500*flight*flight);
+    at.z -= ball.radius*(1 - grown);
+    const Vec   way = at - vec(up.translate);
     for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k) node->local.rotate[i][k] = axis[i].dot(row[k]);
     node->local.translate = {way.dot(row[0]), way.dot(row[1]), way.dot(row[2])};
-    node->local.scale = ball.radius/64;
+    node->local.scale = ball.radius/64*std::max(grown, .02f);
     RE::NiUpdateData data{};
     node->Update(data);
+}
+
+// The weapon is a stand-in without a use for its model. In the hand it would be a second, tiny ball.
+void emptyHand(RE::NiNode* body) {
+    static const RE::BSFixedString name{"WEAPON"};
+    auto* mount = body->GetObjectByName(name);
+    if (auto* n = mount ? mount->IsNode() : nullptr)
+        for (auto& child : n->children)
+            if (child && !child->GetAppCulled()) child->SetAppCulled(true);
+}
+// The hat goes on with the ball and comes off with it. Quick changes back and forth are left out.
+void hat(bool on, float dt) {
+    static bool seen{};
+    since = on == seen ? since + dt : 0;
+    seen = on;
+    if (since < .4f || dressedAs == static_cast<int>(on)) return;
+    if (src::callScript("Wear", on)) dressedAs = on;
+}
+
+// A tap of the reload key. The release does not always come through, so the key is followed while it is down and counts as
+// let go when nothing more is heard of it.
+struct Tap {
+    float held{-1}, silent{};
+} tap;
+void tapped(bool blocked, float dt) {
+    if (tap.held < 0) return;
+    tap.silent += dt;
+    if (blocked) tap.held = -1;
+    else if (tap.silent > .08f) {
+        if (tap.held < .35f && flight < 0) collector.open();
+        tap.held = -1;
+    }
 }
 
 #ifdef SRC_DIAGNOSTICS
@@ -178,18 +239,46 @@ void frame() {
         std::ranges::copy(now2, gate);
     }
 #endif
-    if (loading || !cell || !body || !ui || ui->GetMenuOpen("LoadingMenu") || ui->GetMenuOpen("MainMenu") ||
-        p->IsDead(false) || seated != RE::SIT_SLEEP_STATE::kNormal || !equipped(p) || !show()) {
+    const bool world = !loading && cell && body && ui && !ui->GetMenuOpen("LoadingMenu") && !ui->GetMenuOpen("MainMenu") && !p->IsDead(false);
+    const bool on = world && equipped(p), menu = ui && ui->GameIsPaused();
+    if (world && !menu) hat(on, dt);
+    if (!on || seated != RE::SIT_SLEEP_STATE::kNormal || !show()) {
         if (ball.live || (node && node->parent)) hide();
         return;
     }
     auto*      camera = RE::PlayerCamera::GetSingleton();
     const bool eyes = camera && camera->QCameraEquals(RE::CameraState::kFirstPerson);
     const float yaw = p->data.angle.z;
-    ball.update(Ground{cell}, vec(p->GetPosition()), yaw, eyes ? first : third, dt);
+    const Ground ground{cell};
+    src::Place place = eyes ? first : third;
+    place.ahead += (ball.radius - 64)*(ball.radius < 64 && !eyes ? 1.5f : 1.f);        // a small one has to be nearer for the arms
+    if (place.side) place.side -= ball.radius - 64;
+    ball.update(ground, vec(p->GetPosition()), yaw, place, dt);
+    tapped(menu || ui->GetMenuOpen("Console"), dt);
+    if (!menu && collector.answer(dt)) flight = 0, launched = ball.centre;
+    if (flight >= 0) {
+        if (!menu) flight += dt;
+        ball.spin = (src::Quat::turn(src::right(yaw), -dt*(4 + 9*flight))*ball.spin).unit();
+        if (flight > airborne) {            // the next ball grows out of the ground
+            flight = -1, grown = 0;
+            collector.clearPieces();
+            collector.dressed = false;
+        }
+    } else if (!menu) grown = std::min(1.f, grown + dt*2.5f);
     pose();
-    if (eyes) hollowOut(node->parent);
-    else fill();
+    emptyHand(node->parent);
+    if (eyes) {
+        hollowOut(node->parent);
+        arms.release();
+    } else {
+        fill();
+        const bool busy = flight >= 0 || grown < 1 || p->meleeAttackState || p->wantBlocking || p->staggered || p->inSyncAnim || p->knockState;
+        arms.update(node->parent, ball.centre, ball.centre - ball.before, ball.radius, ball.feet, !busy, !camera || !camera->QCameraEquals(RE::CameraState::k3rdPerson), dt);
+    }
+    if (flight < 0) collector.update(ball, node.get(), p, [&](src::Vec a, src::Vec b) {
+        const auto hit = ground.ray(a, b);
+        return !hit || *hit > .97f;
+    }, menu, dt);
     cost = std::chrono::duration<float, std::milli>(Clock::now() - now).count();
 #ifdef SRC_DIAGNOSTICS
     record(p, yaw, dt);
@@ -218,6 +307,29 @@ void onState(RE::TESCameraState* state, RE::BSTSmartPointer<RE::TESCameraState>&
     // The player has moved by now and the picture has not been drawn, so both are seen at the same moment.
     frame();
 }
+// A tap of the reload key opens the hold. The weapon has nothing to reload.
+struct Keys final : RE::BSInputEventUser {
+    bool ShouldHandleEvent(const RE::InputEvent* e) override {
+        const auto* b = e ? e->As<RE::ButtonEvent>() : nullptr;
+        if (!b) return false;
+        const std::string_view name{b->strUserEvent.c_str()};
+        if (name != "ReadyWeapon" && name != "Reload") return false;
+#ifdef SRC_DIAGNOSTICS
+        REX::INFO("key {} {} {} {:.2f}", name, b->idCode, b->value, b->heldDownSecs);
+#endif
+        if (b->QPressed()) tap.held = b->heldDownSecs;
+        tap.silent = b->QPressed() ? 0.f : 1.f;
+        return false;           // never in the way of what the key does otherwise
+    }
+};
+void listen() {
+    static Keys* keys{};
+    auto* controls = RE::MenuControls::GetSingleton();
+    if (keys || !controls) return;
+    keys = new Keys;
+    controls->RegisterHandler(keys);
+}
+
 void hook() {
     auto* camera = RE::PlayerCamera::GetSingleton();
     if (!camera || !entries.empty()) return;
@@ -240,19 +352,30 @@ void onMessage(F4SE::MessagingInterface::Message* m) {
             REX::WARN("{} is not active, nothing to do", plugin);
             return;
         }
+        collector.ready(data, plugin);
+        for (auto& s : sizes)
+            if (auto* f = data->LookupForm(s.id, plugin); f) s.key = f->As<RE::BGSKeyword>();
         hook();
+        listen();
         loading = false;
+        REX::INFO("hold {}, {} kinds of things listed", collector.hold != nullptr, collector.listed.size());
         REX::INFO("ready, weapon {:08X}", weapon->GetFormID());
         break;
     }
     case M::kPreLoadGame:
         loading = true;
         hide();
+        collector.reset();
         break;
     case M::kNewGame:
     case M::kPostLoadGame:
         hide();
-        if (weapon) hook();
+        collector.reset();
+        dressedAs = -1;
+        if (weapon) {
+            hook();
+            listen();
+        }
         loading = false;
         break;
     default: break;
@@ -264,7 +387,7 @@ struct Sample {
     float dt, cost, yaw;
     Vec   feet, body, target, drawn, contact, mark;
     bool  eyes;
-    float slope, hit;
+    float slope, hit, arms, left, right;
 };
 std::vector<Sample>        samples;
 std::vector<std::uint32_t> watch, touched;
@@ -280,7 +403,8 @@ void record(RE::PlayerCharacter* p, float yaw, float dt) {
     // "drawn" and "mark" come back from the scene, not from the follower's own numbers.
     const Sample s{dt, cost, yaw, vec(p->GetPosition()), vec(p->Get3D(false)->world.translate), ball.target,
                    vec(node->world.translate), ball.centre, mark ? vec(mark->world.translate) : Vec{},
-                   camera && camera->QCameraEquals(RE::CameraState::kFirstPerson), ball.slope, ball.hit};
+                   camera && camera->QCameraEquals(RE::CameraState::kFirstPerson), ball.slope, ball.hit,
+                   arms.weight, arms.side[0].gap, arms.side[1].gap};
     lastBody = s.body;
     if (samples.size() < 20000) samples.push_back(s);
     nearest.resize(watch.size(), 1e6f);
@@ -342,12 +466,32 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
         answer += "],\"gaps\":[";
         for (std::size_t i = 0; i < nearest.size(); ++i) answer += std::format("{}{:.1f}", i ? "," : "", nearest[i]);
         answer += "]";
+        const auto& h = arms.side;
+        if (auto* p = RE::PlayerCharacter::GetSingleton())
+            answer += std::format(",\"busy\":[{},{},{},{},{}],\"grown\":{:.2f},\"off\":{:.1f}", static_cast<int>(p->meleeAttackState), static_cast<int>(p->wantBlocking),
+                static_cast<int>(p->staggered), static_cast<int>(p->inSyncAnim), static_cast<int>(p->knockState), grown, std::hypot(ball.centre.x - ball.feet.x, ball.centre.y - ball.feet.y));
+        answer += std::format(",\"emptied\":{},\"inside\":[", collector.emptied);
+        for (bool comma = false; const auto id : watch) {          // for boxes: how many things lie in them, and whether they are locked
+            auto* r = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
+            int   n = 0;
+            if (r && r->inventoryList)
+                for (auto& item : r->inventoryList->data) n += static_cast<int>(item.GetCount());
+            const auto* lock = r ? r->GetLock() : nullptr;
+            answer += std::format("{}[{},{}]", comma ? "," : "", n, lock && (lock->flags & 1) ? 1 : 0);
+            comma = true;
+        }
+        answer += "]";
+        answer += std::format(",\"radius\":{:.0f},\"flight\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
+            ball.radius, flight, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
+            arms.hands.phase, dressedAs);
+        for (int i = 0; i < 10; ++i) answer += std::format("{}{}", i ? "," : "", collector.refused[i]);
+        answer += "]";
         if (in.find("read") != std::string::npos) {
             answer += ",\"samples\":[";
             bool comma = false;
             for (const auto& s : samples) {
-                answer += std::format("{}[{:.5f},{:.4f},{:.5f},{},{},{},{},{},{},{},{:.3f},{:.1f}]", comma ? "," : "", s.dt, s.cost, s.yaw,
-                    list(s.feet), list(s.body), list(s.target), list(s.drawn), list(s.contact), list(s.mark), s.eyes ? 1 : 0, s.slope, s.hit);
+                answer += std::format("{}[{:.5f},{:.4f},{:.5f},{},{},{},{},{},{},{},{:.3f},{:.1f},{:.2f},{:.2f},{:.2f}]", comma ? "," : "", s.dt, s.cost, s.yaw,
+                    list(s.feet), list(s.body), list(s.target), list(s.drawn), list(s.contact), list(s.mark), s.eyes ? 1 : 0, s.slope, s.hit, s.arms, s.left, s.right);
                 comma = true;
             }
             answer += "]";
@@ -375,7 +519,13 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* f4se) {
     if (!supported(f4se)) return false;
     F4SE::Init(f4se);
 #ifdef SRC_DIAGNOSTICS
-    if (auto* tasks = F4SE::GetTaskInterface(); tasks && tasks->Version() >= 2) tasks->AddTaskPermanent(task);      // not in 0.6.23
+    REX::INFO("main thread {}", watchFaults([](const std::string& line) {
+        REX::ERROR("{}", line);
+        spdlog::default_logger()->flush();
+    }));
+#endif
+#ifdef SRC_DIAGNOSTICS
+    if (auto* tasks = F4SE::GetTaskInterface(); tasks && tasks->Version() >= 2) tasks->AddTaskPermanent(task);
 #endif
     return F4SE::GetMessagingInterface()->RegisterListener(onMessage);
 }

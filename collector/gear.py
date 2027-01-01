@@ -32,6 +32,8 @@ SELF = 0x07000000
 WAND, HAT, ADDON, TOKEN = 0x801, 0x802, 0x803, 0x804
 WAND_PATH = r"ScrapRoll\Collector\Wand.nif"
 TOKEN_PATH = r"ScrapRoll\Collector\StarToken.nif"
+ROLL_PATH = r"ScrapRoll\Collector\Roll.nif"
+HAND_PATH = r"ScrapRoll\Collector\Hand.nif"
 NO_HASHES = P("<5I", 4, 0, 0, 0, 0)
 
 
@@ -90,7 +92,11 @@ def token():
 
 
 def _weapon_model(m):
-    n = nif.Nif(m.compile())
+    return _on_mount(m.compile())
+
+
+def _on_mount(mesh):
+    n = nif.Nif(mesh)
     # Prn is the skeleton mount for drawn weapons. No player transform overrides.
     assert struct.unpack_from("<II", n.b[0]) == (0, 0)
     n.b[0] = P("<III", 0, 1, len(n.b)) + n.b[0][8:]
@@ -136,6 +142,53 @@ def _weapon(m):
     ))
 
 
+def roll():
+    """What the weapon looks like in the Pip-Boy and on the ground: the ball, small. Never seen in the hand."""
+    m = kit.Model("Roll")
+    models.ell(m, "Orange", V(0, 0, 0), 7.45, n=36, h=22)
+    return m
+
+
+def bare_hands(m, hand_path):
+    """The same weapon for two free hands. The plugin lays them on the ball."""
+    b = bytearray(_melee())
+    struct.pack_into("<f", b, 20, 0.)
+    b[36] = 0                       # hand to hand
+    # AnimsUnarmed, WeaponTypeUnarmed, QuickkeyMelee, ObjectTypeWeapon, WeaponTypeHandToHand, CanUnarmedBlockKeyword
+    keywords = (0x2405E, 0x5240E, 0x10C89B, 0xF4AEA, 0x226453, 0x230326, SELF | FITS)
+    changes = {"OBND": P("<6h", *m.bounds()), "MODL": z(ROLL_PATH), "MOD4": z(hand_path),
+               "ETYP": P("<I", 0x4334D), "BAMT": P("<I", 0x774C1), "KSIZ": P("<I", len(keywords)), "KWDA": P(f"<{len(keywords)}I", *keywords),
+               "DESC": z("Equip to roll a ball that picks up loose junk and items. Tap reload to launch what it carries into the sky or to keep it."), "DNAM": bytes(b),
+               "INAM": P("<I", 0x2321A9)}
+    body = [(k, changes.get(k, v)) for k, v in subs(_weapon(m)) if k != "BIDS"]
+    body.insert([k for k, _ in body].index("DESC")+1, ("APPR", P("<I", SELF | SLOT)))
+    return b"".join(sub(k, v) for k, v in body)
+
+
+# Ball sizes, changed at the weapons workbench: form, name, radius in units, Star Tokens.
+# The plugin knows a size by its keyword, form + 0x10, see sizes in native/src/main.cpp.
+SLOT, FITS = 0x82C, 0x82D
+SIZES = ((0x820, "Small", 44, 1), (0x821, "Standard", 64, 0), (0x822, "Large", 84, 3), (0x823, "Giant", 104, 8))
+
+
+def sizes():
+    rows = [("KYWD", SLOT, sub("EDID", z("SRC_ap_BallSize")) + sub("CNAM", P("<I", 0xFFFFFF)) + sub("TNAM", P("<I", 2))
+             + sub("FULL", z("Ball Size")), 0),
+            ("KYWD", FITS, sub("EDID", z("SRC_ma_ScrapRoll")) + sub("CNAM", P("<I", 0xFFFFFF)) + sub("TNAM", P("<I", 5)), 0)]
+    for form, name, radius, price in SIZES:
+        key = SELF | form+0x10
+        # One property: add a keyword to the weapon. Layout as in the base game's knuckle mods.
+        data = P("<II2s4sBBIII", 0, 1, b"\0\0", b"WEAP", 0, 0, SELF | SLOT, 0, 0) + P("<IIIIIf", 4, 2, 0x1F, key, 1, 0.)
+        text = f"The ball is {2*radius/70:.1f} m across."
+        rows += [("KYWD", form+0x10, sub("EDID", z("SRCSize"+name)) + sub("TNAM", P("<I", 0)), 0),
+                 ("OMOD", form, sub("EDID", z("SRC_mod_Size"+name)) + sub("FULL", z(name + " Ball")) + sub("DESC", z(text))
+                  + sub("DATA", data) + sub("MNAM", P("<I", SELF | FITS)), 0),
+                 ("COBJ", form+0x18, sub("EDID", z("SRC_co_Size"+name))
+                  + (sub("FVPA", P("<II", SELF | TOKEN, price)) if price else b"") + sub("DESC", z(""))
+                  + sub("CNAM", P("<I", SELF | form)) + sub("INTV", P("<HH", 1, 0)), 0)]
+    return rows
+
+
 def _token(m):
     return b"".join((
         sub("EDID", z("SRCStarToken")),
@@ -178,6 +231,19 @@ def _art(wanted):
                     files[f"Materials/ScrapRoll/{k}.bgsm"] = kit.bgsm(k)
     assert len(files) == 4 * len(wanted)
     return files
+
+
+def make_rolling(hand_mesh):
+    """Equipment of the rolling ball. make() below stays as it was for the recorded first experiment."""
+    rows, files = make()
+    small, coin, ground = roll(), token(), models.GENERATORS["Helmet"]()
+    rows[0] = ("WEAP", WAND, bare_hands(small, HAND_PATH), 0x40000000)
+    del files["Meshes/" + WAND_PATH.replace("\\", "/")]
+    files["Meshes/" + ROLL_PATH.replace("\\", "/")] = _weapon_model(small)
+    files["Meshes/" + HAND_PATH.replace("\\", "/")] = hand_mesh
+    art = _art(set(small.parts) | set(coin.parts) | set(ground.parts))
+    files = {k: v for k, v in files.items() if not k.startswith(("Textures/", "Materials/"))} | art
+    return rows, files
 
 
 def make():
