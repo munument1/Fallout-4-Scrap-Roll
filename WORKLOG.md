@@ -2,6 +2,17 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-01 · Caps instead of tokens, the workshop, and skins
+
+- Decisions by the user: no Star Tokens, no ball sizes, no buffs. Launching pays in caps what a trader would pay, and charisma counts. Inside the player's own settlement the other choice is the workshop instead of the inventory. Skins are made for caps at the weapons workbench. The choice of skins and their prices are proposals.
+- The price comes from the game's own function (`game+0x6C9020` on 1.11.240, number 2208969, shared with 1.10.984), so perks and the upper limit are in it. The values are added up first and priced once. 1.10.163 gets the base game's sum without perks. Caps on the ball are paid back whole.
+- A workshop counts as the player's when its script says so and he stands in its building area. Caps never go into it.
+- [skins.py](collector/skins.py) lays each motif on the ball by itself, so nothing is stretched towards the poles. A skin taken off comes back as a loose mod, and putting it on again is free. When the look changes, the things on the ball go over to the new one.
+- The brass looked like yellow paint. Metal needs the base game's reflection and a dark ground colour.
+- The workbench never showed our weapon, also not in the version before. Four trial weapons side by side showed why: it shows the first-person model when there is one, and ours was empty. There is none now, and the plugin empties the hand in first person too. A missing preview transform and a record flag were two wrong guesses before that.
+- The token record of the first probe stays in the source for the recorded checkpoint and is not in the package.
+- [Measured](docs/FOLLOW.md#줍기와-비우기) on 1.11.240 only.
+
 ## 2027-01-01 · Nothing is left out on the ball
 
 - Everything collected now stays on the ball, one copy for every thing. Before, the oldest disappeared after 60 and only three of a kind were shown after a load. Ammunition and caps are shown as one for every twelve. User decision: the mod is small in scale now, so nothing needs to be dropped.

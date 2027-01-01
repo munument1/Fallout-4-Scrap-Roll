@@ -66,6 +66,32 @@ Use case: stylized-concept. Asset type: square 1:1 seamless tileable game albedo
 
 Use case: stylized-concept. Asset type: square 1:1 game albedo (diffuse) texture for the round end cap of the same original hat. One centred medallion that fills the square to its edges: concentric shapes alternating between diamonds with rounded corners and circles, in plum purple, coral red, lemon yellow, turquoise and cream, with one ring of small cream dots. The outermost area to the corners is plain plum purple. Exactly symmetric, flat orthographic, perfectly even lighting, no shadows, no shading, no gloss, no lettering, no logos, no characters, no border. These are original patterns. Do not imitate any existing game, character or brand.
 
+## melon_d.png, atomic_d.png, night_d.png
+
+2027-01-01 · GPT ImageGen, called from the Codex CLI. For the ball skins. `collector/skins.py` repeats the two melon stripes four times round the ball and lays the motifs of the other two sheets on it one by one. The normal and the specular map are `green_n` and `green_s` of the party hat. The beach ball is put together from the enamels that are already here, and the brass skin is the Gold tile.
+
+### melon_d.png
+
+Use your built-in image generation tool to make exactly one image, and save it in the current folder as melon_d.png. Do nothing else. Do not draw it with code.
+
+Use case: stylized-concept. Asset type: portrait 2:3 game albedo (diffuse) texture of painted watermelon rind for a big toy ball, seamless from left to right. Exactly two broad, dark bottle-green vertical stripes with jagged, feathery, hand-painted edges on a fresh light apple-green ground with finer pale green veining between them. The stripes run straight from the top edge to the bottom edge, evenly spaced: the first is centred at one quarter of the width, the second at three quarters. The left and right edges are light ground. Enamel sign-painter style, crisp edges, rich clean colours. Flat orthographic artwork, perfectly even lighting, no shadows, no shading, no gloss highlights, no lettering, no logos, no characters, no border, no frame. An original pattern. Do not imitate any existing game, character or brand.
+
+### atomic_d.png
+
+Use your built-in image generation tool to make exactly one image, and save it in the current folder as atomic_d.png. Do nothing else. Do not draw it with code.
+
+Use case: stylized-concept. Asset type: square 1:1 sheet of four motifs for a 1950s atomic-age enamel toy ball. The whole background is one single flat warm cream colour (#F3E6C4) without any texture. An exact 2 x 2 arrangement, one motif centred in each quadrant, each filling about 80 percent of its quadrant and not touching the others or the edges. Upper left: an atomic starburst with long thin tapering rays and small balls at their ends, turquoise and dark brown. Upper right: an atom with three crossing elliptical orbits in coral red and a mustard yellow core. Lower left: a mid-century boomerang-like rounded triangle in mustard yellow with a thin dark brown outline set off to one side. Lower right: a mid-century eight-point diamond starburst in coral red and turquoise. Crisp sign-painter edges. Flat orthographic artwork, perfectly even lighting, no shadows, no shading, no gloss highlights, no lettering, no logos, no characters, no border, no frame. An original pattern. Do not imitate any existing game, character or brand.
+
+### night_d.png
+
+Use your built-in image generation tool to make exactly one image, and save it in the current folder as night_d.png. Do nothing else. Do not draw it with code.
+
+Use case: stylized-concept. Asset type: square 1:1 sheet of four motifs for a night-sky enamel toy ball. The whole background is one single flat deep midnight blue colour (#141B4D) without any texture, without any small stars. An exact 2 x 2 arrangement, one motif centred in each quadrant, each filling about 80 percent of its quadrant and not touching the others or the edges. Upper left: a plump five-point star in warm golden yellow with a thin cream inner line. Upper right: a crescent moon in cream with two or three small round craters in pale gold. Lower left: a planet with one tilted ring, coral red and cream. Lower right: a comet with a round cream head and a short tail of three curved stripes in gold, coral and turquoise. Folk-art sign-painter style, crisp edges. Flat orthographic artwork, perfectly even lighting, no shadows, no shading, no gloss highlights, no lettering, no logos, no characters, no border, no frame. An original pattern. Do not imitate any existing game, character or brand.
+
 ## Textures/ScrapRoll/Sky
 
 Plain colours without any drawing, 16 pixels each, written by `collector/keeper.py`.
+
+## Textures/ScrapRoll/Skin*
+
+Nothing is stored ready-made: the build draws the pictures round the ball from the sources above.

@@ -43,10 +43,14 @@ Vec           vec(const RE::NiPoint3& p) { return {p.x, p.y, p.z}; }
 RE::NiPoint3  point(Vec p) { return {p.x, p.y, p.z}; }
 
 // The ball keeps clear of the crosshair in first person, where a ball straight ahead would fill the lower half of the view.
-// Both are for the plain ball and are moved outwards for a bigger one.
 src::Place third{88, 0}, first{92, -66};
-// The keywords that the sizes from the workbench put on the weapon. Same table as in collector/gear.py.
-struct Size { std::uint32_t id; float radius; RE::BGSKeyword* key; } sizes[]{{0x830, 44}, {0x831, 64}, {0x832, 84}, {0x833, 104}};
+// The keywords that the skins from the workbench put on the weapon. Same table as in collector/gear.py. No keyword is the plain ball.
+struct Skin { std::uint32_t id; const char* model; RE::BGSKeyword* key; } skins[]{{0x831, "ScrapRoll\\Collector\\BallBeach.nif"}, {0x832, "ScrapRoll\\Collector\\BallMelon.nif"},
+    {0x833, "ScrapRoll\\Collector\\BallAtomic.nif"}, {0x834, "ScrapRoll\\Collector\\BallNight.nif"}, {0x835, "ScrapRoll\\Collector\\BallBrass.nif"}};
+const Skin *skin{}, *worn{};        // the one on the weapon, the one that is shown
+#ifdef SRC_DIAGNOSTICS
+int forced{-1};                     // the test shows a skin without going to a workbench
+#endif
 float flight{-1}, grown{1};         // seconds since the launch, -1 on the ground; share of its size the next ball has reached
 constexpr float airborne = 1.8f;
 Vec   launched{};
@@ -94,9 +98,12 @@ bool equipped(RE::PlayerCharacter* p) {
         if (e.item.object == weapon) {
             auto* data = e.item.instanceData.get();
             auto* words = data ? data->GetKeywordData() : nullptr;
-            ball.radius = 64;
-            for (auto& s : sizes)
-                if (words && s.key && words->HasKeyword(s.key)) ball.radius = s.radius;
+            skin = nullptr;
+            for (auto& s : skins)
+                if (words && s.key && words->HasKeyword(s.key)) skin = &s;
+#ifdef SRC_DIAGNOSTICS
+            if (forced >= 0) skin = forced ? &skins[std::min(forced, 5) - 1] : nullptr;
+#endif
             return true;
         }
     return false;
@@ -162,9 +169,17 @@ bool show() {
     auto* body = RE::PlayerCharacter::GetSingleton()->Get3D(false);
     auto* root = body ? body->IsNode() : nullptr;
     if (!root) return false;
+    if (node && skin != worn && flight < 0) {           // another look: what is on the ball goes over to the new one
+        collector.clearPieces();
+        collector.dressed = false;
+        if (node->parent) node->parent->DetachChild(node.get());
+        node = nullptr;
+    }
     if (!node) {
         if (missing) return false;
-        node = load(model);
+        worn = skin;
+        if (skin) node = load(skin->model);
+        if (!node) node = load(model);
         if (!node) {
             missing = true;
             return false;
@@ -192,12 +207,12 @@ void pose() {
     for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k) node->local.rotate[i][k] = axis[i].dot(row[k]);
     node->local.translate = {way.dot(row[0]), way.dot(row[1]), way.dot(row[2])};
-    node->local.scale = aloft ? std::max(.001f, scene.size()) : ball.radius/64*std::max(grown, .02f);
+    node->local.scale = aloft ? std::max(.001f, scene.size()) : std::max(grown, .02f);
     RE::NiUpdateData data{};
     node->Update(data);
 }
 
-// The weapon is a stand-in without a use for its model. In the hand it would be a second, tiny ball.
+// The model of the weapon is for the menus and the ground. In the hand it would be a second, tiny ball.
 void emptyHand(RE::NiNode* body) {
     static const RE::BSFixedString name{"WEAPON"};
     auto* mount = body->GetObjectByName(name);
@@ -266,10 +281,7 @@ void frame() {
     const bool eyes = camera && camera->QCameraEquals(RE::CameraState::kFirstPerson);
     const float yaw = p->data.angle.z;
     const Ground ground{cell};
-    src::Place place = eyes ? first : third;
-    place.ahead += (ball.radius - 64)*(ball.radius < 64 && !eyes ? 1.5f : 1.f);        // a small one has to be nearer for the arms
-    if (place.side) place.side -= ball.radius - 64;
-    ball.update(ground, vec(p->GetPosition()), yaw, place, dt);
+    ball.update(ground, vec(p->GetPosition()), yaw, eyes ? first : third, dt);
     tapped(menu || ui->GetMenuOpen("Console"), dt);
     if (!menu && collector.answer(dt)) {
         flight = 0, launched = ball.centre;
@@ -301,6 +313,7 @@ void frame() {
     } else if (!menu) grown = std::min(1.f, grown + dt*2.5f);
     pose();
     emptyHand(node->parent);
+    if (auto* own = p->Get3D(true); own && own->IsNode()) emptyHand(own->IsNode());
     if (eyes) {
         hollowOut(node->parent);
         arms.release();
@@ -399,7 +412,8 @@ void onMessage(F4SE::MessagingInterface::Message* m) {
         if (auto* f = data->LookupForm(0x854, plugin); f) scene.keeper = f->As<RE::Actor>();
         for (int i = 0; i < 2; ++i)
             if (auto* f = data->LookupForm(0x856 + i, plugin); f) scene.lamp[i] = f->As<RE::TESObjectREFR>();
-        for (auto& s : sizes)
+        collector.trader = scene.keeper;
+        for (auto& s : skins)
             if (auto* f = data->LookupForm(s.id, plugin); f) s.key = f->As<RE::BGSKeyword>();
         hook();
         listen();
@@ -568,9 +582,10 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
         }
         answer += "]";
         if (in.find("\"dress\"") != std::string::npos) collector.dressed = false;
+        if (const auto at = in.find("\"skin\":"); at != std::string::npos) forced = std::atoi(in.c_str() + at + 7);
         answer += std::format(",\"layer\":{:.1f}", collector.layer.mean());
-        answer += std::format(",\"radius\":{:.0f},\"flight\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
-            ball.radius, flight, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
+        answer += std::format(",\"skin\":{},\"worth\":{},\"flight\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
+            worn ? static_cast<int>(worn - skins) + 1 : 0, collector.worth().second, flight, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
             arms.hands.phase, dressedAs);
         for (int i = 0; i < 10; ++i) answer += std::format("{}{}", i ? "," : "", collector.refused[i]);
         answer += "]";

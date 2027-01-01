@@ -2,7 +2,7 @@
 
 **Fallout 4 development checkpoint · GPL-3.0-only · No playable release**
 
-This branch is the campaign scavenging prototype. Equip the Scrap Roll weapon and one big orange ball rolls along with the player, moved by an F4SE plugin. [Measured in the game on 1.11.240](docs/FOLLOW.md). **The same DLL targets 1.10.984 and 1.10.163, both untested.** Loose junk and items stick to the ball when it touches them, and loot boxes give up their contents while the box stays. A tap of the reload key sends everything into the sky for Star Tokens or into the inventory. Tokens buy four ball sizes at the weapons workbench. The sky cutscene, bodies, settlement cleanup and MCM are still to come.
+This branch is the campaign scavenging prototype. Equip the Scrap Roll weapon and one big orange ball rolls along with the player, moved by an F4SE plugin. [Measured in the game on 1.11.240](docs/FOLLOW.md). **The same DLL targets 1.10.984 and 1.10.163, both untested.** Loose junk and items stick to the ball when it touches them, and loot boxes give up their contents while the box stays. A tap of the reload key sends everything into the sky, with a cutscene, for the caps a trader would pay, or into the inventory. In a settlement of your own it goes into the workshop instead. Five ball skins are made for caps at the weapons workbench. Bodies, settlement cleanup and MCM are still to come.
 
 [다음 작업 지시서 · 복사용](docs/NEXT_TASK.ko.md) · [작업 지침](AGENTS.md) · [한국어 개발 인계](docs/HANDOFF.ko.md) · [Work log](WORKLOG.md) · [Build & verify](docs/BUILD.md) · [Source map](docs/SOURCE.md) · [License](LICENSE.txt)
 
@@ -29,11 +29,11 @@ For the **diagnostic ESP and both BA2 archives**, configure the game, F4SE scrip
 
 - Equip **Scrap Roll** in the Weapons tab to call up a character-sized rolling ball and the party hat. Switch weapons to dismiss them and recover prior headgear. Keep normal movement, combat and the player's size.
 - Collect eligible loose items, container contents and ordinary defeated enemies. Locked containers default to off pending an MCM option. Exclude living actors, companions, quest targets and important NPCs.
-- Empty cargo into the inventory or confirm an offering for Star Tokens. Spend tokens on diameter changes. Keep the HUD and controls in English and read item names from the installed game language.
+- Empty cargo into the inventory, or into the workshop in a settlement of your own, or launch it and be paid what a trader would pay. Ball skins are made at the weapons workbench for caps. The ball has one size. Keep the HUD and controls in English and read item names from the installed game language.
 
 ![Selected frames from the original Star Keeper offering animation](docs/sky.png)
 
-The illustration above comes from the independent vector timeline. Camera movement, token awards and gameplay integration are pending. The local lightbox replays the original vector frames without Flash or a game install.
+The illustration above comes from the independent vector timeline. The local lightbox replays the original vector frames without Flash or a game install.
 
 ## Other versions
 

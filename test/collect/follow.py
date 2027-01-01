@@ -284,6 +284,8 @@ def eyes(s):
     s.shot("eyes")
     s.c("player.setangle x 45"); s.wait(20); s.shot("eyes-down")
     b.phase("eyes-walk", lambda: s.call("input.button", sequence=[{"key": "event:Forward", "startMs": 0, "holdMs": 900}]))
+    s.c("player.setangle x 0"); s.c("player.drawweapon"); s.wait(50); s.shot("eyes-drawn")           # only bare fists
+    s.key("MouseLeft", 120, 8); s.shot("eyes-punching"); s.wait(40)
     s.third(); s.wait(20); s.shot("eyes-third")
     s.call("camera.set", mode="first"); s.wait(30); b.equip(False); s.shot("eyes-unequipped")
     s.third(); s.wait(20); s.shot("eyes-third-unequipped")
@@ -368,7 +370,7 @@ def collect(s):
         return out
     def brief(label):
         r = b.ask(do="state")
-        s.note(label, {k: r[k] for k in ("taken", "kept", "held_items", "radius", "flight", "choosing", "pieces", "waiting", "near", "refused", "hat", "live")})
+        s.note(label, {k: r[k] for k in ("taken", "kept", "held_items", "worth", "skin", "flight", "choosing", "pieces", "waiting", "near", "refused", "hat", "live")})
         return r
     home = [put(THINGS["can"], d) for d in (200, 260)]
     s.wait(50); s.key("event:Forward", 1300, 20)
@@ -388,7 +390,7 @@ def collect(s):
     s.c("save srccollect"); s.wait(60); s.c("load srccollect"); loaded(s); s.wait(90)
     back = brief("loaded"); s.shot("collect-loaded")
     s.note("collect", {"kept over a load": kept["held_items"] == back["held_items"] > 0, "covered again": back["pieces"] > 0})
-    counts = lambda: {k: s.c(f"player.getitemcount {f}") for k, f in (THINGS | {"token": b.weapon[:-1] + "4", "cap": "F"}).items()}
+    counts = lambda: {k: s.c(f"player.getitemcount {f}") for k, f in (THINGS | {"cap": "F"}).items()}
     s.note("before", counts())
     s.key("R", 90, 60); s.note("menus", s.call("input.state")["menus"]); s.shot("ask")
     s.key("Down", 90, 15); s.key("Enter", 90, 60); brief("into the inventory"); s.note("after", counts())
@@ -481,8 +483,7 @@ def picture(s, b, name, act=None, every=.55, pieces=False, load=None):
         else: time.sleep(.03)
     def after(label):
         s.wait(70); q = b.ask(do="state")
-        s.note(label, {"ended": ended, "acted": act is None, "last": last, "scene": q["scene"], "moved": [round(x - y, 1) for x, y in zip(s.pos(), home)], "tokens": s.c(f"player.getitemcount {b.weapon[:-1]}4"),
-               "caps": s.c("player.getitemcount F"), "held": q["held_items"], "grown": q["grown"], "culling": q["culling"], "menus": s.call("input.state")["menus"],
+        s.note(label, {"ended": ended, "acted": act is None, "last": last, "scene": q["scene"], "moved": [round(x - y, 1) for x, y in zip(s.pos(), home)], "caps": s.c("player.getitemcount F"), "held": q["held_items"], "grown": q["grown"], "culling": q["culling"], "menus": s.call("input.state")["menus"],
                "stage": [s.c(f"{b.weapon[:-2]}{n}.getdisabled")[-4:] for n in ("54", "56", "57")]})
         s.shot(f"{name}-{label.split()[-1]}")
     after(name + " over")
@@ -564,7 +565,7 @@ def heap(s):
 
 
 def launch(s):
-    """Everything goes up, caps come back, and a full hundred points is a token."""
+    """Everything goes up and a trader's price for it comes back in caps, the better the more charisma there is."""
     b = outdoors(s)
     s.c("coc ConcordMuseum01"); loaded(s); s.third(); s.wait(30)
     s.c(f"player.additem {b.weapon} 1")
@@ -576,11 +577,17 @@ def launch(s):
     s.wait(40); b.equip(); s.wait(40)
     s.key("event:Forward", 1300, 20); s.wait(60)
     s.note("can still there", there(s, can))
-    for form, n in ((THINGS["can"][2:], 45), ("F", 25)):
+    for form, n in ((THINGS["can"][2:], 45), ("4822", 3), ("F", 25)):
         s.c(f"{hold}.additem {form} {n}")
-    tokens = lambda: [s.c(f"player.getitemcount {f}") for f in (b.weapon[:-1] + "4", "F")]
-    s.note("tokens and caps before", tokens())
-    r = b.ask(do="state"); s.note("in the hold", r["held_items"])
+    worth = lambda: b.ask(do="state")["worth"]
+    prices = {}
+    for c in (1, 4, 7, 10, 15, 20):
+        s.c(f"player.setav charisma {c}"); s.wait(6); prices[c] = worth()
+    s.note("worth by charisma", prices); s.c("player.setav charisma 3"); s.wait(6); plain = worth()
+    for perk in ("1D2456", "D75E2"): s.c(f"player.addperk {perk}")
+    s.wait(10); s.note("charisma 3, without and with the trader perks", [plain, worth()])
+    caps = lambda: s.c("player.getitemcount F")
+    s.note("caps before", caps()); r = b.ask(do="state"); s.note("in the hold", r["held_items"])
     s.note("fighting", s.c("player.isincombat"))
     s.key("R", 90, 25); s.shot("ask"); s.key("Enter", 90, 1)
     end, begun = time.time() + 26, False
@@ -589,36 +596,78 @@ def launch(s):
         if begun and t < 0: break
         time.sleep(.1)
     s.note("picture shown", begun); s.wait(120); s.shot("next-ball")
-    r = b.ask(do="state"); s.note("launched", {k: r[k] for k in ("held_items", "pieces", "choosing", "flight", "radius", "arms", "palms", "busy", "grown", "off")})
-    s.note("tokens and caps after", tokens())
+    r = b.ask(do="state"); s.note("launched", {k: r[k] for k in ("held_items", "pieces", "choosing", "flight", "skin", "arms", "palms", "busy", "grown", "off")})
+    s.note("caps after", caps())
+
+
+def workshop(s):
+    """In a settlement of the player's own the workshop is offered instead of the inventory, elsewhere and in others' it is not."""
+    b = outdoors(s)
+    s.third(); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    hold, bench = b.weapon[:-2] + "15", os.environ.get("SRC_BENCH", "1D0E2")
+    fill = lambda: [s.c(f"{hold}.additem {form} {n}") for form, n in (("1F90A", 12), ("4822", 1), ("F", 25))]
+    def counts():
+        return {who: [s.c(f"{who}.getitemcount {f}") for f in ("1F90A", "4822", "F")] for who in ("player", bench)}
+    at = s.call("world.get", ref="0x" + bench); s.note("bench", at.get("ref", at).get("position"))
+    for owned in (False, True):
+        s.c(f"{bench}.cf \"WorkshopScript.SetOwnedByPlayer\" {int(owned)}"); s.wait(120)
+        fill(); s.note(f"owned {owned} before", counts())
+        s.key("R", 90, 150); s.shot(f"ask-{owned}"); s.key("Down", 90, 15); s.key("Enter", 90, 90)
+        s.note(f"owned {owned} after", counts() | {"held": b.ask(do="state")["held_items"]})
 
 
 def bench(s):
-    """The way a player does it: tokens, the weapons workbench, the list, one size after the other."""
+    """The way a player does it: caps, the weapons workbench, the list, one skin after the other. Going back costs nothing."""
     b = outdoors(s)
-    s.c(f"player.additem {b.weapon} 1"); s.c(f"player.additem {b.weapon[:-2]}04 12"); b.equip(); s.wait(40)
+    s.c(f"player.additem {b.weapon} 1"); s.c("player.additem F 2000"); b.equip(); s.wait(40)
     s.c("coc DebugRange"); loaded(s)            # a room of the base game with a workbench at (-752, -144, 0)
+    s.third(); s.wait(30)
+    for form, n in (("1F90A", 30), ("211C4", 20)): s.c(f"{b.weapon[:-2]}15.additem {form} {n}")
+    caps = lambda: [s.c("player.getitemcount F")] + [s.c(f"player.getitemcount {b.weapon[:-2]}{n}") for n in range(71, 76)]
     for i, (x, y, yaw) in enumerate(((-752, -230, 0), (-752, -58, 180), (-838, -144, 90), (-666, -144, 270))):
-        s.call("camera.set", mode="first"); s.move((x, y, 2), yaw); s.c("player.setangle x 25"); s.wait(45); s.shot(f"side-{i}")
+        s.call("camera.set", mode="first"); s.move((x, y, 2), yaw); s.c("player.setangle x 25"); s.wait(45)
         s.key("E", 90, 150)
         menus = s.call("input.state")["menus"]; s.note(f"side {i}", menus)
         if any("Workbench" in m or "Examine" in m for m in menus):
             break
-    s.shot("bench")
+    s.shot("bench"); s.note("caps and loose skins", caps())
     for i, key in enumerate(os.environ.get("SRC_KEYS", "").split()):
-        s.key(key, 90, 25); s.shot(f"key-{i}-{key}")
+        s.key(key, 90, 30); s.shot(f"key-{i}-{key}")
+        if key == "Enter": s.wait(40); s.note(f"key {i}", caps()); s.shot(f"made-{i}")
     for key in ("Tab", "Tab", "Tab", "Enter"):        # out of the list, the slot, the weapon, and yes to leaving
         s.key(key, 90, 60)
     s.note("bench left", "ExamineMenu" not in s.call("input.state")["menus"])
-    s.wait(90); s.note("tokens left", s.c(f"player.getitemcount {b.weapon[:-2]}04"))
+    s.wait(90); s.note("caps left", caps())
     s.move((-752, -900, 2), 180); s.third(); s.wait(90)
-    r = b.ask(do="state"); s.note("size", {k: r[k] for k in ("radius", "palms", "arms", "live", "off")}); s.shot("sized")
-    x, y, z = s.pos(); s.cam((x - 420, y - 90, z + 130), (x, y - 90, z + 90)); s.shot("sized-side"); s.third()
-    b.phase("sized-walk", lambda: s.key("event:Forward", 900, 0), settle=10)
-    s.call("camera.set", mode="first"); s.wait(40); s.shot("sized-eyes")
+    look = lambda name: (s.note(name, {k: b.ask(do="state")[k] for k in ("skin", "pieces", "held_items", "live", "off")}), s.shot(name))
+    look("skin")
+    s.key("Tab", 90, 90); s.key("D", 90, 60); s.shot("pipboy"); s.key("Tab", 90, 90)
+    s.c("save srcskin"); s.wait(60); s.c("load srcskin"); loaded(s); s.wait(120); look("skin-loaded")
 
 
-PARTS = {"heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+def preview(s):
+    """Our weapon at the workbench next to two of the base game's, to see whether the menu shows a model at all."""
+    b = outdoors(s)
+    more = os.environ.get("SRC_MORE", "").split()           # other weapons of a trial package, by their last three digits
+    for form in (b.weapon, "4822", "142FAB", *(b.weapon[:-3] + n for n in more)): s.c(f"player.additem {form} 1")
+    s.c("coc DebugRange"); loaded(s); s.third(); s.wait(30)
+    s.call("camera.set", mode="first"); s.move((-752, -230, 2), 0); s.c("player.setangle x 25"); s.wait(45); s.key("E", 90, 150)
+    for i in range(3 + len(more)): s.shot(f"item-{i}"); s.key("Down", 90, 60)
+
+
+def skins(s):
+    """Every skin on the ball, one after the other, with things on it that go over."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    s.c("coc DebugRange"); loaded(s); s.move((-752, -900, 2), 180); s.third(); s.wait(40)
+    for n in range(6):
+        if n == 5: s.c(f"{b.weapon[:-2]}15.additem 1F90A 30")
+        b.ask(do="state", skin=n); s.wait(90)
+        r = b.ask(do="state"); s.note(f"skin {n}", {k: r[k] for k in ("skin", "pieces", "live", "off")})
+        x, y, z = s.pos(); s.cam((x + 170, y - 250, z + 120), (x, y - 88, z + 62)); s.shot(f"skin-{n}"); s.third()
+
+
+PARTS = {"heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():

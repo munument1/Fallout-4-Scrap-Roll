@@ -18,12 +18,34 @@ template <class... Args> bool callScript(const char* function, Args... args) {
     return vm && vm->DispatchStaticCall(script, function, RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor>{}, args...);
 }
 
+// What a trader would pay for something of this value: the game's own sum of charisma, perks and the upper limit. The number is
+// the same for 1.10.984 and 1.11.240. Where the code there looks different, as in 1.10.163, the base game's sum is done here
+// and only the perks are missing.
+inline float price(float value, RE::Actor* trader) {
+    auto* p = RE::PlayerCharacter::GetSingleton();
+    auto* values = RE::ActorValue::GetSingleton();
+    const float charisma = p && values && values->charisma ? p->GetActorValue(*values->charisma) : 1;
+    using Price = float (*)(float, float, bool, RE::TESObjectREFR*);
+    static const Price game = []() -> Price {
+        if (REX::FModule::GetRuntimeIndex() == REX::FModule::Runtime::kOG) return nullptr;
+        // push rbx | sub rsp,50h | movaps [rsp+40h],xmm6 | movzx ebx,r8b
+        constexpr std::uint8_t start[]{0x40, 0x53, 0x48, 0x83, 0xEC, 0x50, 0x0F, 0x29, 0x74, 0x24, 0x40, 0x41, 0x0F, 0xB6, 0xD8};
+        const auto* code = reinterpret_cast<const std::uint8_t*>(REL::ID(2208969).address());
+        if (std::equal(std::begin(start), std::end(start), code)) return reinterpret_cast<Price>(reinterpret_cast<std::uintptr_t>(code));
+        REX::WARN("the game's price function was not found");
+        return nullptr;
+    }();
+    if (game && trader) return game(value, charisma, true, trader);
+    return value*std::clamp(1/(3.5f - 1.5f*charisma*.1f), 0.f, .8f);
+}
+
 struct Collector {
     using Ref = RE::NiPointer<RE::TESObjectREFR>;
     static constexpr int perFrame = 4;
 
     RE::TESObjectREFR* hold{};
     RE::TESGlobal*     reply{};
+    RE::Actor*         trader{};
     RE::BGSKeyword    *settlement{}, *workshopItem{};
     std::unordered_set<std::uint32_t>        listed;        // base game things on our own lists
     std::unordered_set<std::uint32_t>        boxes;         // kinds of containers with loot
@@ -354,24 +376,28 @@ struct Collector {
             ++now;
         }
     }
-    // What everything in the hold is worth: 1 + root of the value + weight, 20 at the most. Caps do not count.
-    // Ammunition counts as one thing however much there is of it.
+    // What the Star Keeper pays for everything in the hold, like any trader. Caps are counted whole. A gun is worth what it is
+    // worth with the parts that are on it.
     std::pair<int, int> worth() const {
         auto* list = hold ? hold->inventoryList : nullptr;
         if (!list) return {};
         const RE::BSAutoReadLock lock{list->rwLock};
-        int things = 0, points = 0;
+        int things = 0, caps = 0;
+        float value = 0;
         for (auto& item : list->data) {
             if (!item.object) continue;
-            const int n = static_cast<int>(item.GetCount());
-            things += n;
-            if (item.object->GetFormID() == 0xF) continue;
-            const bool  ammo = item.object->GetFormType() == RE::ENUM_FORM_ID::kAMMO;
-            const float many = ammo ? static_cast<float>(n) : 1.f;
-            const float value = RE::TESValueForm::GetFormValue(item.object, nullptr)*many, weight = RE::TESWeightForm::GetFormWeight(item.object, nullptr)*many;
-            points += std::min(20, 1 + static_cast<int>(std::sqrt(std::max(0.f, value))) + static_cast<int>(std::ceil(std::max(0.f, weight) - 1e-3f)))*(ammo ? 1 : n);
+            things += static_cast<int>(item.GetCount());
+            if (item.object->GetFormID() == 0xF) {
+                caps += static_cast<int>(item.GetCount());
+                continue;
+            }
+            for (auto* s = item.stackData.get(); s; s = s->nextStack.get()) {
+                auto* own = s->extra ? s->extra->GetByType<RE::ExtraInstanceData>() : nullptr;
+                const auto one = static_cast<std::int32_t>(RE::TESValueForm::GetFormValue(item.object, own ? own->data.get() : nullptr));
+                value += static_cast<float>(std::max(0, one))*static_cast<float>(s->GetCount());
+            }
         }
-        return {things, points};
+        return {things, caps + static_cast<int>(price(value, trader))};
     }
     void open() {
         if (hold && !choosing) choosing = true, asking = 0;
@@ -391,8 +417,8 @@ struct Collector {
         }
         if (said) choosing = false, dressed = said == 3;
         if (choosing && asking >= 0 && (asking += dt) > .15f && doubts.empty() && !box.id) {
-            const auto [things, points] = worth();
-            choosing = callScript("Ask", things, points);
+            const auto [things, caps] = worth();
+            choosing = callScript("Ask", things, caps);
             asking = -1;
         }
         return false;

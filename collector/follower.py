@@ -8,6 +8,7 @@ import catalog
 import gear
 import keeper
 import shell
+import skins
 from kit import Model
 from models import ell
 
@@ -15,7 +16,7 @@ BALL = "Meshes/ScrapRoll/Collector/Ball.nif"
 DLL = "F4SE/Plugins/ScrapRollCollector.dll"
 HOLD, ROOM, HOLD_REF = 0x813, 0x814, 0x815
 SCRIPT = "SRCCollector"
-ASK, ANSWER, EMPTY, LEFT = 0x816, 0x817, 0x818, 0x819
+ASK, ANSWER, EMPTY, ASK_HOME = 0x816, 0x817, 0x818, 0x819
 UPRIGHT = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
 
@@ -39,29 +40,29 @@ def message(form, name, text, buttons=()):
 
 
 def choice():
+    text = "On the ball: %.0f things.\n\nThe Star Keeper pays %.0f caps for all of it. What is launched does not come back."
     return [
-        message(ASK, "SRCAsk", "On the ball: %.0f things, worth %.0f points.\n\n"
-                "Up in the sky they become %.0f Star Tokens, with %.0f points kept for the next time. The things are gone then.",
-                ("Launch into the sky", "Put into my inventory", "Keep rolling")),
+        message(ASK, "SRCAsk", text, ("Launch it for caps", "Put it into my inventory", "Keep rolling")),
+        message(ASK_HOME, "SRCAskHome", text, ("Launch it for caps", "Put it into the workshop", "Keep rolling")),
         message(EMPTY, "SRCEmpty", "Nothing is on the ball yet."),
-        message(LEFT, "SRCLeft", "%.0f of 100 points towards the next Star Token."),
         ("GLOB", ANSWER, K.fields(EDID=K.z("SRCAnswer"), FLTV=K.P("<f", 0.)), 0),
     ]
 
 
 def build(dll: Path | None, marks=False):
     meshes = shell.mesh()
-    rows, files = gear.make_rolling(gear._on_mount(shell.carrier_mesh("SRCHand")))
+    rows, files = gear.make_rolling()
     files[BALL] = marked_ball() if marks else meshes[BALL]
+    files.update(skins.files())
     files["Meshes/ScrapRoll/Collector/Port.nif"] = meshes["Meshes/ScrapRoll/Collector/Port.nif"]
     files.update(K.scripts(K.ROOT / "papyrus", [SCRIPT],
-                           {"ObjectReference": "IsActivationBlocked IsLocked IsQuestItem RemoveAllItems", "Actor": "GetWornItem SetHeadTracking",
+                           {"ObjectReference": "IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "Actor": "GetWornItem SetHeadTracking",
                             "Math": "Sin Cos"}))
     scene, _ = keeper.files()
     files.update(scene)
     rows += [row for row in shell.make()[0] if row[1] == HOLD]
     rows += [row for row in catalog.make() if row[1] in (0x840, 0x841, 0x842)]
-    rows += choice() + gear.sizes() + keeper.records()
+    rows += choice() + gear.skins() + keeper.records()
     rows.append(K.quest(SCRIPT))
     package = K.package(rows, files, [K.holding_cell(ROOM, HOLD_REF, "SRCHoldRoom", HOLD, keeper.actors())])
     if dll:

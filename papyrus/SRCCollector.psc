@@ -6,7 +6,6 @@ Bool changed
 Bool gave
 Bool want
 Bool busy
-Int rest        ; points left over from the last time, 100 make a Star Token
 
 Form Function F(Int id) Global
     Return Game.GetFormFromFile(id, "ScrapRollCollector.esp")
@@ -32,16 +31,30 @@ Function Empty(Int id) Global
     (F(0x817) as GlobalVariable).SetValue(4)
 EndFunction
 
-; Called by the plugin for the key, with what it counted in the hold.
-Function Ask(Int things, Int points) Global
+; Called by the plugin for the key, with what it counted in the hold and the caps that come back for all of it.
+Function Ask(Int things, Int caps) Global
     SRCCollector me = F(0x800) as SRCCollector
     If me
-        me.Choose(things, points)
+        me.Choose(things, caps)
     EndIf
 EndFunction
 
-; The plugin waits for the answer in 0x817: 1 up into the sky, 2 into the inventory, 3 nothing. 4 comes from Empty.
-Function Choose(Int things, Int points)
+; The workshop of the player's own settlement, if he stands in its building area.
+ObjectReference Function Shed(Actor pilot)
+    ObjectReference[] all = pilot.FindAllReferencesWithKeyword(Game.GetForm(0x54BA7), 20000.0)
+    Int i = 0
+    While i < all.Length
+        ScriptObject mind = all[i].CastAs("WorkshopScript")
+        If mind && mind.GetPropertyValue("OwnedByPlayer") as Bool && pilot.IsWithinBuildableArea(all[i])
+            Return all[i]
+        EndIf
+        i += 1
+    EndWhile
+    Return None
+EndFunction
+
+; The plugin waits for the answer in 0x817: 1 up into the sky, 2 into the inventory or the workshop, 3 nothing. 4 comes from Empty.
+Function Choose(Int things, Int caps)
     GlobalVariable answer = F(0x817) as GlobalVariable
     If things == 0
         (F(0x818) as Message).Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -50,21 +63,18 @@ Function Choose(Int things, Int points)
     EndIf
     Actor pilot = Game.GetPlayer()
     ObjectReference hold = F(0x815) as ObjectReference
-    Int total = rest + points
-    Int pick = (F(0x816) as Message).Show(things, points, total / 100, total % 100, 0.0, 0.0, 0.0, 0.0, 0.0)
+    ObjectReference shed = Shed(pilot)
+    Int question = 0x816
+    If shed
+        question = 0x819
+    EndIf
+    Int pick = (F(question) as Message).Show(things, caps, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     If pick == 0
-        rest = total % 100
-        ; Caps are never burned.
-        Form caps = Game.GetForm(0xF)
-        Int money = hold.GetItemCount(caps)
-        If money > 0
-            hold.RemoveItem(caps, money, true, pilot)
-        EndIf
         hold.RemoveAllItems(None, false)
         Bool show = !pilot.IsInCombat() && Raise(pilot)
         answer.SetValue(1)
         If show
-            ; The plugin runs the picture and says when it is over. Should it ever fail to, the tokens come all the same.
+            ; The plugin runs the picture and says when it is over. Should it ever fail to, the caps come all the same.
             GlobalVariable scene = F(0x858) as GlobalVariable
             Float waited = 0.0
             While scene.GetValue() == 1.0 && waited < 20.0
@@ -75,12 +85,22 @@ Function Choose(Int things, Int points)
         Else
             Utility.Wait(1.8)
         EndIf
-        If total >= 100
-            pilot.AddItem(F(0x804), total / 100, false)
+        If caps > 0
+            pilot.AddItem(Game.GetForm(0xF), caps, false)
         EndIf
-        (F(0x819) as Message).Show(rest, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     ElseIf pick == 1
-        hold.RemoveAllItems(pilot, false)
+        If shed
+            ; Money is no use in there.
+            Form money = Game.GetForm(0xF)
+            Int n = hold.GetItemCount(money)
+            If n > 0
+                hold.RemoveItem(money, n, true, None)
+                pilot.AddItem(money, n, false)
+            EndIf
+            hold.RemoveAllItems(shed, false)
+        Else
+            hold.RemoveAllItems(pilot, false)
+        EndIf
         answer.SetValue(2)
     Else
         answer.SetValue(3)
