@@ -63,15 +63,17 @@ def message(local,name,body,*choices):
         d+=sub("ITXT",z(c))
     return ('MESG',local,d,0)
 
-def holding_cell(cell,ref,name,base):
-    """A room nobody can enter with one persistent container in it. Its contents are kept by the game's own saves."""
+def holding_cell(cell,ref,name,base,extras=()):
+    """A room nobody can enter with one persistent container in it. Its contents are kept by the game's own saves.
+    Extras are (signature, reference, base form) and wait there switched off."""
     body=fields(EDID=z(name),DATA=P('<H',1),LTMP=u(0x300E2),XCLW=P('<f',0))
     thing=rec('REFR',SELF+ref,fields(NAME=u(SELF+base),DATA=bytes(24)),0x400)
+    thing+=b''.join(rec(sig,SELF+i,fields(NAME=u(form),DATA=bytes(24)),0xC00) for sig,i,form in extras)
     def group(label,kind,data):
         return P('<4sI4sIII',b'GRUP',24+len(data),label,kind,0,0)+data
     i=u(SELF+cell)
     inner=rec('CELL',SELF+cell,body)+group(i,6,group(i,8,thing))
-    return group(u(cell%10),2,group(u(cell//10%10),3,inner)),(cell,ref)
+    return group(u(cell%10),2,group(u(cell//10%10),3,inner)),(cell,ref,*(i for _,i,_ in extras))
 
 def plugin(rows,cells=()):
     groups=defaultdict(list)

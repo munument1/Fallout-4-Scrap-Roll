@@ -2,6 +2,20 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-01 · The launch gets its cutscene
+
+- Sending the ball up now shows the Star Keeper: the base game's Father in 3D, by template, with a cylinder hat of our own in the spirit of a certain King. Night sky, rainbow, a laugh, one thumbs-up, the ball becomes a star. About 9.6 seconds, and a key skips it. [What it does](docs/REWARDS.ko.md#쏘아올리기-컷신-구현)
+- The engine drew neither the ball nor the sky 6,000 units above the player. At 2,500 it does.
+- In some interiors nothing of it was drawn at any height. The game keeps a list, made beforehand, of what can be seen from where, and does not draw the rest. The "always draw" flag of a node does not get past it. The list is switched off while the stage is up, through the code of the console command `TogglePreCulling`, and back on at the end or at a load.
+- He was nearly black in many interiors. A light of the base game reached too short, and lights switched on up at the stage are not drawn in rooms with portals. The mod has two lights of its own now. The script switches them on beside the player, and the plugin lifts only their shine. The game ties a light to what stands near it, so he and the ball are tied to them by hand.
+- Twice the test game ended before its main menu. No crash was logged and the cause is not known. The PC is short of memory when several programs work at once, so test runs now wait for free memory.
+- A save made during the picture brought the free camera back with it and left the player looking at the sky. After such a load the plugin takes the camera down.
+- An actor cannot be held in the air: moved, placed or translated there, he fell. He stands beside the player and the plugin draws only his body up there.
+- Wild mole rats attacked him and pulled the player into combat. In the base game's captive faction he is left alone.
+- The glow of an effect material is added on top and ignores the texture. A coloured glow needs its colour in both.
+- His face stayed still whatever was written into it. The game moves a face only close to the camera or while talking; bit 0x100 in the face node's flags asks for it once, and has to be set every frame.
+- The laughing idles of the base game belong to raiders and do not play on him. The plugin moves his back, head and jaw instead, and holds the rest of his pose, or he looks away.
+
 ## 2027-01-01 · The ball collects
 
 - The wand in the hand is gone. In third person the plugin lays both hands on the ball and the party hat is worn with it. The hat worn before comes back.

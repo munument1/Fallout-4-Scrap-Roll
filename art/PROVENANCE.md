@@ -53,3 +53,19 @@ Use case: precise-object-edit. Input image is the edit target. Convert this sing
 ## Brass material
 
 The Gold tile uses the retained [new_site source images and prompts](shared/prompts.json). Only the shared material files used by the Collector equipment are included in this checkout.
+
+## regal_d.png, medal_d.png
+
+2027-01-01 · GPT ImageGen, called from the Codex CLI. For the Star Keeper's hat, a parody: only the idea of a wide drum with a loud pattern, nothing traced or copied from a game. The normal and the specular map are `green_n` and `green_s` of the party hat. Reduced to 1024 pixels, the pattern also made seamless, both by the build.
+
+### regal_d.png
+
+Use case: stylized-concept. Asset type: square 1:1 seamless tileable game albedo (diffuse) texture for an original comic ceremonial hat. Rich deep plum purple and magenta lacquered cloth, with an original playful folk pattern: scattered round polka dots of several sizes in cream, turquoise, coral, lemon and mint, spaced generously and evenly, with a few thin wavy magenta bands between the rows. Flat, front-facing orthographic scan, edge to edge, tiles on all four sides. Perfectly even lighting, no shadows, no shading, no gloss highlights, no folds, no lettering, no logos, no characters, no objects, no border. These are original patterns. Do not imitate any existing game, character or brand.
+
+### medal_d.png
+
+Use case: stylized-concept. Asset type: square 1:1 game albedo (diffuse) texture for the round end cap of the same original hat. One centred medallion that fills the square to its edges: concentric shapes alternating between diamonds with rounded corners and circles, in plum purple, coral red, lemon yellow, turquoise and cream, with one ring of small cream dots. The outermost area to the corners is plain plum purple. Exactly symmetric, flat orthographic, perfectly even lighting, no shadows, no shading, no gloss, no lettering, no logos, no characters, no border. These are original patterns. Do not imitate any existing game, character or brand.
+
+## Textures/ScrapRoll/Sky
+
+Plain colours without any drawing, 16 pixels each, written by `collector/keeper.py`.

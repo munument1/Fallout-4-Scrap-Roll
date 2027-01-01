@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import struct
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -205,6 +206,12 @@ def _hat(record, edid):
     return b"".join(sub(k, changes.get(k, v)) for k, v in subs(record[24:]))
 
 
+@lru_cache(maxsize=None)
+def _picture(name):
+    with Image.open(ROOT / "art" / f"{name}.png") as image:
+        return image.convert("RGB")
+
+
 def _art(wanted):
     """Build just the required materials from the retained matched D/N/S artwork."""
     files = {}
@@ -213,9 +220,7 @@ def _art(wanted):
         if not needed:
             continue
         for index, channel in enumerate("dns"):
-            path = ROOT / "art" / f"{stem}_{channel}.png"
-            with Image.open(path) as image:
-                src = image.convert("RGB")
+            src = _picture(f"{stem}_{channel}")
             w, h = src.size
             assert w == h
             for i, k in needed:

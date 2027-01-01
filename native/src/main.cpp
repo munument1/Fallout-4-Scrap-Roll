@@ -8,10 +8,12 @@
 #include <chrono>
 #include <format>
 #include <string>
+#include <utility>
 #include <vector>
 #include <spdlog/spdlog.h>
 #include "arms.hpp"
 #include "collect.hpp"
+#include "scene.hpp"
 
 F4SE_PLUGIN_VERSION = []() noexcept {
     F4SE::PluginVersionData v{};
@@ -52,6 +54,8 @@ Vec   launched{};
 src::Follower             ball{64};
 src::Arms                 arms;
 src::Collector            collector;
+src::Scene                scene;
+bool                      skip{};          // a key was pressed during the picture
 RE::NiPointer<RE::NiNode> node;
 RE::TESForm*              weapon{};
 bool                      loading{true}, missing{};
@@ -124,12 +128,34 @@ void hollowOut(RE::NiNode* body) {
     body->SetAppCulled(false);
 }
 void hide() {
+    scene.stop();
     fill();
     arms.release();
     if (flight >= 0) collector.dressed = false;
     flight = -1, grown = 1;
     if (node && node->parent) node->parent->DetachChild(node.get());
     ball.reset();
+}
+RE::NiPointer<RE::NiNode> load(const char* path) {
+    RE::BSModelDB::DBTraits::ArgsType how{};
+    how.prepareAfterLoad = how.performProcess = how.loadTextures = true;
+    how.createFadeNode = true;          // a model under a plain node is placed but never drawn
+    RE::NiPointer<RE::NiNode> source;
+    const auto result = RE::BSModelDB::Demand(path, &source, how);
+    // The engine keeps the loaded model for itself and shows copies of it. So do we.
+    auto* copy = source ? source->Clone() : nullptr;
+    if (result != RE::BSResource::ErrorCode::kNone || !copy || !copy->IsNode()) {
+        REX::ERROR("{} did not load ({})", path, static_cast<int>(result));
+        return nullptr;
+    }
+    return RE::NiPointer<RE::NiNode>(copy->IsNode());
+}
+// What the game itself does to every node it puts into the world. Otherwise the model starts out faded.
+void solid(RE::NiNode* n) {
+    if (auto* fade = n ? n->IsFadeNode() : nullptr) {
+        fade->currentFade = fade->currentDecalFade = fade->previousMaxA = 1;
+        fade->flags.flags |= 1ull << 37;
+    }
 }
 bool show() {
     // Inside the player's own body. A node hung anywhere above the bodies is placed but never drawn.
@@ -138,18 +164,9 @@ bool show() {
     if (!root) return false;
     if (!node) {
         if (missing) return false;
-        RE::BSModelDB::DBTraits::ArgsType how{};
-        how.prepareAfterLoad = how.performProcess = how.loadTextures = true;
-        how.createFadeNode = true;          // a model under a plain node is placed but never drawn
-        RE::NiPointer<RE::NiNode> source;
-        const auto result = RE::BSModelDB::Demand(model, &source, how);
-        // The engine keeps the loaded model for itself and shows copies of it. So do we.
-        auto* copy = source ? source->Clone() : nullptr;
-        if (copy) node = RE::NiPointer<RE::NiNode>(copy->IsNode());
-        if (result != RE::BSResource::ErrorCode::kNone || !node) {
+        node = load(model);
+        if (!node) {
             missing = true;
-            node = nullptr;
-            REX::ERROR("{} did not load ({})", model, static_cast<int>(result));
             return false;
         }
     }
@@ -157,11 +174,7 @@ bool show() {
         if (node->parent) node->parent->DetachChild(node.get());
         root->AttachChild(node.get(), true);
     }
-    // What the game itself does to every node it puts into the world. Otherwise the model starts out faded.
-    if (auto* fade = node->IsFadeNode()) {
-        fade->currentFade = fade->currentDecalFade = fade->previousMaxA = 1;
-        fade->flags.flags |= 1ull << 37;
-    }
+    solid(node.get());
     return true;
 }
 void pose() {
@@ -172,12 +185,14 @@ void pose() {
                       {up.rotate[2][0], up.rotate[2][1], up.rotate[2][2]}};
     Vec at = ball.centre;
     if (flight >= 0) at = launched + src::Z*(60*flight + 1500*flight*flight);
+    const bool aloft = scene.aloft();
+    if (aloft) at = scene.ball();
     at.z -= ball.radius*(1 - grown);
     const Vec   way = at - vec(up.translate);
     for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k) node->local.rotate[i][k] = axis[i].dot(row[k]);
     node->local.translate = {way.dot(row[0]), way.dot(row[1]), way.dot(row[2])};
-    node->local.scale = ball.radius/64*std::max(grown, .02f);
+    node->local.scale = aloft ? std::max(.001f, scene.size()) : ball.radius/64*std::max(grown, .02f);
     RE::NiUpdateData data{};
     node->Update(data);
 }
@@ -242,6 +257,7 @@ void frame() {
     const bool world = !loading && cell && body && ui && !ui->GetMenuOpen("LoadingMenu") && !ui->GetMenuOpen("MainMenu") && !p->IsDead(false);
     const bool on = world && equipped(p), menu = ui && ui->GameIsPaused();
     if (world && !menu) hat(on, dt);
+    if (world && !menu) scene.comeDown(p, dt);
     if (!on || seated != RE::SIT_SLEEP_STATE::kNormal || !show()) {
         if (ball.live || (node && node->parent)) hide();
         return;
@@ -255,11 +271,29 @@ void frame() {
     if (place.side) place.side -= ball.radius - 64;
     ball.update(ground, vec(p->GetPosition()), yaw, place, dt);
     tapped(menu || ui->GetMenuOpen("Console"), dt);
-    if (!menu && collector.answer(dt)) flight = 0, launched = ball.centre;
+    if (!menu && collector.answer(dt)) {
+        flight = 0, launched = ball.centre;
+        skip = false;
+        if (scene.asked()) {
+            if (!scene.sky) scene.sky = load("ScrapRoll\\Collector\\Sky.nif");
+            if (!scene.star) scene.star = load("ScrapRoll\\Collector\\Star.nif");
+            scene.start(ball.feet, yaw);
+        }
+    }
     if (flight >= 0) {
         if (!menu) flight += dt;
-        ball.spin = (src::Quat::turn(src::right(yaw), -dt*(4 + 9*flight))*ball.spin).unit();
-        if (flight > airborne) {            // the next ball grows out of the ground
+        ball.spin = (src::Quat::turn(src::right(yaw), -dt*(4 + 9*std::min(flight, .5f)))*ball.spin).unit();
+        if (scene.on()) {
+            if (!menu) {
+                solid(scene.sky.get());
+                solid(scene.star.get());
+                if (!scene.frame(p, node.get(), collector.pieces, std::min(dt, .1f), skip)) {
+                    scene.stop();
+                    flight = airborne + 1;
+                }
+            }
+        }
+        if (!scene.on() && flight > airborne) {            // the next ball grows out of the ground
             flight = -1, grown = 0;
             collector.clearPieces();
             collector.dressed = false;
@@ -299,12 +333,14 @@ std::uintptr_t     tableOf(const RE::TESCameraState* state) { return *reinterpre
 
 void onState(RE::TESCameraState* state, RE::BSTSmartPointer<RE::TESCameraState>& next) {
     const auto table = tableOf(state);
+    scene.drive(state);
     for (const auto& e : entries)
         if (e.table == table) {
             e.original(state, next);
             break;
         }
     // The player has moved by now and the picture has not been drawn, so both are seen at the same moment.
+    if (auto* p = RE::PlayerCharacter::GetSingleton(); p && !loading) scene.lift(p);
     frame();
 }
 // A tap of the reload key opens the hold. The weapon has nothing to reload.
@@ -312,6 +348,12 @@ struct Keys final : RE::BSInputEventUser {
     bool ShouldHandleEvent(const RE::InputEvent* e) override {
         const auto* b = e ? e->As<RE::ButtonEvent>() : nullptr;
         if (!b) return false;
+        // Space, E, Enter and the pad's A and B end the picture.
+        if (scene.t > .6f && b->QPressed() && b->heldDownSecs == 0)
+            for (const int k : {0x20, 0x45, 0x0D, 0x1000, 0x2000, 0x11000, 0x12000}) skip |= static_cast<int>(b->idCode) == k;
+#ifdef SRC_DIAGNOSTICS
+        if (scene.on()) REX::INFO("during the picture: {} {} {:.2f} {:.2f}", b->strUserEvent.c_str(), b->idCode, b->value, b->heldDownSecs);
+#endif
         const std::string_view name{b->strUserEvent.c_str()};
         if (name != "ReadyWeapon" && name != "Reload") return false;
 #ifdef SRC_DIAGNOSTICS
@@ -353,6 +395,10 @@ void onMessage(F4SE::MessagingInterface::Message* m) {
             return;
         }
         collector.ready(data, plugin);
+        if (auto* f = data->LookupForm(0x858, plugin); f) scene.state = f->As<RE::TESGlobal>();
+        if (auto* f = data->LookupForm(0x854, plugin); f) scene.keeper = f->As<RE::Actor>();
+        for (int i = 0; i < 2; ++i)
+            if (auto* f = data->LookupForm(0x856 + i, plugin); f) scene.lamp[i] = f->As<RE::TESObjectREFR>();
         for (auto& s : sizes)
             if (auto* f = data->LookupForm(s.id, plugin); f) s.key = f->As<RE::BGSKeyword>();
         hook();
@@ -365,11 +411,19 @@ void onMessage(F4SE::MessagingInterface::Message* m) {
     case M::kPreLoadGame:
         loading = true;
         hide();
+        scene.forget();
         collector.reset();
         break;
     case M::kNewGame:
     case M::kPostLoadGame:
         hide();
+        {
+            const bool during = scene.present();
+            REX::INFO("loaded, the picture was on: {} {}", scene.asked(), during);
+            scene.forget();
+            scene.stranded = during, scene.waiting = 0;
+        }
+        if (weapon) src::callScript("Clear");
         collector.reset();
         dressedAs = -1;
         if (weapon) {
@@ -453,6 +507,7 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
             for (auto at = in.find("0x"); at != std::string::npos; at = in.find("0x", at + 2))
                 watch.push_back(std::stoul(in.substr(at + 2, 8), nullptr, 16));
         }
+        if (src::Place s{src::Scene::up, src::Scene::still}; in.find("\"stage\"") != std::string::npos) pair("\"stage\"", s), src::Scene::up = s.ahead, src::Scene::still = s.side;
         auto* parent = node ? node->parent : nullptr;
         int   copies = 0;
         if (parent)
@@ -470,6 +525,37 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
         if (auto* p = RE::PlayerCharacter::GetSingleton())
             answer += std::format(",\"busy\":[{},{},{},{},{}],\"grown\":{:.2f},\"off\":{:.1f}", static_cast<int>(p->meleeAttackState), static_cast<int>(p->wantBlocking),
                 static_cast<int>(p->staggered), static_cast<int>(p->inSyncAnim), static_cast<int>(p->knockState), grown, std::hypot(ball.centre.x - ball.feet.x, ball.centre.y - ball.feet.y));
+        {
+            auto* body3d = scene.keeper ? scene.keeper->Get3D(false) : nullptr;
+            auto* c = RE::PlayerCamera::GetSingleton();
+            const auto cam = c && c->cameraRoot ? c->cameraRoot->world : RE::NiTransform{};
+            answer += std::format(",\"scene\":{{\"t\":{:.2f},\"state\":{},\"camera\":{},\"at\":{},\"facing\":{},\"eye\":{},\"keeper\":{},\"his3d\":{}}}", scene.t, scene.state ? scene.state->value : -1,
+                c && c->currentState ? static_cast<int>(c->currentState->id.underlying()) : -1, list(vec(cam.translate)), list({cam.rotate[1][0], cam.rotate[1][1], cam.rotate[1][2]}), list(scene.eye),
+                list(scene.keeper ? vec(scene.keeper->GetPosition()) : Vec{}), list(body3d ? vec(body3d->world.translate) : Vec{}));
+        }
+        answer += std::format(",\"culling\":{}", src::PreCulling::it().get ? static_cast<int>(src::PreCulling::it().get()) : -1);
+        answer += ",\"lights\":[";
+        for (auto* lamp : scene.lamp) {
+            const auto* one = src::Scene::shining(lamp);
+            const auto* in = one ? one->light.get() : nullptr;
+            answer += std::format("{}[{},{},{:.2f},{:.2f},{},{:.2f},{},{},{:.0f},{:.1f},{},{},{}]", lamp == scene.lamp[0] ? "" : ",", lamp != nullptr, one != nullptr, one ? one->currentFade : -1, one ? one->luminance : -1,
+                one ? one->associationCount : 0, in ? in->dimmer : -1, in ? list(vec(in->world.translate)) : "[]",
+                one ? one->cullResult : 0u, in ? in->radius.x : -1, in ? in->diff.r : -1, one ? one->rooms.size() : 0u, one && one->portalGraph != nullptr, one && one->portalStrict);
+        }
+        answer += "]";
+        answer += std::format(",\"face\":{}", list({scene.seen[0], scene.seen[1], scene.seen[2]}));
+        answer += ",\"nodes\":[";
+        {
+            auto* him = scene.keeper ? scene.keeper->Get3D(false) : nullptr;
+            RE::NiAVObject* list4[]{parent, node.get(), scene.sky.get(), him};
+            for (int i = 0; i < 4; ++i) {
+                auto* n = list4[i];
+                auto* f = n ? n->IsFadeNode() : nullptr;
+                answer += std::format("{}[\"{:X}\",{:.2f},{:.0f},{:.0f},{:.0f},{:.2f},{:.0f}]", i ? "," : "", n ? n->flags.flags : 0, f ? f->currentFade : -1, f ? std::sqrt(f->nearDistSqr) : -1, f ? std::sqrt(f->farDistSqr) : -1,
+                    n ? n->worldBound.center.z : 0, n ? n->local.scale : 0, n ? n->worldBound.fRadius : 0);
+            }
+        }
+        answer += "]";
         answer += std::format(",\"emptied\":{},\"inside\":[", collector.emptied);
         for (bool comma = false; const auto id : watch) {          // for boxes: how many things lie in them, and whether they are locked
             auto* r = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);

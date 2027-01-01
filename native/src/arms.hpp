@@ -106,19 +106,15 @@ struct Arms {
         spine.setWorld(spine.world().turned(Quat::turn(right, -angle)));
         if (neck) neck.setWorld(neck.world().mix(head, .8f));       // and keep looking ahead
     }
-    void place(Side& s, int sign, const Hands::Grip& g, Vec dir) {
-        constexpr float palmAlong = 5.5f, palmDeep = 2.6f;          // from the wrist to the middle of the palm
-        const Vec  right = dir.cross(Z), shoulder = s.upper.at(), wrist0 = s.hand.at();
-        const Axes hand0 = s.hand.world();
-        const Vec  wanted = g.palm - g.fingers*palmAlong + g.out*palmDeep;
+    // Brings the wrist to a place and turns the hand, as far as the share says.
+    static void reach(Side& s, int sign, Vec wanted, const Axes& flat, Vec pole, float share) {
+        const Vec   shoulder = s.upper.at(), wrist0 = s.hand.at();
+        const Axes  hand = s.hand.world().mix(flat, share);
         const float l1 = (s.fore[0].at() - shoulder).len(), l2 = (wrist0 - s.fore[0].at()).len();
-        const Arm arm = bend(shoulder, wrist0 + (wanted - wrist0)*weight, l1, l2, right*(.75f*sign) - Z*.7f - dir*.25f);
-        const auto aim = [](Bone& b, Vec child, Vec to) { b.setWorld(b.world().turned(between(child - b.at(), to - b.at()))); };
+        const Arm   arm = bend(shoulder, wrist0 + (wanted - wrist0)*share, l1, l2, pole);
+        const auto  aim = [](Bone& b, Vec child, Vec to) { b.setWorld(b.world().turned(between(child - b.at(), to - b.at()))); };
         aim(s.upper, s.fore[0].at(), arm.elbow);
         aim(s.fore[0], s.hand.at(), arm.wrist);
-        // Fingers up along the ball, the palm on it. The thumbs point at each other.
-        const Axes flat{g.fingers, g.out, g.fingers.cross(g.out)};
-        const Axes hand = hand0.mix(flat, weight);
         // The forearm turns with the hand over its whole length, or the wrist would look wrung out.
         const Axes f = s.fore[0].world();
         Vec across = hand.z*float(-sign);
@@ -131,6 +127,12 @@ struct Arms {
             }
         }
         s.hand.setWorld(hand);
+    }
+    void place(Side& s, int sign, const Hands::Grip& g, Vec dir) {
+        constexpr float palmAlong = 5.5f, palmDeep = 2.6f;          // from the wrist to the middle of the palm
+        // Fingers up along the ball, the palm on it. The thumbs point at each other.
+        reach(s, sign, g.palm - g.fingers*palmAlong + g.out*palmDeep, {g.fingers, g.out, g.fingers.cross(g.out)},
+            dir.cross(Z)*(.75f*sign) - Z*.7f - dir*.25f, weight);
         constexpr float spread[]{0, .10f, .03f, -.05f, -.13f};
         for (int d = 0; d < 5; ++d)
             for (int k = 0; k < 3; ++k) {

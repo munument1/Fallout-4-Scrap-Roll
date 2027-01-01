@@ -53,7 +53,6 @@ Function Choose(Int things, Int points)
     Int total = rest + points
     Int pick = (F(0x816) as Message).Show(things, points, total / 100, total % 100, 0.0, 0.0, 0.0, 0.0, 0.0)
     If pick == 0
-        answer.SetValue(1)
         rest = total % 100
         ; Caps are never burned.
         Form caps = Game.GetForm(0xF)
@@ -62,7 +61,20 @@ Function Choose(Int things, Int points)
             hold.RemoveItem(caps, money, true, pilot)
         EndIf
         hold.RemoveAllItems(None, false)
-        Utility.Wait(1.8)
+        Bool show = !pilot.IsInCombat() && Raise(pilot)
+        answer.SetValue(1)
+        If show
+            ; The plugin runs the picture and says when it is over. Should it ever fail to, the tokens come all the same.
+            GlobalVariable scene = F(0x858) as GlobalVariable
+            Float waited = 0.0
+            While scene.GetValue() == 1.0 && waited < 20.0
+                Utility.Wait(0.2)
+                waited += 0.2
+            EndWhile
+            Lower()
+        Else
+            Utility.Wait(1.8)
+        EndIf
         If total >= 100
             pilot.AddItem(F(0x804), total / 100, false)
         EndIf
@@ -72,6 +84,58 @@ Function Choose(Int things, Int points)
         answer.SetValue(2)
     Else
         answer.SetValue(3)
+    EndIf
+EndFunction
+
+; The Star Keeper's stage stands high above the player for the time of the picture. False when he did not get there in time.
+Bool Function Raise(Actor pilot)
+    Actor keeper = F(0x854) as Actor
+    ObjectReference key = F(0x856) as ObjectReference
+    ObjectReference fill = F(0x857) as ObjectReference
+    If !keeper || !key || !fill
+        Return false
+    EndIf
+    ; The two lights are switched on right here and the plugin takes their shine up. Lights switched on up there stay dark in many interiors.
+    key.MoveTo(pilot, 0.0, 0.0, 100.0, false)
+    fill.MoveTo(pilot, 0.0, 0.0, 90.0, false)
+    key.Enable(false)
+    fill.Enable(false)
+    ; He himself stays near the player, the plugin draws him up there. Nobody can stand that high without falling.
+    keeper.MoveTo(pilot, 0.0, 0.0, 0.0, true)
+    keeper.Enable(false)
+    Float waited = 0.0
+    While waited < 4.0 && !keeper.Is3DLoaded()
+        Utility.Wait(0.1)
+        waited += 0.1
+    EndWhile
+    If waited >= 4.0
+        Lower()
+        Return false
+    EndIf
+    keeper.SetRestrained(true)
+    keeper.SetHeadTracking(false)
+    keeper.SetNotShowOnStealthMeter(true)
+    (F(0x858) as GlobalVariable).SetValue(1)
+    Return true
+EndFunction
+
+Function Lower()
+    (F(0x858) as GlobalVariable).SetValue(0)
+    Int id = 0x854
+    While id <= 0x857
+        ObjectReference it = F(id) as ObjectReference
+        If it
+            it.Disable(false)
+        EndIf
+        id += 1
+    EndWhile
+EndFunction
+
+; After a load. A save made during the picture has the stage in it.
+Function Clear() Global
+    SRCCollector me = F(0x800) as SRCCollector
+    If me
+        me.Lower()
     EndIf
 EndFunction
 

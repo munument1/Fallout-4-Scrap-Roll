@@ -140,6 +140,9 @@ def face(s, yaw):
     s.third()
 
 
+SCENE_INSIDE = os.environ.get("SRC_INSIDE") == "1"
+
+
 def outdoors(s):
     from isolated import street
     street(s, p=(-41668., 58097., 3985.), yaw=270)
@@ -437,6 +440,102 @@ def boxes(s):
     s.note("owned locker", {"taken": q["taken"] - r["taken"], "emptied": q["emptied"] - r["emptied"], "refused as owned": q["refused"][5], "at": [round(v) for v in s.pos()]})
 
 
+def launched(s):
+    """Press the key, wait until the question is really on the screen, answer it with the first button."""
+    shown = lambda: "MessageBoxMenu" in s.call("input.state")["menus"]
+    def until(want, what):
+        end = time.time() + 8
+        while shown() != want:
+            assert time.time() < end, what
+            time.sleep(.05)
+    s.note("fighting", s.c("player.isincombat"))
+    s.call("input.button", key="R", holdMs=90); until(True, "no question came up")
+    time.sleep(.5); s.call("input.button", key="Enter", holdMs=90); until(False, "the question stayed")
+
+
+def stage(s):
+    """Stops the clock of the picture and looks at single moments, and at what the height of the stage does. SRC_MOMENTS="height:second ..." """
+    b = outdoors(s)
+    if SCENE_INSIDE: s.c("coc ConcordMuseum01"); loaded(s)
+    s.third(); s.wait(30); s.c("tcai"); s.c("tdetect"); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    s.c(f"{b.weapon[:-2]}15.additem 1F90A 20"); b.ask(stage=[2500, 2.2]); launched(s); s.wait(100)
+    for word in os.environ.get("SRC_MOMENTS", "2500:2.2 2500:3.0 2500:4.2 2500:4.95 2500:5.5 2500:6.5 2500:7.5 2500:7.95 2500:8.6 2500:9.3").split():
+        up, t = map(float, word.split(":")[:2]); b.ask(stage=[up, t]); s.wait(45); s.shot(f"stage-{up:.0f}-{int(t*100):04d}")
+        r = b.ask(do="state"); s.note(word, {"face": r["face"], "nodes": r["nodes"], "t": r["scene"]["t"], "his3d": r["scene"]["his3d"][2], "at": r["scene"]["at"][2]})
+    b.ask(stage=[2500, -1]); s.wait(60)
+
+
+def picture(s, b, name, act=None, every=.55, pieces=False, load=None):
+    """One launch with the picture, photographed along its own clock. `act` happens once, in the middle of it."""
+    hold, home = b.weapon[:-2] + "15", s.pos()
+    for form, n in (("1F90A", 40), ("F", 25)): s.c(f"{hold}.additem {form} {n}")
+    if pieces:          # after a load the ball shows what is in the hold
+        s.c("save srcpieces"); s.wait(60); s.c("load srcpieces"); loaded(s); s.wait(120); s.note(name + " pieces", b.ask(do="state")["pieces"])
+    launched(s); begin = time.time(); last = None; ended = False
+    while time.time() - begin < 26:
+        q = b.ask(do="state")["scene"]
+        if q["t"] >= 0 and (last is None or q["t"] - last > every):
+            last = q["t"]; s.note(name, {k: q[k] for k in ("t", "at", "his3d", "camera")}); s.shot(f"{name}-{int(q['t']*100):04d}")
+            if act and last > 3.5: act(); act = None
+        elif last is not None and q["t"] < 0: ended = True; break
+        else: time.sleep(.03)
+    def after(label):
+        s.wait(70); q = b.ask(do="state")
+        s.note(label, {"ended": ended, "acted": act is None, "last": last, "scene": q["scene"], "moved": [round(x - y, 1) for x, y in zip(s.pos(), home)], "tokens": s.c(f"player.getitemcount {b.weapon[:-1]}4"),
+               "caps": s.c("player.getitemcount F"), "held": q["held_items"], "grown": q["grown"], "culling": q["culling"], "menus": s.call("input.state")["menus"],
+               "stage": [s.c(f"{b.weapon[:-2]}{n}.getdisabled")[-4:] for n in ("54", "56", "57")]})
+        s.shot(f"{name}-{label.split()[-1]}")
+    after(name + " over")
+    if load:
+        s.c(f"load {load}"); loaded(s); s.wait(200); after(name + " loaded")
+
+
+def scene(s):
+    """The picture after the launch along its clock, then cut short by a key."""
+    b = outdoors(s)
+    s.third(); s.wait(30); s.c("tcai"); s.c("tdetect"); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    picture(s, b, "scene")
+    picture(s, b, "skip", lambda: s.call("input.button", key="Space", holdMs=90), 1.7)
+
+
+def inside(s):
+    """Under a roof: things on the ball, a save in the middle of the picture, a load of it, and then somebody who attacks."""
+    b = outdoors(s)
+    s.c("coc ConcordMuseum01"); loaded(s); s.wait(60); s.note("fighting in the museum", s.c("player.isincombat"))
+    s.c("coc DebugRange"); loaded(s)            # nobody lives here
+    s.third(); s.wait(30); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    picture(s, b, "inside", lambda: s.c("save srcscene"), pieces=True, load="srcscene")
+    def away(): s.c("load srcpieces"); loaded(s)            # an older game is loaded while the picture is still on
+    picture(s, b, "away", away, 1.7)
+    picture(s, b, "fight", lambda: s.c("player.placeatme 22B62E 1"), 1.7)
+
+
+def rooms(s):
+    """What is drawn of the stage in different rooms, at different heights, before and after a load. Each word of SRC_ROOMS is cell:height,height."""
+    b = outdoors(s); hold = b.weapon[:-2] + "15"
+    s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    for word in os.environ.get("SRC_ROOMS", "DebugRange:2500,1500,900,500 load:2500 ConcordMuseum01:2500 load:2500").split():
+        cell, heights = word.split(":"); heights = [float(h) for h in heights.split(",")]
+        if cell == "load": s.c("save srcroom"); s.wait(60); s.c("load srcroom"); loaded(s)
+        else: here = cell; s.c(f"coc {cell}"); loaded(s)
+        s.third(); s.wait(60); s.c(f"{hold}.additem 1F90A 20"); b.ask(stage=[heights[0], 5.5]); launched(s); s.wait(150)
+        for up in heights:
+            b.ask(stage=[up, 5.5]); s.wait(40); s.shot(f"{here}-{'loaded-' if cell == 'load' else ''}{up:.0f}")
+            q = b.ask(do="state"); s.note(word, {"t": q["scene"]["t"], "his3d": q["scene"]["his3d"], "nodes": q["nodes"]})
+        s.note(f"{here} lights", q["lights"])
+        b.ask(stage=[2500, -1]); s.key("Space", 90, 200); s.note(f"{here} culling during and after", [q["culling"], b.ask(do="state")["culling"]])
+
+
+def lamps(s):
+    """Do our lights shine at all? One beside the player in a dark room, and one of the base game for comparison."""
+    b = outdoors(s); s.c("coc DmndDugoutInn01"); loaded(s); s.c(f"player.additem {b.weapon} 1"); b.equip()
+    s.third(); s.wait(60); s.c("player.setangle x 0"); s.shot("none")
+    for name, form in (("stage", f"{b.weapon[:-2]}55"), ("glim", f"{b.weapon[:-2]}59"), ("base", "1FA401")):
+        r = s.call("world.place", form="0x" + form, distance=120, direction=180); i = r.get("ref", r)["formId"]
+        s.c(f"{i[2:]}.setpos z {s.pos()[2] + 130:.0f}"); s.wait(60); s.shot(name); s.note(name, i); s.c(f"{i[2:]}.disable"); s.wait(40)
+    s.shot("none-again")
+
+
 def launch(s):
     """Everything goes up, caps come back, and a full hundred points is a token."""
     b = outdoors(s)
@@ -455,10 +554,14 @@ def launch(s):
     tokens = lambda: [s.c(f"player.getitemcount {f}") for f in (b.weapon[:-1] + "4", "F")]
     s.note("tokens and caps before", tokens())
     r = b.ask(do="state"); s.note("in the hold", r["held_items"])
+    s.note("fighting", s.c("player.isincombat"))
     s.key("R", 90, 25); s.shot("ask"); s.key("Enter", 90, 1)
-    for i in range(7):
-        s.wait(9); s.ctx.shot(f"{s.prefix}-up-{i}")
-    s.wait(120); s.shot("next-ball")
+    end, begun = time.time() + 26, False
+    while time.time() < end:
+        t = b.ask(do="state")["scene"]["t"]; begun |= t >= 0
+        if begun and t < 0: break
+        time.sleep(.1)
+    s.note("picture shown", begun); s.wait(120); s.shot("next-ball")
     r = b.ask(do="state"); s.note("launched", {k: r[k] for k in ("held_items", "pieces", "choosing", "flight", "radius", "arms", "palms", "busy", "grown", "off")})
     s.note("tokens and caps after", tokens())
 
@@ -488,7 +591,7 @@ def bench(s):
     s.call("camera.set", mode="first"); s.wait(40); s.shot("sized-eyes")
 
 
-PARTS = {"hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+PARTS = {"lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():

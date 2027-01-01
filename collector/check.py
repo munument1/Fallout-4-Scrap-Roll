@@ -137,6 +137,11 @@ def follow(dll, marks):
     folder = "FollowMarked/" if marks else "Follow/"
     for name, blob in package.items():
         output(folder + name, blob)
+    # The cutscene: everybody and everything it needs is in the plugin, and none of Father's own files are in the archives.
+    for word in (b"SRCStarKeeper\0", b"SRCStarKeeperOutfit\0", b"SRCRegalHat\0", b"SRCRegalHatAA\0", b"SRCScene\0"):
+        assert esp.count(word) == 1, word
+    for name, blob in package.items():
+        assert b"facegen" not in blob.lower() and b"0002a19a" not in blob.lower(), name
     return {"follow_sha256": {n: digest(b) for n, b in package.items()}}
 
 

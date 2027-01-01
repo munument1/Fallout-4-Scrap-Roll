@@ -6,6 +6,7 @@ from pathlib import Path
 import buildkit as K
 import catalog
 import gear
+import keeper
 import shell
 from kit import Model
 from models import ell
@@ -54,12 +55,15 @@ def build(dll: Path | None, marks=False):
     files[BALL] = marked_ball() if marks else meshes[BALL]
     files["Meshes/ScrapRoll/Collector/Port.nif"] = meshes["Meshes/ScrapRoll/Collector/Port.nif"]
     files.update(K.scripts(K.ROOT / "papyrus", [SCRIPT],
-                           {"ObjectReference": "IsActivationBlocked IsLocked IsQuestItem RemoveAllItems", "Actor": "GetWornItem"}))
+                           {"ObjectReference": "IsActivationBlocked IsLocked IsQuestItem RemoveAllItems", "Actor": "GetWornItem SetHeadTracking",
+                            "Math": "Sin Cos"}))
+    scene, _ = keeper.files()
+    files.update(scene)
     rows += [row for row in shell.make()[0] if row[1] == HOLD]
     rows += [row for row in catalog.make() if row[1] in (0x840, 0x841, 0x842)]
-    rows += choice() + gear.sizes()
+    rows += choice() + gear.sizes() + keeper.records()
     rows.append(K.quest(SCRIPT))
-    package = K.package(rows, files, [K.holding_cell(ROOM, HOLD_REF, "SRCHoldRoom", HOLD)])
+    package = K.package(rows, files, [K.holding_cell(ROOM, HOLD_REF, "SRCHoldRoom", HOLD, keeper.actors())])
     if dll:
         package[DLL] = dll.read_bytes()
         if b":\\Users\\" in package[DLL]:
