@@ -2,6 +2,14 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-01 · The ball follows, moved by an F4SE plugin
+
+- Dropped the planned `SRCFollow.psc`. [native/src](native/src) is an F4SE plugin that shows one ball while weapon 0x801 is equipped and places it every frame. One DLL targets 1.11.240, 1.10.984 and 1.10.163. **1.10.984 and 1.10.163 are untested**, their address tables were not available here.
+- Measured in the private lab on 1.11.240: walking, sprinting, turning, stairs, first person, equipping, save and load, an interior, and contact with cans. [Figures and limits](docs/FOLLOW.md#게임-시험-결과).
+- Four defects found in the game and fixed: the camera's own update never runs through its function table; a node above the bodies is placed but never drawn; the game hides the whole body in first person, and the ball with it; a level wall check took the upper steps of a staircase for a wall.
+- Decisions by the user: the purpose is collecting junk and ordinary items quickly and with fun, and cleaning up settlements. Never break precombines. No jump-specific features. One MCM switch per category. Recorded in [COLLECTION.ko.md](docs/COLLECTION.ko.md). Point values and the handling of vehicles and bodies in [REWARDS.ko.md](docs/REWARDS.ko.md) are proposals.
+- Nothing is collected yet. The party hat is not equipped automatically. Next: pick up loose junk and items on contact and keep them safely through weapon changes and saves.
+
 ## 2027-01-01 · First task on the next PC
 
 - Added [the Korean copy-and-paste task](docs/NEXT_TASK.ko.md) and [repository instructions](AGENTS.md). The task keeps the failed diagnostic intact and describes how to measure and verify one rolling ball in a separate test.

@@ -7,7 +7,8 @@ Run [collector/check.py](../collector/check.py) from the root. The prototype bui
 | ESP and archives | [buildkit.py](../collector/buildkit.py), [pack_ba2.py](../tools/pack_ba2.py) | Local IDs 0x800–0xFFF. One ESL-flagged ESP and two BA2 files. Archive decode and byte comparison. |
 | Equipment | [gear.py](../collector/gear.py), [costume.py](../wear/costume.py) | Custom short melee controller, party hat with the character's face, brass Star Token. Hat uses slots 30 and 46. The installed HEAD rest transform is read at build time. |
 | Drop collision | [gear_physics.py](../collector/gear_physics.py) | Experimental convex payload writer. No game test. These payloads are disconnected from the diagnostic. |
-| Ball and display | [shell.py](../collector/shell.py), [contact.py](../tools/contact.py), [plain.py](../tools/plain.py) | Plain orange sphere with radius 64 game units, about 1.83 m across. Helpers for a hidden cargo container and twenty visual slots. No carrier script yet. |
+| Ball movement | [follow.hpp](../native/src/follow.hpp), [main.cpp](../native/src/main.cpp), [follower.py](../collector/follower.py) | F4SE plugin for 1.11.240, 1.10.984 and 1.10.163 (the last two untested). Shows the ball while weapon 0x801 is equipped, places and rolls it every frame, senses floor and walls. `follow.hpp` has no engine types and is checked by [follow_test.cpp](../native/src/follow_test.cpp). |
+| Ball and display | [shell.py](../collector/shell.py), [contact.py](../tools/contact.py), [plain.py](../tools/plain.py) | Plain orange sphere with radius 64 game units, about 1.83 m across. Helpers for a hidden cargo container and twenty visual slots. |
 | Candidate lists | [catalog.py](../collector/catalog.py), [master reader](../extensions/catalog.py) | Positive selection from locally installed master records. No live contact or inventory mutation. |
 | Offering | [sky.py](../collector/sky.py), [shutters.py](../tools/shutters.py) | Original Star Keeper figure, hat, thumbs-up, star token. The script-free 1280 × 720 SWF has 4.2 seconds of action at 60 fps and a blank tail. |
 | Reproduction | [SRCProbe.psc](../test/collect/SRCProbe.psc), [fixture.py](../test/collect/fixture.py) | The only compiled Papyrus script is an experiment. The old 160-socket fixtures are generated directly for comparison. |
@@ -23,7 +24,7 @@ Use `Game.GetFormFromFile(localID, "ScrapRollCollector.esp")`. The runtime light
 |---|---|---|
 | 800 | SRCCollector quest | Probe script only |
 | 801 / 802 / 803 / 804 | Weapon / hat / armor addon / token | Probe records |
-| 810 / 811 / 812 | Ball / carrier / reference frame | Probe versions differ from future display helpers |
+| 810 / 811 / 812 | Ball / carrier / reference frame | Probe and display helpers only. The follow package shows `Ball.nif` from the plugin and needs no ball record. |
 | 813 | Non-respawning cargo hold | Generated in memory only |
 | 840–847 | Eight candidate FormLists | Checked in memory only |
 | 900–913 / 920–933 | Twenty ARTO and RFCT pairs | Checked in memory only |
@@ -45,8 +46,8 @@ Each count measures base records. A single base can have many placed references.
 
 ## Implementation order after the movement test
 
-1. Connect the weapon lifecycle. Save displaced headgear, restore it when appropriate and handle power armor, switching, cell changes and reload. The hat must not replace the body outfit.
-2. Add bounded contact sampling and preserve the actual item instances and their modifications in a separate cargo store. Visible props can be capped without discarding cargo. Keep large or long objects visible and never rewrite a master item's model path.
+1. Connect the rest of the weapon lifecycle. The plugin already shows and hides the ball. Save displaced headgear, restore it when appropriate and handle power armor, switching, cell changes and reload. The hat must not replace the body outfit.
+2. Add bounded contact sampling from `Follower::touches`, which uses the centre the player sees, and preserve the actual item instances and their modifications in a separate cargo store. Visible props can be capped without discarding cargo. Keep large or long objects visible and never rewrite a master item's model path.
 3. Add an opt-in MCM setting for locked containers. Leave the lock state unchanged. Use only eligible loose items and contents. Do not drain player storage or flatten an entire source inventory with a blanket remove.
 4. Permit only already dead ordinary hostiles after validating their resolved actor base, factions and current state. Skip quests, named and protected actors, children, important NPCs, teammates and living actors. Test the body and loot as a single transaction. No live clone or kill operation is needed.
 5. Verify complete deposit, cancellation, restricted items, save/load and repeat input before adding irreversible offerings. Award once for confirmed cargo after the camera returns. Restore the camera on interruption. Spend the tokens on deliberate ball-size upgrades.

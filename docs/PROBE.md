@@ -33,10 +33,6 @@ sqv SRCCollector
 
 The [session recipe](../test/collect/probe.py) and [adapter](../test/collect/isolated.py) are kept for developers who already have the separate local harness. Neither is required for the manual procedure or the build.
 
-## Next engineering step
+## What came of it
 
-Keep this diagnostic as a baseline. Add a separate `SRCFollow.psc` implementation and test entry point. [shell.py](../collector/shell.py) reserves the name on a future activator. Keep locomotion and the camera in the engine. Move only the collision-free ball. Separate its movement loop from item queries. Try short interpolated moves with bounded prediction and measure the player, visible center, contact center and update intervals together.
-
-Check starts, stops, strafing, reversing, rapid turns, first and third person, combat, stairs, interiors, loading, saving, reloading and a fast weapon swap. Stop pending motion before disposing of a reference. The next build is ready for item collection work when walking no longer leaves a stationary ball, direction changes stay readable and there are no stale visuals or pickups on unequip.
-
-For context, even the [previous game's motion test](https://github.com/munument1/Fallout-4-Scrap-Roll/blob/156d15606514e7b238c83f1c89500acf1e93b10b/docs/HANDOFF.md#reproduce-the-movement-issue) delivered only 24 mover updates in 4.12 seconds at roughly 59 rendered frames per second. Those figures belong to a different implementation. No update-rate test has been run for a working Collector follower.
+The ball is now moved by [an F4SE plugin](FOLLOW.md). The planned `SRCFollow.psc` was dropped: the [previous game's scripted mover](https://github.com/munument1/Fallout-4-Scrap-Roll/blob/156d15606514e7b238c83f1c89500acf1e93b10b/docs/HANDOFF.md#reproduce-the-movement-issue) delivered 24 updates in 4.12 seconds at roughly 59 rendered frames per second, and the reason for avoiding a DLL, Smart App Control on the development PC, is gone. Keep this diagnostic as the baseline.

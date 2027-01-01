@@ -62,6 +62,34 @@ The test compiles `SRCProbe.psc`, builds the hat against the installed skeleton,
 
 When editing the source, run without `--reference` to produce the current report, then compare it with [the recorded baseline](../test/collect/reference.json). A different master revision, compiler or compressor can change the bytes. Investigate differences before updating the baseline. A successful build does not demonstrate movement. Continue with [the in-game reproduction](PROBE.md).
 
+## 4. Build the ball-follow test
+
+The ball is moved by a small F4SE plugin, `native/src`. One DLL targets Fallout 4 **1.11.240** (F4SE 0.7.9), **1.10.984** (F4SE 0.7.2) and **1.10.163** (F4SE 0.6.23). **1.10.984 and 1.10.163 are untested.** The DLL has the entry points and the addresses, but has never run in those game versions. Each game version needs its own [Address Library](https://www.nexusmods.com/fallout4/mods/47327) file. Visual Studio C++ build tools for x64 are required. Fetch the two SDKs at the tested commits into a folder outside the repository.
+
+```powershell
+git clone https://github.com/Dear-Modding-FO4/commonlibf4.git D:\SDK\commonlibf4
+git -C D:\SDK\commonlibf4 checkout 98f464a5f4167f3d4954b1f7773d2b39b4b6c9ef
+git -C D:\SDK\commonlibf4 submodule update --init
+git clone --branch v1.16.0 --depth 1 https://github.com/gabime/spdlog.git D:\SDK\spdlog
+.\native\build.bat D:\SDK\commonlibf4 D:\SDK\spdlog D:\Build\ScrapRollCollector OFF
+```
+
+The fourth argument is `ON` for the build with measurements (`SRC_DIAGNOSTICS`, one extra export) and `OFF` for the normal one. Never distribute the `ON` build. The first build compiles the SDK and takes a few minutes. Later builds take seconds. The motion math has its own checks, which run without the game.
+
+```powershell
+.\native\build.bat D:\SDK\commonlibf4 D:\SDK\spdlog D:\Build\ScrapRollCollector OFF follow_test
+D:\Build\ScrapRollCollector\follow_test.exe
+```
+
+Package the DLL with the equipment and the ball. `--marks` puts green spots on the ball so its turning can be seen.
+
+```powershell
+& $python -B -X utf8 collector/check.py --follow --dll D:\Build\ScrapRollCollector\ScrapRollCollector.dll
+& $python -B -X utf8 collector/check.py --follow --marks --dll D:\Build\ScrapRollCollector\ScrapRollCollector.dll
+```
+
+The results are `build/collect/Follow` and `build/collect/FollowMarked`. Both contain the ESP, two BA2 files and `F4SE/Plugins/ScrapRollCollector.dll`. There is no quest and no Papyrus script in them. Continue with [the follow test](FOLLOW.md). If Windows blocks the DLL with error 4551, Smart App Control is on. Tell the owner of the PC instead of changing security settings.
+
 ## Optional frame inspection
 
 To render individual PNGs from the decoded timeline, install the optional rasterizer in this venv. The public preview uses frames 45, 127 and 182. The original timeline has no audio track.

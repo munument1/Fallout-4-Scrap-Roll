@@ -14,6 +14,7 @@ if not __debug__:
 
 import buildkit as K
 import catalog
+import follower
 import gear
 import gear_physics
 import shell
@@ -50,8 +51,8 @@ def geometry():
     assert all(f"SRPin{i}" in n.str for i in range(shell.LIMIT))
     assert len({i for _, i, _, _ in rows}) == len(rows)
     assert len(rows) == 4 + 2 * shell.LIMIT
-    # Exercise the new display records and the lock node without pretending
-    # that the future SRCFollow script is present or putting it in the probe.
+    # Exercise the new display records and the lock node without putting them
+    # in the probe or in the follow package.
     for sig, i, body, flags in rows:
         if sig == "RFCT":
             assert struct.unpack("<3I", dict(subs(body))["DATA"]) == (K.SELF+i-0x20, 0, 4)
@@ -127,10 +128,26 @@ def probe():
     return {"catalog_counts": counts, "probe_sha256": {n: digest(b) for n, b in package.items()}}
 
 
+def follow(dll, marks):
+    """Gear, ball and plugin for the follow test. Kept apart from the recorded probe."""
+    dependencies()
+    package = follower.build(*gear.make(), dll, marks)
+    esp = package[K.PLUGIN]
+    assert esp[:4] == b"TES4" and struct.unpack_from("<I", esp, 8)[0] == 0x200
+    folder = "FollowMarked/" if marks else "Follow/"
+    for name, blob in package.items():
+        output(folder + name, blob)
+    return {"follow_sha256": {n: digest(b) for n, b in package.items()}}
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--probe", action="store_true",
                      help="Also read local game data and compile the diagnostic ESP plus BA2 files")
+    cli.add_argument("--follow", action="store_true",
+                     help="Also build the ball-follow package from local game data")
+    cli.add_argument("--dll", type=Path, help="ScrapRollCollector.dll to put in the follow package")
+    cli.add_argument("--marks", action="store_true", help="Put green spots on the ball of the follow package")
     cli.add_argument("--reference", action="store_true",
                      help="Require the hashes and counts of the recorded checkpoint")
     opts = cli.parse_args()
@@ -141,7 +158,8 @@ def main():
     output("preview/sky.swf", movie)
     if opts.probe:
         result.update(probe())
-    output("report.json", (json.dumps(result, indent=2, sort_keys=True) + "\n").encode("utf8"))
+    extra = follow(opts.dll, opts.marks) if opts.follow else {}
+    output("report.json", (json.dumps(result | extra, indent=2, sort_keys=True) + "\n").encode("utf8"))
     if opts.reference:
         expected = json.loads((TEST/"reference.json").read_text("utf8"))
         if not opts.probe:

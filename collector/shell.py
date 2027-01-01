@@ -52,7 +52,7 @@ def make():
     files=mesh()
     folder="ScrapRoll\\Collector\\"
     pin=folder+'Port.nif'
-    rows=[K.activate(0x810,'Roller',folder+'Ball.nif','SRCFollow',64),
+    rows=[K.activate(0x810,'Roller',folder+'Ball.nif',size=64),
           K.activate(0x811,'Socket',pin),
           K.activate(0x812,'Basis',folder+'Frame.nif'),
           ('CONT',0x813,fields(EDID=z("SRCCargoHold"),OBND=P('<6h',-1,-1,-1,1,1,1),

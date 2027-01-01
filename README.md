@@ -2,7 +2,7 @@
 
 **Fallout 4 development checkpoint · GPL-3.0-only · No playable release**
 
-This branch is the campaign scavenging prototype. The diagnostic weapon and party hat equipped in a real game test. The ball stayed behind when the player walked. **Start by fixing ball follow in [the movement handoff](docs/PROBE.md).** The test ESP contains no collection system or automatic equipment switch yet.
+This branch is the campaign scavenging prototype. Equip the Scrap Roll weapon and one big orange ball rolls along with the player, moved by an F4SE plugin. [Measured in the game on 1.11.240](docs/FOLLOW.md). **The same DLL targets 1.10.984 and 1.10.163, both untested.** It does not pick anything up yet. The next step is [collecting loose junk and items](docs/COLLECTION.ko.md).
 
 [다음 작업 지시서 · 복사용](docs/NEXT_TASK.ko.md) · [작업 지침](AGENTS.md) · [한국어 개발 인계](docs/HANDOFF.ko.md) · [Work log](WORKLOG.md) · [Build & verify](docs/BUILD.md) · [Source map](docs/SOURCE.md) · [License](LICENSE.txt)
 
