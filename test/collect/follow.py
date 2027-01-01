@@ -536,6 +536,33 @@ def lamps(s):
     s.shot("none-again")
 
 
+# A spread of junk of the base game, by form.
+JUNK = """1F90A 211C4 59A80 5A0D3 69081 AEC5B E7E71 1362DF 155033 15C852 15C89F 171947 181032 1831AC 184DD1 186C4D 187A91 188955 188A04 18E4E7
+194430 1999AB 1A89A0 1A8A7C 1ABC69 1C34BF 1CC26F 1D0307 2057E3 23A518 245B36 2492DC""".split()
+
+
+def heap(s):
+    """Everything collected stays on the ball. How it looks and what it costs with hundreds of things, and after a load."""
+    b = outdoors(s); hold = b.weapon[:-2] + "15"; have = 0
+    s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    b.phase("heap-0", lambda: s.key("event:Forward", 2500, 20), shot=False)
+    for each in [int(n) for n in os.environ.get("SRC_HEAP", "3 10 32").split()]:
+        for f in JUNK: s.c(f"{hold}.additem {f} {each - have}")
+        have = each; s.wait(10)
+        b.ask(do="dress"); t = time.time(); s.wait(5)
+        while (r := b.ask(do="state"))["waiting"] and time.time() - t < 60: s.wait(10)
+        n = r["held_items"]
+        s.note(f"heap-{n}", {"pieces": r["pieces"], "waiting": r["waiting"], "layer": r["layer"], "covered in s": round(time.time() - t, 1)})
+        s.shot(f"heap-{n}")
+        face(s, 270 if each != have else 90 if s.pos()[0] < -41700 else 270); b.phase(f"heap-{n}-walk", lambda: s.key("event:Forward", 2500, 20))
+        x, y, z = s.pos(); s.cam((x - 90, y + 330, z + 120), (x - 40, y, z + 64)); s.shot(f"heap-{n}-side"); s.third(); s.wait(20)
+    s.c("save srcheap"); s.wait(90); s.c("load srcheap"); loaded(s); t = time.time(); s.wait(10)
+    while (r := b.ask(do="state"))["waiting"] and time.time() - t < 60: s.wait(10)
+    s.note("heap loaded", {"pieces": r["pieces"], "held": r["held_items"], "waiting": r["waiting"]}); s.shot("heap-loaded")
+    # Where nobody attacks, or the short launch without the picture takes its place.
+    s.c("coc DebugRange"); loaded(s); s.third(); s.wait(60); s.note("heap indoors", b.ask(do="state")["pieces"]); picture(s, b, "heap-sky", every=.45)
+
+
 def launch(s):
     """Everything goes up, caps come back, and a full hundred points is a token."""
     b = outdoors(s)
@@ -591,7 +618,7 @@ def bench(s):
     s.call("camera.set", mode="first"); s.wait(40); s.shot("sized-eyes")
 
 
-PARTS = {"lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+PARTS = {"heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():

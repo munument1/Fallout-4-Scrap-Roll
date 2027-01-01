@@ -232,10 +232,22 @@ struct Scene {
             RE::NiUpdateData data{};
             root->Update(data);
         }
+        // The picture may find him in the middle of a cough, with a hand before his face. So both arms hang down first.
+        const Vec right = dir.cross(Z);
+        for (int i = 0; i < 2; ++i) {
+            auto& a = limbs.side[i];
+            if (!a.complete()) continue;
+            const Vec side = right*(i ? 1.f : -1.f);
+            limbs.reach(a, i ? 1 : -1, a.upper.at() - Z*34 + side*7 + dir*3, Axes{dir*.12f - Z, side*.95f + dir*.3f, {}}.tidy(), side*.4f - dir*.9f, 1);
+            for (int d = 0; d < 5; ++d)
+                for (int k = d ? 0 : 1; k < 3; ++k)
+                    if (auto& b = a.finger[d][k]; b) b.setLocal(Arms::finger(d ? .30f + .05f*d : .15f));
+            a.hand.update();
+        }
         auto& s = limbs.side[1];
         if (w < .01f || !s.complete()) return;
         // He faces the camera. His right hand comes forward at the height of his chest, knuckles to us, and the thumb goes up.
-        const Vec right = dir.cross(Z), at = s.upper.at();
+        const Vec at = s.upper.at();
         const float pop = 1 + .06f*std::sin(std::min(1.f, (stage() - thumb)*2.2f)*pi);
         const Vec wrist = at + (dir*25 + right*3 - Z*4)*pop;
         const Axes hand = Axes{dir*.80f - right*.60f, dir*.60f + right*.80f, {}}.tidy();
@@ -302,7 +314,7 @@ struct Scene {
         });
     }
     // Returns false when it is over.
-    bool frame(RE::PlayerCharacter* p, RE::NiNode* ballNode, const std::deque<RE::NiPointer<RE::NiAVObject>>& pieces, float dt, bool skip) {
+    bool frame(RE::PlayerCharacter* p, RE::NiNode* ballNode, const std::vector<RE::NiPointer<RE::NiAVObject>>& pieces, float dt, bool skip) {
         t = still >= 0 ? still : t + dt;
 #ifdef SRC_DIAGNOSTICS
         origin.z = p->GetPosition().z + up;
@@ -344,8 +356,9 @@ struct Scene {
         if (s > gather) {
             if (load.empty())
                 for (auto& piece : pieces) load.emplace_back(piece, piece->local);
+            const float apart = .72f/std::max<std::size_t>(60, load.size());       // the last one is in at the same time, however many there are
             for (std::size_t i = 0; i < load.size(); ++i) {
-                const float q = step(gather + .012f*i, gather + .55f + .012f*i, s), out = std::sin(q*pi);
+                const float q = step(gather + apart*i, gather + .55f + apart*i, s), out = std::sin(q*pi);
                 auto&       n = load[i].first;
                 const auto& l = load[i].second;
                 const Vec   v = Quat::turn(Z, 3.5f*q).apply(from(l.translate))*((1 - q) + 1.1f*out);

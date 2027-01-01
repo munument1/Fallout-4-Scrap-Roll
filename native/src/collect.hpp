@@ -2,7 +2,8 @@
 // What the ball picks up. This file decides and shows, the script SRCCollector moves the thing itself into the hold,
 // a container of our own that the game saves. So nothing that was collected depends on this plugin.
 #pragma once
-#include "follow.hpp"
+#include "layer.hpp"
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <unordered_map>
@@ -19,7 +20,6 @@ template <class... Args> bool callScript(const char* function, Args... args) {
 
 struct Collector {
     using Ref = RE::NiPointer<RE::TESObjectREFR>;
-    static constexpr std::size_t shown = 60;        // things seen on the ball, the oldest go first
     static constexpr int perFrame = 4;
 
     RE::TESObjectREFR* hold{};
@@ -29,7 +29,10 @@ struct Collector {
     std::unordered_set<std::uint32_t>        boxes;         // kinds of containers with loot
     std::vector<Ref>                         near;
     std::unordered_map<std::uint32_t, float> asked;         // given to the script, seconds ago
-    std::deque<RE::NiPointer<RE::NiAVObject>> pieces;
+    std::vector<RE::NiPointer<RE::NiAVObject>> pieces;       // everything in the hold is seen on the ball, nothing is left out
+    Layer layer;
+    struct Model { RE::NiPointer<RE::NiNode> node; float size; };
+    std::unordered_map<std::string, Model> models;          // kept only while the ball is being covered
     std::deque<std::string>                  waiting;       // models still to be put on the ball after loading
     float scan{}, sound{}, asking{-1};
     bool  dressed{}, choosing{};           // the question is open, nothing is picked up
@@ -65,9 +68,12 @@ struct Collector {
                 for (auto* e : l->arrayOfForms) if (e) boxes.insert(e->GetFormID());
     }
     void clearPieces() {
-        for (auto& p : pieces) if (p && p->parent) p->parent->DetachChild(p.get());
+        for (auto& p : pieces) if (p->parent) p->parent->DetachChild(p.get());
         pieces.clear();
         waiting.clear();
+        models.clear();
+        layer = {};
+        placed = 0;
     }
     void reset() {          // another game was loaded
         clearPieces();
@@ -151,6 +157,11 @@ struct Collector {
         const char* path = m ? m->GetModel() : nullptr;
         return path && *path ? path : nullptr;
     }
+    // One copy for every thing. Ammunition and caps come by the hundred and are shown as handfuls.
+    static std::uint32_t copies(RE::TESBoundObject* thing, std::uint32_t n) {
+        const bool many = thing->GetFormType() == RE::ENUM_FORM_ID::kAMMO || thing->GetFormID() == 0xF;
+        return many ? (n + 11)/12 : n;
+    }
     void unpack(RE::PlayerCharacter* p, float dt) {
         if (!box.id || (!box.done && (box.age += dt) < 2)) return;
         bool any = false;
@@ -162,7 +173,7 @@ struct Collector {
             any = true;
             taken += static_cast<int>(more);
             if (const char* path = model(thing))
-                for (std::uint32_t i = 0; i < std::min(more, 3u); ++i) waiting.emplace_back(path);
+                for (std::uint32_t i = 0; i < copies(thing, more); ++i) waiting.emplace_back(path);
         }
         emptied += any;
         box = {};
@@ -179,15 +190,12 @@ struct Collector {
         if (auto* n = o->IsNode())
             for (auto& c : n->children) strip(c.get());
     }
-    void add(RE::NiNode* ball, RE::NiAVObject* copy) {
+    void add(RE::NiNode* ball, RE::NiAVObject* copy, Vec out, float size) {
         strip(copy);
         copy->SetAppCulled(false);
         ball->AttachChild(copy, true);
         pieces.emplace_back(copy);
-        while (pieces.size() > shown) {
-            if (auto& p = pieces.front(); p && p->parent) p->parent->DetachChild(p.get());
-            pieces.pop_front();
-        }
+        layer.add(out, size);
     }
     // A copy of the thing as it lies there, turned with the ball from now on and sunk in a little.
     bool stick(RE::NiNode* ball, RE::NiAVObject* shape) {
@@ -199,15 +207,16 @@ struct Collector {
                           {b.rotate[2][0], b.rotate[2][1], b.rotate[2][2]}};
         const Vec middle{shape->worldBound.center.x, shape->worldBound.center.y, shape->worldBound.center.z};
         const Vec centre{b.translate.x, b.translate.y, b.translate.z}, out = middle - centre;
-        const float far = 64*b.scale + shape->worldBound.fRadius*.1f;
-        const Vec at = Vec{s.translate.x, s.translate.y, s.translate.z} + unit(out)*(far - out.len()) - centre;
+        const Vec   way = unit(out), side{way.dot(row[0]), way.dot(row[1]), way.dot(row[2])};
+        const float far = (Layer::radius + layer.height(side))*b.scale + shape->worldBound.fRadius*.1f;
+        const Vec at = Vec{s.translate.x, s.translate.y, s.translate.z} + way*(far - out.len()) - centre;
         for (int i = 0; i < 3; ++i) {
             const Vec axis{s.rotate[i][0], s.rotate[i][1], s.rotate[i][2]};
             for (int k = 0; k < 3; ++k) copy->local.rotate[i][k] = axis.dot(row[k]);
         }
         copy->local.translate = {at.dot(row[0])/b.scale, at.dot(row[1])/b.scale, at.dot(row[2])/b.scale};
         copy->local.scale = s.scale/b.scale;
-        add(ball, copy);
+        add(ball, copy, side, shape->worldBound.fRadius/b.scale);
         return true;
     }
     // The picture is not saved. After loading, the ball is covered again from what lies in the hold.
@@ -218,27 +227,35 @@ struct Collector {
         const RE::BSAutoReadLock lock{list->rwLock};
         for (auto& item : list->data) {
             const char* path = item.object ? model(item.object) : nullptr;
-            for (std::uint32_t i = 0, n = std::min(item.GetCount(), 3u); path && i < n && waiting.size() < shown; ++i) waiting.emplace_back(path);
+            for (std::uint32_t i = 0, n = path ? copies(item.object, item.GetCount()) : 0; i < n; ++i) waiting.emplace_back(path);
         }
     }
     void dress(RE::NiNode* ball) {
         const std::string path = std::move(waiting.front());
         waiting.pop_front();
-        RE::BSModelDB::DBTraits::ArgsType how{};
-        how.prepareAfterLoad = how.performProcess = how.loadTextures = how.createFadeNode = true;
-        RE::NiPointer<RE::NiNode> source;
-        if (RE::BSModelDB::Demand(path.c_str(), &source, how) != RE::BSResource::ErrorCode::kNone || !source) return;
-        auto* copy = static_cast<RE::NiAVObject*>(source->Clone());
+        auto [known, fresh] = models.try_emplace(path);
+        auto& source = known->second;
+        if (fresh) {
+            RE::BSModelDB::DBTraits::ArgsType how{};
+            how.prepareAfterLoad = how.performProcess = how.loadTextures = how.createFadeNode = true;
+            if (RE::BSModelDB::Demand(path.c_str(), &source.node, how) != RE::BSResource::ErrorCode::kNone) source.node = nullptr;
+        }
+        auto* copy = source.node ? static_cast<RE::NiAVObject*>(source.node->Clone()) : nullptr;
         if (!copy) return;
+        if (!source.size) {
+            RE::NiUpdateData data{};
+            copy->Update(data);
+            source.size = std::max(.5f, copy->worldBound.fRadius);
+        }
         const int   i = placed++;
-        const float h = 1 - 2*(std::fmod(i*.618034f, 1.f)), a = i*2.399963f, w = std::sqrt(std::max(0.f, 1 - h*h));
-        const Vec   out{w*std::cos(a), w*std::sin(a), h};
-        const Quat  q = between(Z, out)*Quat::turn(Z, a*1.7f);
+        const Vec   out = spread(i);
+        const Quat  q = between(Z, out)*Quat::turn(Z, i*1.7f);
         const Vec   row[]{q.apply({1, 0, 0}), q.apply({0, 1, 0}), q.apply({0, 0, 1})};
         for (int r = 0; r < 3; ++r) copy->local.rotate[r] = {row[r].x, row[r].y, row[r].z, 0};
-        copy->local.translate = {out.x*63, out.y*63, out.z*63};
+        const float far = Layer::radius - 1 + layer.height(out);
+        copy->local.translate = {out.x*far, out.y*far, out.z*far};
         copy->local.scale /= ball->world.scale;      // the ball is scaled, the things on it are not
-        add(ball, copy);
+        add(ball, copy, out, source.size/ball->world.scale);
     }
     // The script has the last word. What it left lying, a quest item for one, comes off the ball again.
     void settle(float dt) {
@@ -268,7 +285,9 @@ struct Collector {
             plan();
             dressed = true;
         }
-        if (!waiting.empty()) dress(node);
+        // A full ball takes some moments to cover after a load. No frame gets more than two milliseconds of it.
+        for (const auto since = std::chrono::steady_clock::now(); !waiting.empty() && std::chrono::steady_clock::now() - since < std::chrono::milliseconds(2);) dress(node);
+        if (waiting.empty()) models.clear();
         if (menu) return;
         settle(dt);
         unpack(p, dt);

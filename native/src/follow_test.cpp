@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Motion checks without the game.
 #include "follow.hpp"
+#include "layer.hpp"
 #include "reach.hpp"
 #include <cstdio>
 #include <functional>
@@ -162,6 +163,31 @@ int main() {
         check("hands rest when the ball does", h.moving < .02f, h.moving);
         Hands b; b.roll(0, 1/60.f); const float p0 = b.phase = .5f; b.roll(-5, 1/60.f);
         check("rolling back turns the motion round", b.phase < p0, b.phase);
+    }
+    {
+        int wrong = 0;
+        for (int i = 0; i < Layer::rows*Layer::columns; ++i) wrong += Layer::at(Layer::middle(i)) != i;
+        check("fields of the layer are found again", !wrong, float(wrong));
+        const auto cover = [](int things, float size) {
+            Layer l;
+            for (int i = 0; i < things; ++i) l.add(spread(i), size);
+            return l;
+        };
+        int bare = 0;
+        for (const float f : cover(900, 8).filled) bare += f == 0;
+        check("900 things leave no bare field", bare < 6, float(bare));
+        const float some = cover(300, 8).mean(), more = cover(1000, 8).mean(), lots = cover(20000, 12).mean();
+        std::printf("    300 things lie %.1f deep, 1000 things %.1f\n", some, more);
+        check("more things make the ball thicker", some > .5f && more > some*2, more);
+        check("the layer never reaches the player", lots <= Layer::most, lots);
+        Layer one; float before = -1; bool rising = true;
+        for (int i = 0; i < 40; ++i) {
+            const float h = one.height({0, 1, 0});
+            rising &= h > before;
+            before = h;
+            one.add({0, 1, 0}, 8);
+        }
+        check("what comes later lies on top", rising && one.height({0, -1, 0}) == 0, before);
     }
     std::printf(failed ? "%d failed\n" : "All motion checks passed.\n", failed);
     return failed != 0;

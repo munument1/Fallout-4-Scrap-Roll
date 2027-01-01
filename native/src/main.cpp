@@ -567,6 +567,8 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
             comma = true;
         }
         answer += "]";
+        if (in.find("\"dress\"") != std::string::npos) collector.dressed = false;
+        answer += std::format(",\"layer\":{:.1f}", collector.layer.mean());
         answer += std::format(",\"radius\":{:.0f},\"flight\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
             ball.radius, flight, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
             arms.hands.phase, dressedAs);
