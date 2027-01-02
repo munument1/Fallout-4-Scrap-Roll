@@ -2,6 +2,22 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-02 · Bodies without a limit, robbing the living, scenery and settlements
+
+- Decisions by the user: emptying the ball also takes what the bodies carry, there is no limit on their number, big creatures, settlers and turrets stick too, and a body is worth caps by its size. The prices are proposals. [Rules](docs/REWARDS.ko.md#시체-구현)
+- The script keeps the bodies in an array, and those end at 128. Past that no more stick until the ball is emptied.
+- Creatures and cars much larger than a man are shown smaller on the ball, or they cover the player. On the ground they have their own size.
+- A turret that breaks down is hidden by the game, which lays a pile of wreckage there, as it does for somebody burnt to ashes. The pile sticks to the ball and the hidden actor goes along with it.
+- Living enemies lose what they carry and stay alive. In power armor only the plates go. They keep their clothes: the game dressed them again within a second, and telling their kind to wear nothing was tried and dropped by the user.
+- Scenery sticks when the game has a recipe to scrap it: movable things everywhere, fixed ones only inside the player's own settlement. What the player built or moved in workshop mode stays. Nothing is changed in a cell, the piece is only disabled, and what is merged into combined scenery cannot be found by the ball at all.
+- Scenery cannot be kept in a container. The script's `AddItem` refuses it, and put there by the plugin it was gone after a load. Now the hold gets the scrap at once, and what it was before is a look kept in F4SE's part of the save.
+- Quest things and what the game shows large (bobbleheads, magazines, some uniques) were left alone at first, because two runs ended in the graphics driver while bodies were put down. Both times a raider of a quest had carried the serum, and the same crash came from the console command alone, without the ball. Without screenshots neither crashes: the capture of the test tool, taken while the game draws the thing large, ends in the 2023 graphics driver of this machine. So it is not this mod.
+- After that the user decided to have them picked up. They never stay on the ball. The moment it touches them, or a body or box that holds them, they go into the player's inventory, so a launch cannot lose them. Loose ones are activated as if by hand, so their own scripts notice. Living enemies who carry a quest thing are left alone until they are dead, and so are the bodies a quest watches.
+- Settlers only go down for a while when somebody other than the player hits them. `IsDead(false)` counts those as dead and the script then refuses them, which left them shown on the ball for a moment. The plugin asks `IsDead(true)` now.
+- A body that does not show up in time after a load is asked for again, up to six times.
+- Legendary gear is never sold, by decision of the user. The game shows each legendary thing large when the player gets it and stands still until a button is pressed. Handed over before a launch, that held up the picture and the caps. So they wait in the hold, also those that bodies carry, and come to the player after the caps. Before things go into the workshop the player gets them first.
+- Thirteen switches, kept in the save, with an MCM page. They work without MCM. The page itself has not been tried.
+
 ## 2027-01-01 · The dead stick to the ball
 
 - Dead enemies stick when the ball touches them, up to twelve at a time, stiff and with arms and legs spread as in the game this bows to. That pose was the user's remark. What they carry stays on them. Emptying the ball puts them down one after the other on one heap; launching takes them along, and what they carry counts for the caps. That a body has no price of its own is a proposal. [Rules](docs/COLLECTION.ko.md#시체-붙이기)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -137,6 +138,14 @@ def follow(dll, marks):
     folder = "FollowMarked/" if marks else "Follow/"
     for name, blob in package.items():
         output(folder + name, blob)
+    # The switches are found by their place in the row, so the plugin, the DLL and the menu have to agree on it.
+    source = (K.ROOT / "native/src/collect.hpp").read_text("utf8")
+    row = re.search(r"enum Switch \{([^}]*)\}", source).group(1).replace(" ", "").split(",")
+    assert row == ["k" + name for name, *_ in follower.SETTINGS] + ["kSwitches"], row
+    assert f"0x{follower.SWITCHES:X} + i" in source
+    page = json.loads(package[follower.MCM])
+    assert [int(x["valueOptions"]["sourceForm"].split("|")[1], 16) for x in page["content"] if x["type"] == "switcher"] \
+        == [follower.SWITCHES + i for i in range(len(follower.SETTINGS))]
     # The cutscene: everybody and everything it needs is in the plugin, and none of Father's own files are in the archives.
     for word in (b"SRCStarKeeper\0", b"SRCStarKeeperOutfit\0", b"SRCRegalHat\0", b"SRCRegalHatAA\0", b"SRCScene\0"):
         assert esp.count(word) == 1, word

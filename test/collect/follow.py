@@ -84,7 +84,7 @@ def lab():
 def install(L, folder):
     sys.path.insert(0, str(ROOT / "collector"))
     import follower
-    files = {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file()}
+    files = {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file() and "MCM" not in p.parts}       # that menu is not in the lab
     assert set(files) == {"ScrapRollCollector.esp", "ScrapRollCollector - Main.ba2", "ScrapRollCollector - Textures.ba2", follower.DLL}
     L.own_lab()
     assert L.idle() and not L.ACTIVE.exists() and not L.TRIAL
@@ -618,7 +618,9 @@ def bodies(s):
     for i, kind in enumerate(kinds):
         s.c("player.setangle z 270")
         r = s.call("world.place", form="0x" + kind, distance=330, direction=0); dead.append(r.get("ref", r)["formId"][2:])
-        s.wait(25); s.c(f"{dead[-1]}.kill"); s.wait(60); s.shot(f"lying-{kind}")
+        s.wait(25)
+        if kind in os.environ.get("SRC_SETTLERS", "14CEA8").split(): s.note("linked", s.c(f'{dead[-1]}.cf "ObjectReference.SetLinkedRef" {os.environ.get("SRC_BENCH", "1D0E2")} 54BA6'))
+        s.c(f"{dead[-1]}.kill 14"); s.wait(int(os.environ.get("SRC_REST", "60"))); s.shot(f"lying-{kind}"); s.note(f"carries {kind}", [s.c(f"{dead[-1]}.getitemcount")[-60:], s.c(f"{dead[-1]}.inv")[:900]])
         at = [float(s.c(f"{dead[-1]}.getpos {q}").split(">>")[1]) for q in "xy"]
         if abs(at[1] - 58097) < 900: s.c(f"player.setpos x {at[0] + 260}"); s.c(f"player.setpos y {at[1]}"); s.wait(15)          # not yet on the ball
         s.key("event:Forward", 1000, 20); look(f"after {kind}"); s.shot(f"carried-{kind}")
@@ -640,6 +642,167 @@ def bodies(s):
     for i, (u, v) in enumerate(((260, 0), (0, 260))): s.cam((hx + u, hy + v, z + 170), (hx, hy, z + 30)); s.shot(f"heap-{i}")
     s.third()
     s.note("where", [(k, s.c(f"{d}.getpos z")[-8:], s.c(f"{d}.getdead")[-4:], s.c(f"{d}.getitemcount F")[-5:]) for k, d in zip(kinds, dead)]); s.note("player", z)
+    s.note("left on them", [(k, s.c(f"{d}.inv")[:600]) for k, d in zip(kinds, dead)]); s.note("player has", s.c("player.inv")[:3000])
+
+
+def rob(s):
+    """Living enemies lose what they carry and live on. A settler and a friend keep theirs. Later they are still without it."""
+    b = outdoors(s)
+    s.c(f"player.additem {b.weapon} 1"); b.equip()
+    look = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("robbed", "pieces", "refused", "worth", "bodies", "held_items")})
+    kinds, them = os.environ.get("SRC_KINDS", "DE969 147389 1533A7 B2BF2 14CEA8").split(), []
+    for kind in kinds:
+        s.c("player.setangle z 270"); r = s.call("world.place", form="0x" + kind, distance=420, direction=0); them.append(r.get("ref", r)["formId"][2:]); s.wait(50)
+        d = them[-1]; s.note(f"{kind} before", [s.c(f"{d}.gethostiletoactor player")[-10:], s.c(f"{d}.inv")[:900]]); s.shot(f"before-{kind}")
+        at = [float(s.c(f"{d}.getpos {q}").split(">>")[1]) for q in "xy"]; s.c(f"player.setpos x {at[0] + 300}"); s.c(f"player.setpos y {at[1]}"); s.wait(15)
+        s.key("event:Forward", 900, 60); look(f"after {kind}"); s.shot(f"after-{kind}"); s.note(f"{kind} after", [s.c(f"{d}.getdead")[-5:], s.c(f"{d}.inv")[:600]])
+        s.c("player.setpos x -41668"); s.c("player.setpos y 58097"); s.wait(15)
+    around(s, "ball")
+    s.c("tcai"); s.wait(240); s.shot("fighting"); s.note("fighting", [(k, s.c(f"{d}.isincombat")[-5:], s.c(f"{d}.getdead")[-5:], s.c(f"{d}.inv")[:300]) for k, d in zip(kinds, them)]); s.c("tcai")
+    s.c("save srcrob"); s.wait(60); s.c("coc DebugRange"); loaded(s); s.wait(60); s.c("coc SanctuaryExt"); loaded(s); s.wait(90)
+    s.note("later", [(k, s.c(f"{d}.inv")[:500]) for k, d in zip(kinds, them)])
+    s.c("load srcrob"); loaded(s); s.third(); s.wait(150); look("loaded"); s.note("loaded", [(k, s.c(f"{d}.inv")[:500]) for k, d in zip(kinds, them)]); s.shot("loaded")
+    s.c(f"{them[0]}.kill"); s.wait(60); s.note("dead", s.c(f"{them[0]}.inv")[:500])
+
+
+def featured(s):
+    """The game shows some things large when the player gets them. First without the ball, then out of the hold, then off a body."""
+    b = outdoors(s); hold = b.weapon[:-2] + "15"; things = os.environ.get("SRC_FEATURED", "EC4F7 178B63").split()
+    def watch(label):
+        for i in range(4): s.wait(25); s.shot(f"{label}-{i}")
+        s.key("Escape", 60, 20); s.key("Escape", 60, 40); s.note(label, "still running")
+    for t in things: s.c(f"player.additem {t} 1"); watch(f"console-{t}")
+    s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(60)
+    for t in things: s.c(f"player.additem {t} 1"); watch(f"ball-{t}")
+    for t in things:
+        s.c(f"{hold}.additem {t} 1"); s.wait(20); s.key("R", 90, 25); s.key("Down", 90, 8); s.key("Enter", 90, 1); watch(f"hold-{t}"); s.note("worth", b.ask(do="state")["worth"])
+
+
+def legendary(s):
+    """A legendary gun from the ground and one from a body are not sold. They come to the player as they were."""
+    b = outdoors(s); s.c(f"player.additem {b.weapon} 1"); b.equip()
+    look = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("rare", "worth", "bodies", "pieces", "held_items")})
+    def put(form, mod=None):
+        s.c("player.setangle z 270"); r = s.call("world.place", form="0x" + form, distance=230 if form == "4822" else 330, direction=0); d = r.get("ref", r)["formId"][2:]; s.wait(25)
+        if mod: s.note("mod", s.c(f"{d}.attachmod {mod}")[-80:])
+        return d
+    def roll(): s.wait(20); s.key("event:Forward", 1000, 60); s.c("player.setpos x -41668"); s.c("player.setpos y 58097"); s.wait(15)
+    for kind in os.environ.get("SRC_KINDS", "17E6F9").split():
+        d = put(kind); s.c(f"{d}.kill"); s.wait(60); s.note("carries", s.c(f"{d}.inv")[:900])
+        at = [float(s.c(f"{d}.getpos {q}").split(">>")[1]) for q in "xy"]; s.c(f"player.setpos x {at[0] + 260}"); s.c(f"player.setpos y {at[1]}"); roll(); look("legendary body")
+    s.c("coc ConcordMuseum01"); loaded(s); s.third(); s.wait(40)            # in a settlement guns lying about are the player's
+    for label, mod in (("plain gun", None), ("legendary gun", "1F6AD4")):
+        r = s.call("world.place", form="0x4822", distance=230, direction=0); d = r.get("ref", r)["formId"][2:]; s.wait(30)
+        if mod: s.note("mod", [s.c(f"{d}.attachmod {mod}")[-80:], s.c(f"{d}.amod {mod}")[-80:]])
+        s.key("event:Forward", 900, 60); look(label)
+    s.c("save srclegend"); s.wait(60); s.c("load srclegend"); loaded(s); s.third(); s.wait(200); look("loaded")
+    s.key("R", 90, 25); s.shot("ask"); s.key("Enter", 90, 1)
+    for k in range(6): s.wait(15); s.note(f"menus {k}", s.call("input.state")["menus"])
+    look("launched")
+    end, begun = time.time() + 30, False
+    while time.time() < end:
+        t = b.ask(do="state")["scene"]["t"]; begun |= t >= 0
+        if begun and t < 0: break
+        time.sleep(.1)
+    for k in range(40):                      # the caps first, then the legendary thing, shown large until a button is pressed
+        open_ = s.call("input.state")["menus"]
+        if "ExamineMenu" in open_: break
+        s.wait(10)
+    s.note("shown large", [k, open_, s.c("player.getitemcount F")]); closed(s); s.wait(100); look("after the picture"); have = s.c("player.inv"); s.note("in the pocket", have[:900])
+    # what came back is dropped, rolled up from the ground and then put into the workshop of an own settlement
+    mine = [m[1] for m in re.finditer(r"\(00([0-9A-F]{6})\)", have) if m[1] not in ("021B3B", "00000F")]
+    for form in mine: s.c(f"player.drop {form} 1")
+    s.wait(60); look("dropped"); s.key("event:Forward", 700, 60); s.key("event:Back", 1400, 60); look("rolled up again")
+    hold, home = b.weapon[:-2] + "15", os.environ.get("SRC_BENCH", "1D0E2")
+    s.c("coc StarlightDriveInExt"); loaded(s); s.third(); s.c("player.setpos x -41668"); s.c("player.setpos y 58097"); s.wait(90); s.c(f'{home}.cf "WorkshopScript.SetOwnedByPlayer" 1'); s.wait(300); s.c(f"{hold}.additem 1F90A 7")
+    s.key("R", 90, 150); s.key("Down", 90, 15); s.key("Enter", 90, 120); closed(s); s.wait(120); look("put into the workshop")
+    s.note("workshop", [(f, s.c(f"{home}.getitemcount {f}")[-8:], s.c(f"player.getitemcount {f}")[-8:]) for f in mine + ["1F90A"]])
+
+
+def closed(s):
+    """The game stands still while it shows a thing large. Press what closes that."""
+    for key in ("Enter", "E", "Tab", "Enter", "E", "Tab"):
+        menus = s.call("input.state")["menus"]
+        if "ExamineMenu" not in menus: return
+        s.key(key, 90, 25); s.note(f"large, pressed {key}", s.call("input.state")["menus"])
+
+
+def personal(s):
+    """What a quest wants and what the game shows large goes straight to the player, from the ground, a body and a box."""
+    b = outdoors(s); s.c("coc ConcordMuseum01"); loaded(s); s.third(); s.wait(40); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(40)
+    look = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("refused", "bodies", "pieces", "held_items", "worth")})
+    start, turn = s.pos(), s.call("world.get", ref="0x14")["ref"]["angle"][2]
+    def put(form, distance=230):
+        for axis, v in zip("xyz", start): s.c(f"player.setpos {axis} {v}")
+        s.c(f"player.setangle z {math.degrees(turn)}"); s.wait(20)
+        r = s.call("world.place", form="0x" + form, distance=distance, direction=0); d = r.get("ref", r)["formId"][2:]; s.wait(30); return d
+    def roll(label):
+        s.key("event:Forward", 900, 60); look(label)
+        closed(s)
+        s.key("event:Back", 900, 40)
+    has = lambda *f: [s.c(f"player.getitemcount {x}")[-5:] for x in f]
+    things = os.environ.get("SRC_SHOWN", "178B63 EC4F7").split()
+    s.note("strength before", s.c("player.getav strength"))
+    for form in things: put(form); roll(f"ground {form}"); s.note("in the pocket", has(form))
+    s.note("strength after", s.c("player.getav strength"))
+    d = put(os.environ.get("SRC_KIND", "20F489"), 300); s.c(f"{d}.additem EC4F7 1"); s.c(f"{d}.kill 14"); s.wait(120)
+    at = [float(s.c(f"{d}.getpos {q}").split(">>")[1]) for q in "xy"]; x, y, z = s.pos(); s.note("body at", [at, x, y])
+    roll("body"); s.note("in the pocket", has("EC4F7") + [s.c(f"{d}.getitemcount EC4F7")[-5:]])
+    # a real quest item, in a quest alias, as it lies in the game
+    for quest, ref, form, cell in json.loads(os.environ.get("SRC_QUEST", '[["bobblehead","180a2d","178b63",0],["serum","145730","b254d",0],["prop gun","8bb36","8bb31",0],["photo","18ac51","18ac1e",0]]')):
+        s.c(f"player.moveto {ref}"); loaded(s); s.third(); s.wait(60); closed(s); s.key("event:Back", 500, 30); closed(s)
+        s.note("quest item", [ref, form, s.c(f"{ref}.getdisabled")[-5:], has(form)]); s.key("event:Forward", 1300, 60); closed(s); look(f"quest {quest}"); s.note("in the pocket", has(form))
+    s.key("R", 90, 150); s.key("Enter", 90, 1); s.wait(900); s.note("after the launch", has(*things))
+
+
+def settler(s):
+    """Why the script leaves somebody lying: what it sees of him, and what happens when it is asked by hand."""
+    b = outdoors(s)
+    for kind, tie in (("14CEA8", True), ("14CEA8", False), ("20F489", False)):
+        s.c("player.setangle z 270"); r = s.call("world.place", form="0x" + kind, distance=330, direction=0); d = r.get("ref", r)["formId"][2:]; s.wait(40)
+        if tie: s.c(f'{d}.cf "ObjectReference.SetLinkedRef" 1D0E2 54BA6')
+        s.c(f"{d}.kill 14" if tie else f"{d}.kill"); s.wait(80)          # only the player can kill a settler, others knock him down
+        s.note(f"{kind} {tie}", [(f, s.c(f"{d}.{f}")[-60:]) for f in ("getdead", "getplayerteammate", "getdisabled", "getisid " + kind, "getessential", "isinfaction 1b513")])
+        s.note("asked", s.c(f'cgf "SRCCollector.Carry" {int(d, 16) - 2**32} 0')[-120:]); s.wait(120)
+        s.note("list", [b.ask(do="state")["bodies"], s.c(f"{d}.getpos z")[-10:], s.c(f"{d}.getdisabled")[-6:]])
+    log = (sys.modules["lab"].INI / "Logs/Script/Papyrus.0.log").read_text("utf8", "replace").splitlines()
+    s.note("script log", [x[-260:] for x in log if "SRC" in x or "crapRoll" in x][-25:])
+
+
+def over(s, form):
+    """Put the player so that the ball comes down on a placed thing, and roll a little."""
+    at = [float(s.c(f"{form}.getpos {q}").split(">>")[1]) for q in "xyz"]
+    s.c(f"player.setpos x {at[0] + 140}"); s.c(f"player.setpos y {at[1]}"); s.c(f"player.setpos z {at[2] + 40}"); s.c("player.setangle z 270"); s.wait(12); s.key("event:Forward", 350, 20)
+
+
+def tidy(s):
+    """Starlight Drive-In. Nothing goes while it is somebody else's. When it is the player's, debris and cars go and the rest stays."""
+    b = outdoors(s); s.c(f"player.additem {b.weapon} 1"); b.equip(); bench = os.environ.get("SRC_BENCH", "1D0E2")
+    look = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("pieces", "refused", "worth", "kept", "held_items", "cost")})
+    loose = "96658 96657 96650 96651 96659 1B87DE 1B87E2 1D10F".split(); still = "9664F 9664D 1B87E0 96653 1D0FE".split(); stay = "30501 15F7A9 335A1 195228".split()
+    off = lambda forms: [(f, s.c(f"{f}.getdisabled")[-5:].strip()) for f in forms]
+    for f in loose[:3]: over(s, f)
+    look("not ours"); s.note("not ours", off(loose[:3]))
+    s.c(f'{bench}.cf "WorkshopScript.SetOwnedByPlayer" 1'); s.wait(60)
+    r = s.call("world.place", form="0x" + os.environ.get("SRC_CONE", "1A1D5"), distance=60, direction=0); own = r.get("ref", r)["formId"][2:]; over(s, own); s.note("built by the player", off([own]))
+    for f in loose + still: over(s, f); s.shot(f"over-{f}")
+    look("ours"); s.note("loose", off(loose)); s.note("still", off(still)); around(s, "ball")
+    for f in stay: over(s, f)
+    look("more"); s.note("sink, stove, tree, lamp", off(stay))
+    s.c("save srctidy"); s.wait(60); s.c("load srctidy"); loaded(s); s.third(); s.wait(200); look("loaded"); around(s, "loaded")
+    parts = ("731A4", "106D98", "1BF72D", "1FAA5", "AEC5C", "AEC5E", "59B3E")
+    s.note("workshop before", s.c(f"{bench}.inv")[:900]); s.key("R", 90, 150); s.shot("ask"); s.key("Down", 90, 15); s.key("Enter", 90, 120)
+    s.note("workshop after", s.c(f"{bench}.inv")[:1500]); look("emptied"); s.note("after", off(loose + still))
+
+
+def road(s):
+    """Cones, carts and a car on an open road, launched for caps. Nothing that is fixed goes."""
+    b = outdoors(s); s.c(f"player.additem {b.weapon} 1"); forms = os.environ["SRC_ROAD"].split()
+    look = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("pieces", "refused", "worth", "kept", "held_items", "cost")})
+    s.c(os.environ.get("SRC_CELL", "cow Commonwealth -15 11")); loaded(s); s.third(); s.wait(60); b.equip()
+    for f in forms: over(s, f); s.shot(f"over-{f}")
+    look("road"); s.note("gone", [(f, s.c(f"{f}.getdisabled")[-5:].strip()) for f in forms]); around(s, "ball")
+    s.note("caps before", s.c("player.getitemcount F")); launched(s); s.wait(500); s.note("caps after", s.c("player.getitemcount F")); look("after"); s.shot("after")
 
 
 def crowd(s):
@@ -647,7 +810,7 @@ def crowd(s):
     b = outdoors(s)
     s.c(f"player.additem {b.weapon} 1"); b.equip(); dead = []
     b.phase("crowd-empty", lambda: s.key("event:StrafeLeft", 900, 0), shot=False); s.c("player.setpos y 58097")
-    for i in range(14):
+    for i in range(int(os.environ.get("SRC_MANY", "14"))):
         s.c("player.setangle z 270"); r = s.call("world.place", form="0x" + ("20F489", "EDCCF")[i % 2], distance=190, direction=0); dead.append(r.get("ref", r)["formId"][2:])
         s.wait(8); s.c(f"{dead[-1]}.kill"); s.wait(30)
         s.key("event:Forward", 250, 6); s.key("event:Back", 250, 6)
@@ -731,7 +894,7 @@ def skins(s):
         x, y, z = s.pos(); s.cam((x + 170, y - 250, z + 120), (x, y - 88, z + 62)); s.shot(f"skin-{n}"); s.third()
 
 
-PARTS = {"bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+PARTS = {"tidy": tidy, "road": road, "rob": rob, "legendary": legendary, "settler": settler, "personal": personal, "featured": featured, "bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():
@@ -751,6 +914,8 @@ def main():
             prefs, custom = plain_profile(*a, **k)
             return prefs, custom + b"[Papyrus]\r\nbEnableLogging=1\r\nbEnableTrace=1\r\nbLoadDebugInformation=1\r\n"
         L.profile = traced
+    if os.environ.get("SRC_NOSHOT"):        # a picture taken before the game shows an item large ends in the graphics driver
+        Session.shot = lambda self, name: None
     started = time.monotonic()
     L.run(lambda ctx: [part(Session(ctx)) for part in parts])
     print("Session", round(time.monotonic()-started), "s", flush=True)

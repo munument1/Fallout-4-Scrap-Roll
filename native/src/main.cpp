@@ -283,7 +283,7 @@ void frame() {
     const Ground ground{cell};
     // Bodies lie thicker on the ball than things, so it is held a little further away.
     static float room = 0;
-    room += ((collector.carried.empty() ? 0.f : 14.f) - room)*std::min(1.f, dt*3);
+    room += (collector.room() - room)*std::min(1.f, dt*3);
     auto place = eyes ? first : third;
     place.ahead += room;
     ball.update(ground, vec(p->GetPosition()), yaw, place, dt);
@@ -455,6 +455,26 @@ void onMessage(F4SE::MessagingInterface::Message* m) {
     }
 }
 
+// F4SE keeps this beside the save: what the scrap in the hold was before.
+constexpr std::uint32_t looksRecord = 'LOOK';
+void onSave(const F4SE::SerializationInterface* f) {
+    const auto n = static_cast<std::uint32_t>(collector.looks.size());
+    if (!n || !f->OpenRecord(looksRecord, 1)) return;
+    f->WriteRecordData(n);
+    for (const auto id : collector.looks) f->WriteRecordData(id);
+}
+void onLoad(const F4SE::SerializationInterface* f) {
+    collector.looks.clear();
+    for (std::uint32_t type, version, length; f->GetNextRecordInfo(type, version, length);) {
+        if (type != looksRecord || version != 1) continue;
+        std::uint32_t n{};
+        f->ReadRecordData(n);
+        for (std::uint32_t id{}; n-- && f->ReadRecordData(id);)
+            if (const auto now = f->ResolveFormID(id)) collector.looks.push_back(*now);
+    }
+}
+void onRevert(const F4SE::SerializationInterface*) { collector.looks.clear(); }
+
 #ifdef SRC_DIAGNOSTICS
 struct Sample {
     float dt, cost, yaw;
@@ -575,7 +595,7 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
             }
         }
         answer += "]";
-        answer += std::format(",\"emptied\":{},\"inside\":[", collector.emptied);
+        answer += std::format(",\"emptied\":{},\"robbed\":{},\"rare\":[{},{}],\"inside\":[", collector.emptied, collector.robbed, collector.rare(), collector.legends(RE::PlayerCharacter::GetSingleton()));
         for (bool comma = false; const auto id : watch) {          // for boxes: how many things lie in them, and whether they are locked
             auto* r = RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
             int   n = 0;
@@ -593,7 +613,7 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
         answer += std::format(",\"skin\":{},\"worth\":{},\"flight\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
             worn ? static_cast<int>(worn - skins) + 1 : 0, collector.worth().second, flight, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
             arms.hands.phase, dressedAs);
-        for (int i = 0; i < 11; ++i) answer += std::format("{}{}", i ? "," : "", collector.refused[i]);
+        for (int i = 0; i < decltype(collector)::kWhys; ++i) answer += std::format("{}{}", i ? "," : "", collector.refused[i]);
         answer += "]";
         if (in.find("read") != std::string::npos) {
             answer += ",\"samples\":[";
@@ -636,5 +656,11 @@ F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* f4se) {
 #ifdef SRC_DIAGNOSTICS
     if (auto* tasks = F4SE::GetTaskInterface(); tasks && tasks->Version() >= 2) tasks->AddTaskPermanent(task);
 #endif
+    if (const auto* saves = F4SE::GetSerializationInterface()) {
+        saves->SetUniqueID('SRCL');
+        saves->SetSaveCallback(onSave);
+        saves->SetLoadCallback(onLoad);
+        saves->SetRevertCallback(onRevert);
+    }
     return F4SE::GetMessagingInterface()->RegisterListener(onMessage);
 }

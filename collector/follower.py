@@ -1,6 +1,7 @@
 """The playable package: gear, ball, hold, the lists of things that may be collected, one script and the native plugin."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import buildkit as K
@@ -16,6 +17,24 @@ BALL = "Meshes/ScrapRoll/Collector/Ball.nif"
 DLL = "F4SE/Plugins/ScrapRollCollector.dll"
 HOLD, ROOM, HOLD_REF = 0x813, 0x814, 0x815
 SCRIPT = "SRCCollector"
+SWITCHES = 0x8A0        # in the order of Collector::Switch in native/src/collect.hpp: name, text, help, on
+SETTINGS = (
+    ("Junk", "Junk", "Loose junk on the ground.", 1),
+    ("Aid", "Ammo, aid, food and drink", "Loose ammunition, chems, food and drink.", 1),
+    ("Gear", "Weapons and armor", "Loose weapons, armor and clothes.", 1),
+    ("Paper", "Books, holotapes, notes and keys", "Everything that can be read or opens a lock.", 0),
+    ("Personal", "Quest items and collectibles", "They go straight into your inventory and are never launched.", 1),
+    ("Others", "Things that belong to others", "Taking them is stealing.", 0),
+    ("Boxes", "Contents of containers", "The container stays where it is.", 1),
+    ("BoxesLocked", "Contents of locked containers", "The lock stays as it is.", 0),
+    ("Bodies", "Bodies", "The dead stick to the ball with all they carry.", 1),
+    ("Living", "Gear of living enemies", "Humans, ghouls, synths and super mutants lose what they carry. Enemies in power armor lose the armor plates.", 1),
+    ("Loose", "Cones, carts and other movable things", "They turn into scrap when the ball is emptied.", 1),
+    ("Cars", "Vehicles", "Only those that can be pushed. The rest is fixed to the ground.", 1),
+    ("Tidy", "Debris in your settlements", "What the workshop could scrap. Nothing you built or moved, no furniture, containers, doors or crops.", 1),
+    ("Trees", "Trees and plants in your settlements", "They do not grow back.", 0),
+)
+MCM = "MCM/Config/ScrapRollCollector/config.json"
 ASK, ANSWER, EMPTY, ASK_HOME, BODIES = 0x816, 0x817, 0x818, 0x819, 0x848
 UPRIGHT = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
@@ -40,7 +59,7 @@ def message(form, name, text, buttons=()):
 
 
 def choice():
-    text = "On the ball: %.0f things, %.0f bodies.\n\nThe Star Keeper pays %.0f caps for all of it, with what the bodies carry. What is launched does not come back. Otherwise the bodies are put down here."
+    text = "On the ball: %.0f things, %.0f bodies. Legendary: %.0f.\n\nThe Star Keeper pays %.0f caps for it, the bodies and what they carry too. What is launched does not come back, but legendary gear always goes to you. Otherwise everything is yours and the bodies are put down here."
     return [
         message(ASK, "SRCAsk", text, ("Launch it for caps", "Put it into my inventory", "Keep rolling")),
         message(ASK_HOME, "SRCAskHome", text, ("Launch it for caps", "Put it into the workshop", "Keep rolling")),
@@ -50,6 +69,18 @@ def choice():
     ]
 
 
+def menu():
+    """The page for the Mod Configuration Menu. It only flips globals, so the mod works the same without that menu."""
+    def switch(i, row):
+        return {"text": row[1], "type": "switcher", "help": row[2],
+                "valueOptions": {"sourceType": "GlobalValue", "sourceForm": f"{K.PLUGIN}|{SWITCHES + i:X}"}}
+    content = []
+    for title, first, last in (("Picking up", 0, 8), ("Enemies", 8, 10), ("Scenery", 10, 14)):
+        content += [{"text": title, "type": "section"}] + [switch(i, SETTINGS[i]) for i in range(first, last)]
+    return json.dumps({"modName": "ScrapRollCollector", "displayName": "Scrap Roll", "minMcmVersion": 2, "pluginRequirements": [K.PLUGIN],
+                       "content": content}, indent=2).encode()
+
+
 def build(dll: Path | None, marks=False):
     meshes = shell.mesh()
     rows, files = gear.make_rolling()
@@ -57,15 +88,18 @@ def build(dll: Path | None, marks=False):
     files.update(skins.files())
     files["Meshes/ScrapRoll/Collector/Port.nif"] = meshes["Meshes/ScrapRoll/Collector/Port.nif"]
     files.update(K.scripts(K.ROOT / "papyrus", [SCRIPT],
-                           {"ObjectReference": "ForceAddRagdollToWorld ApplyHavokImpulse IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "FormList": "RemoveAddedForm Revert AddForm", "Actor": "GetWornItem SetHeadTracking IsEssential IsPlayerTeammate",
+                           {"ObjectReference": "Activate GetCurrentDestructionStage ForceAddRagdollToWorld ApplyHavokImpulse IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "FormList": "RemoveAddedForm Revert AddForm", "Actor": "GetWornItem IsHostileToActor SetHeadTracking IsEssential IsPlayerTeammate",
                             "Math": "Sin Cos"}))
     scene, _ = keeper.files()
     files.update(scene)
     rows += [row for row in shell.make()[0] if row[1] == HOLD]
     rows += [row for row in catalog.make() if row[1] in (0x840, 0x841, 0x842)]
     rows += choice() + gear.skins() + keeper.records()
+    rows += [("GLOB", SWITCHES + i, K.fields(EDID=K.z("SRCTake" + name), FLTV=K.P("<f", float(on))), 0) for i, (name, _, _, on) in enumerate(SETTINGS)]
+    rows.append(("GLOB", SWITCHES + len(SETTINGS), K.fields(EDID=K.z("SRCOwnYard"), FLTV=K.P("<f", 0.)), 0))
     rows.append(K.quest(SCRIPT))
     package = K.package(rows, files, [K.holding_cell(ROOM, HOLD_REF, "SRCHoldRoom", HOLD, keeper.actors())])
+    package[MCM] = menu()
     if dll:
         package[DLL] = dll.read_bytes()
         if b":\\Users\\" in package[DLL]:

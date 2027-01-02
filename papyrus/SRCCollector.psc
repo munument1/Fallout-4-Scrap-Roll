@@ -7,6 +7,10 @@ Bool gave
 Bool want
 Bool busy
 Actor[] bodies
+ObjectReference[] piles
+ObjectReference goal
+ObjectReference yard
+Float looked
 
 Form Function F(Int id) Global
     Return Game.GetFormFromFile(id, "ScrapRollCollector.esp")
@@ -21,33 +25,99 @@ Function Take(Int id) Global
     EndIf
 EndFunction
 
+; Quest things and collectibles are picked up as if by hand, so their own scripts notice. Books would open, so they are only added.
+Function Pocket(Int id, Bool readable) Global
+    ObjectReference thing = Game.GetForm(id) as ObjectReference
+    If thing && !thing.IsDisabled() && !thing.IsDeleted() && !thing.IsActivationBlocked()
+        If readable
+            Game.GetPlayer().AddItem(thing, 1, false)
+        Else
+            thing.Activate(Game.GetPlayer(), false)
+        EndIf
+    EndIf
+EndFunction
+
+; Scenery is only switched off where it stands. The plugin sees that and puts its scrap into the hold.
+Function Scrap(Int id, Bool home) Global
+    SRCCollector me = F(0x800) as SRCCollector
+    ObjectReference thing = Game.GetForm(id) as ObjectReference
+    ; What was shot at may burn and blow up.
+    If me && thing && !thing.IsDisabled() && !thing.IsDeleted() && thing.GetCurrentDestructionStage() < 1 && (!home || me.Inside(thing))
+        thing.Disable(false)
+    EndIf
+EndFunction
+
+; Every few seconds in a settlement: may the ball tidy up here?
+Function Look() Global
+    SRCCollector me = F(0x800) as SRCCollector
+    Float open = 0.0
+    If me && me.Inside(Game.GetPlayer())
+        open = 1.0
+    EndIf
+    (F(0x8AE) as GlobalVariable).SetValue(open)
+EndFunction
+
+; In the building area of a settlement that is the player's own.
+Bool Function Inside(ObjectReference thing)
+    Float now = Utility.GetCurrentRealTime()
+    If !yard || now < looked || now > looked + 10.0 || !thing.IsWithinBuildableArea(yard)
+        If yard && now >= looked && now < looked + 2.0
+            Return false
+        EndIf
+        looked = now
+        yard = Shed(Game.GetPlayer())
+    EndIf
+    Return yard && thing.IsWithinBuildableArea(yard)
+EndFunction
+
 ; The box itself stays. Only kinds on our two lists leave it, so keys, notes and holotapes stay inside.
-Function Empty(Int id) Global
+Function Empty(Int id, Bool locked) Global
     ObjectReference box = Game.GetForm(id) as ObjectReference
     ObjectReference hold = F(0x815) as ObjectReference
-    If box && hold && !box.IsLocked() && !box.IsActivationBlocked()
+    If box && hold && (locked || !box.IsLocked()) && !box.IsActivationBlocked()
         box.RemoveItem(F(0x840), -1, true, hold)
         box.RemoveItem(F(0x841), -1, true, hold)
     EndIf
     (F(0x817) as GlobalVariable).SetValue(4)
 EndFunction
 
+; An enemy of the player loses what the plugin found on him, and lives on.
+Function Rob(Int id, Int[] loot) Global
+    Actor who = Game.GetForm(id) as Actor
+    ObjectReference hold = F(0x815) as ObjectReference
+    If who && hold && !who.IsDead() && !who.IsEssential() && !who.IsPlayerTeammate() && who.IsHostileToActor(Game.GetPlayer())
+        Int i = 0
+        While i < loot.Length
+            who.RemoveItem(Game.GetForm(loot[i]), -1, true, hold)
+            i += 1
+        EndWhile
+    EndIf
+    (F(0x817) as GlobalVariable).SetValue(4)
+EndFunction
+
 ; The dead wait in our room with all they carry. The array keeps them in the save and the list tells the plugin.
-Function Carry(Int id) Global
+Function Carry(Int id, Int ashes) Global
     SRCCollector me = F(0x800) as SRCCollector
     Actor body = Game.GetForm(id) as Actor
-    If me && body && body.IsDead() && !body.IsEssential() && !body.IsPlayerTeammate() && !body.IsDisabled() && !body.IsDeleted()
-        me.Lift(body)
+    If me && body && body.IsDead() && !body.IsPlayerTeammate() && !body.IsDisabled() && !body.IsDeleted()
+        me.Lift(body, Game.GetForm(ashes) as ObjectReference)
     EndIf
 EndFunction
 
-Function Lift(Actor body)
+; A turret that broke down or somebody burnt to ashes is hidden by the game, and a pile lies there instead.
+Function Lift(Actor body, ObjectReference pile)
     FormList all = F(0x848) as FormList
     If !bodies
         bodies = new Actor[0]
+        piles = new ObjectReference[0]
     EndIf
-    If bodies.Find(body) < 0
+    ; 128 is the most a list of the game's scripts can hold.
+    If bodies.Find(body) < 0 && bodies.Length < 128
         bodies.Add(body)
+        piles.Add(pile)
+        If pile
+            pile.Disable(false)
+        EndIf
         all.AddForm(body)
         body.MoveTo(F(0x815) as ObjectReference, 0.0, 0.0, 0.0, false)
     EndIf
@@ -75,20 +145,38 @@ Bool Function Has(Actor body)
     Return bodies && bodies.Find(body) >= 0
 EndFunction
 
-; Back into the world. The plugin calls this for one after the other.
-Function Put(Int id, Float x, Float y, Float z) Global
+; What it carried goes where the rest went, and it comes back into the world. The plugin calls this for one after the other.
+Function Put(Int id, Float x, Float y, Float z, Int[] loot) Global
     SRCCollector me = F(0x800) as SRCCollector
     Actor body = Game.GetForm(id) as Actor
     If me && body && me.Has(body)
-        me.Lay(body, x, y, z)
+        me.Lay(body, x, y, z, loot)
     EndIf
 EndFunction
 
-Function Lay(Actor body, Float x, Float y, Float z)
+Function Lay(Actor body, Float x, Float y, Float z, Int[] loot)
     Actor pilot = Game.GetPlayer()
-    bodies.Remove(bodies.Find(body))
+    Int i = 0
+    While loot && i < loot.Length
+        Form thing = Game.GetForm(loot[i])
+        If thing && goal && loot[i] != 0xF
+            body.RemoveItem(thing, -1, true, goal)
+        ElseIf thing
+            body.RemoveItem(thing, -1, true, pilot)
+        EndIf
+        i += 1
+    EndWhile
+    i = bodies.Find(body)
+    ObjectReference pile = piles[i]
+    bodies.Remove(i)
+    piles.Remove(i)
     (F(0x848) as FormList).RemoveAddedForm(body)
     body.MoveTo(pilot, x - pilot.GetPositionX(), y - pilot.GetPositionY(), z - pilot.GetPositionZ(), false)
+    If pile
+        pile.MoveTo(pilot, x - pilot.GetPositionX(), y - pilot.GetPositionY(), z - pilot.GetPositionZ(), false)
+        pile.Enable(false)
+        Return
+    EndIf
     Float waited = 0.0
     While waited < 4.0 && !body.Is3DLoaded()
         Utility.Wait(0.05)
@@ -101,7 +189,9 @@ EndFunction
 
 Function Gone()
     Actor[] all = bodies
+    ObjectReference[] ashes = piles
     bodies = new Actor[0]
+    piles = new ObjectReference[0]
     (F(0x848) as FormList).Revert()
     Int i = 0
     While all && i < all.Length
@@ -109,15 +199,18 @@ Function Gone()
             all[i].Disable(false)
             all[i].Delete()
         EndIf
+        If ashes[i]
+            ashes[i].Delete()
+        EndIf
         i += 1
     EndWhile
 EndFunction
 
 ; Called by the plugin for the key, with what it counted in the hold and the caps that come back for all of it.
-Function Ask(Int things, Int dead, Int caps) Global
+Function Ask(Int things, Int dead, Int caps, Int rare) Global
     SRCCollector me = F(0x800) as SRCCollector
     If me
-        me.Choose(things, dead, caps)
+        me.Choose(things, dead, caps, rare)
     EndIf
 EndFunction
 
@@ -135,8 +228,20 @@ ObjectReference Function Shed(Actor pilot)
     Return None
 EndFunction
 
-; The plugin waits for the answer in 0x817: 1 up into the sky, 2 into the inventory or the workshop, 3 nothing. 4 comes from Empty.
-Function Choose(Int things, Int dead, Int caps)
+; The plugin waits for the answer in 0x817: 1 up into the sky, 2 into the inventory or the workshop, 3 nothing. 4 comes from Empty. 5 asks the plugin to hand over the legendary things.
+; 5: the plugin hands the legendary things to the player. 6: it keeps only those in the hold. It sets the number back when done.
+Bool Function Asked(Int what)
+    GlobalVariable answer = F(0x817) as GlobalVariable
+    answer.SetValue(what)
+    Float patience = 0.0
+    While answer.GetValue() == what as Float && patience < 5.0
+        Utility.Wait(0.05)
+        patience += 0.05
+    EndWhile
+    Return answer.GetValue() != what as Float
+EndFunction
+
+Function Choose(Int things, Int dead, Int caps, Int rare)
     GlobalVariable answer = F(0x817) as GlobalVariable
     If things + dead == 0
         (F(0x818) as Message).Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
@@ -150,9 +255,15 @@ Function Choose(Int things, Int dead, Int caps)
     If shed
         question = 0x819
     EndIf
-    Int pick = (F(question) as Message).Show(things, dead, caps, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    Int pick = (F(question) as Message).Show(things, dead, rare, caps, 0.0, 0.0, 0.0, 0.0, 0.0)
     If pick == 0
-        hold.RemoveAllItems(None, false)
+        If rare == 0
+            hold.RemoveAllItems(None, false)
+        ElseIf !Asked(6)
+            ; Nobody is there to sort out the legendary things. Nothing goes up then.
+            answer.SetValue(3)
+            Return
+        EndIf
         Bool show = !pilot.IsInCombat() && Raise(pilot)
         answer.SetValue(1)
         Gone()
@@ -171,7 +282,13 @@ Function Choose(Int things, Int dead, Int caps)
         If caps > 0
             pilot.AddItem(Game.GetForm(0xF), caps, false)
         EndIf
+        If rare > 0
+            Asked(5)
+        EndIf
     ElseIf pick == 1
+        If rare > 0
+            Asked(5)
+        EndIf
         If shed
             ; Money is no use in there.
             Form money = Game.GetForm(0xF)
@@ -180,10 +297,11 @@ Function Choose(Int things, Int dead, Int caps)
                 hold.RemoveItem(money, n, true, None)
                 pilot.AddItem(money, n, false)
             EndIf
-            hold.RemoveAllItems(shed, false)
+            goal = shed
         Else
-            hold.RemoveAllItems(pilot, false)
+            goal = pilot
         EndIf
+        hold.RemoveAllItems(goal, false)
         answer.SetValue(2)
     Else
         answer.SetValue(3)
