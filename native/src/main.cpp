@@ -126,10 +126,10 @@ void fill() {
     veiled.clear();
     hollow = nullptr;
 }
-void hollowOut(RE::NiNode* body) {
+void hollowOut(RE::NiNode* body, bool close = false) {
     if (hollow.get() != body) {
         fill();
-        if (!body->GetAppCulled()) return;
+        if (!close && !body->GetAppCulled()) return;
         hollow = RE::NiPointer<RE::NiNode>(body);
     }
     // Every frame, because changing clothes brings new parts.
@@ -139,6 +139,24 @@ void hollowOut(RE::NiNode* body) {
             veiled.emplace_back(part.get());
         }
     body->SetAppCulled(false);
+}
+// With a wall behind the player, the camera comes so close that the game makes the player invisible, and the ball with them. Then
+// the body is hidden as in first person and the ball stays.
+bool crowded = false;
+#ifdef SRC_DIAGNOSTICS
+bool filming = false;                           // the camera of the film is elsewhere
+#endif
+void crowd(RE::NiNode* body, const Vec& feet) {
+    const auto* camera = RE::PlayerCamera::GetSingleton();
+    const auto* head = body ? body->GetObjectByName("Head") : nullptr;
+    if (!camera || !camera->cameraRoot || !camera->QCameraEquals(RE::CameraState::k3rdPerson)) {
+        crowded = false;
+        return;
+    }
+    // Pushing, the player leans forward and the head is away from the body, so either of them counts.
+    const auto eye = src::Scene::from(camera->cameraRoot->world.translate);
+    const float more = crowded ? 8.f : 0.f;
+    crowded = (head && (eye - src::Scene::from(head->world.translate)).len() < 44 + more) || (eye - feet - src::Z*118).len() < 38 + more;
 }
 void hide() {
     scene.stop();
@@ -422,8 +440,13 @@ void frame() {
         emptyHand(node->parent);
         if (auto* own = p->Get3D(true); own && own->IsNode()) emptyHand(own->IsNode());
     }
-    if (eyes) {
-        hollowOut(node->parent);
+    crowd(node->parent, vec(p->GetPosition()));
+    if (crowded && p->GetAlpha() < 1) p->SetAlpha(1);       // the model would be gone with the next picture
+#ifdef SRC_DIAGNOSTICS
+    crowded = crowded && !filming;
+#endif
+    if (eyes || crowded) {
+        hollowOut(node->parent, crowded);
         arms.release();
     } else {
         fill();
@@ -458,6 +481,7 @@ std::uintptr_t     tableOf(const RE::TESCameraState* state) { return *reinterpre
 // 2: fixed in the world (x, y, z, look higher), turning with the ball. 3: as 1, but round the head of the player.
 struct Film {
     int   kind{};
+    bool  watch{};
     float v[4]{}, yaw{};
     void drive(const RE::TESCameraState* s, const RE::PlayerCharacter* p) {
         auto* c = RE::PlayerCamera::GetSingleton();
@@ -488,7 +512,24 @@ void onState(RE::TESCameraState* state, RE::BSTSmartPointer<RE::TESCameraState>&
     if (auto* p = RE::PlayerCharacter::GetSingleton(); p && !loading) scene.lift(p);
     frame();
 #ifdef SRC_DIAGNOSTICS
-    if (const auto* p = RE::PlayerCharacter::GetSingleton(); p && !loading) film.drive(state, p);
+    if (const auto* p = RE::PlayerCharacter::GetSingleton(); p && !loading) {
+        static std::uint32_t seen{};
+        ++seen;
+        if (const auto* c = RE::PlayerCamera::GetSingleton(); film.watch && c && c->cameraRoot) {       // what the game did with the player since the last picture
+            std::string line;
+            const auto  at = p->data.location;
+            for (const RE::NiAVObject* o = ball.live ? node.get() : nullptr; o; o = o->parent) {
+                auto* f = const_cast<RE::NiAVObject*>(o)->IsFadeNode();
+                const auto& b = o->worldBound;
+                line += std::format(" | {} {:X} fade {:.2f} near {:.0f} bound {:.0f} {:.0f} {:.0f} r {:.0f}", o->name.c_str(), o->flags.flags, f ? f->currentFade : -1, f ? std::sqrt(f->nearDistSqr) : -1,
+                    b.center.x - at.x, b.center.y - at.y, b.center.z - at.z, b.fRadius);
+                if (o == p->Get3D(false)) break;
+            }
+            const auto& e = c->cameraRoot->world.translate;
+            REX::INFO("watch {} at {:.0f} {:.0f} eye {:.0f} {:.0f} {:.0f} alpha {:.2f} state {}{}", seen, at.x, at.y, e.x - at.x, e.y - at.y, e.z - at.z, const_cast<RE::PlayerCharacter*>(p)->GetAlpha(), static_cast<int>(state->id.get()), line);
+        }
+        film.drive(state, p);
+    }
 #endif
 }
 // A tap of the reload key opens the hold. The weapon has nothing to reload.
@@ -742,7 +783,9 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
             film = {};
             std::sscanf(in.c_str() + at + 7, "%d %f %f %f %f", &film.kind, &film.v[0], &film.v[1], &film.v[2], &film.v[3]);
             film.kind = -film.kind;         // the first frame takes the heading as it is
+            filming = film.kind != 0;
         }
+        if (in.find("\"watch\"") != std::string::npos) film.watch = !film.watch;
         if (const auto at = in.find("\"skin\":"); at != std::string::npos) forced = std::atoi(in.c_str() + at + 7);
         answer += std::format(",\"bodies\":[{},{},{},{}]", collector.load().size(), collector.carried.size(), collector.dropped.size(), collector.fetching.size());
         answer += std::format(",\"layer\":{:.1f}", collector.layer.mean());

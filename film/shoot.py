@@ -17,10 +17,10 @@ import psutil
 
 OUT = ROOT/"build/film/takes"
 JUNK = "22C1F0 1F90A 211C4 192D5D 1A7DA5 1C9E92 1C88E7 1C7F28 14DD32 1F90A 14DD23 1C7F23 1C7F1F 211C4 14DD17 1A7DA6".split()      # bear, can, cup, fan, globe, clock, typewriter, camera, pin, toy car, oil, tape, ball
-CARS = "1A304B 1A6395 188D20 1A304B 1A6395 188D20 1B2DB3".split()
+CARS = "1A304B 1B8A9B 188D20 1A3052 1A6602 188D20 1B2DB3".split()
 CONE, CART = "24843", "625E4"
 window = []
-SIDE = False
+SIDE = CHECK = False
 
 
 def hwnd():
@@ -182,6 +182,31 @@ def thumb(s):
     take(s, "thumb-face", face); s.c("fov 80"); b.ask(do="state", eye="0"); s.c("tm")
 
 
+def legs(s, name="yard-run"):
+    """Straight runs through the yard, each without a stop."""
+    for k, f in enumerate("96658 96650 1B87DE 1D10F".split()):
+        at = [float(s.c(f"{f}.getpos {q}").split(">>")[1]) for q in "xyz"]
+        for q, v in zip("xyz", (at[0] + 420, at[1], at[2] + 60)): s.c(f"player.setpos {q} {v}")
+        s.c("player.setangle z 270"); s.wait(60); take(s, f"{name}-{k}", lambda: s.key("event:Forward", 2600, 10))
+
+
+def blink(s):
+    """Does the player ever vanish? The scene of the settlement, first with the game's own camera, then with the one of the film."""
+    global CHECK; CHECK = True; settlement(s); CHECK = False
+
+
+def backed(s):
+    """The player with the back to a shed, so the game's camera has no room. Seen from above, with a note of every frame."""
+    b = F.outdoors(s); s.c(f"player.additem {b.weapon} 1"); hwnd(); s.c("set gamehour to 13"); s.c("tdetect"); b.equip(); s.wait(240); s.c("tm")
+    at = [float(s.c(f"1D10F.getpos {q}").split(">>")[1]) for q in "xyz"]
+    for q, v in zip("xyz", (at[0] + 420, at[1], at[2] + 60)): s.c(f"player.setpos {q} {v}")
+    s.c("player.setangle z 270"); s.wait(40); b.ask(do="state", eye=EYES["high"], watch=1); s.key("event:Forward", 2600, 10)
+    def turn():
+        for a in (270, 300, 330, 0, 30, 60, 90, 120, 150, 180): s.c(f"player.setangle z {a}"); s.wait(25)
+        s.key("event:Forward", 500, 5)
+    take(s, "backed", turn); b.ask(do="state", eye="0"); take(s, "backed-game", turn); s.c("tm")
+
+
 def settlement(s):
     """Starlight Drive-In of the player's own: the ball clears the yard. Seen from the same place before and after."""
     b = F.outdoors(s); bench = "1D0E2"; s.c(f"player.additem {b.weapon} 1"); s.c(f'{bench}.cf "WorkshopScript.SetOwnedByPlayer" 1'); s.c("tdetect"); hwnd()
@@ -191,7 +216,9 @@ def settlement(s):
     def view(name):
         for k, (u, v, h) in enumerate(((1100, -700, 620), (-900, -900, 560))): s.cam((x + u, y + v, z + h), (x, y, z), 40); take(s, f"yard-{name}-{k}", lambda: time.sleep(1.8)); s.shot(f"yard-{name}-{k}")
         s.third(); s.wait(20)
-    view("before"); F.face(s, 270); b.ask(do="state", eye=EYES["high"]); s.wait(20); take(s, "yard", lambda: [F.over(s, f) for f in loose]); b.ask(do="state", eye="0"); s.c("player.setpos x -41668"); s.c("player.setpos y 58097"); s.wait(40); view("after"); s.c("tm")
+    view("before"); F.face(s, 270);
+    for n, eye in (("blink-film-a", EYES["high"]), ("blink-game", "0"), ("blink-film-b", EYES["high"])) if CHECK else (("yard-run", EYES["high"]),): b.ask(do="state", eye=eye, **({"watch": 1} if n != "blink-game" and n != "blink-film-b" else {})); s.wait(20); legs(s, n)
+    b.ask(do="state", eye="0"); s.c("player.setpos x -41668"); s.c("player.setpos y 58097"); s.wait(40); view("after"); s.c("tm")
 
 
 def scout(s):
@@ -213,4 +240,4 @@ if __name__ == "__main__":
     for n in ("junk", "road", "boxes", "raiders"):
         def aside(s, f=globals()[n]): global SIDE; SIDE = True; f(s); SIDE = False
         F.PARTS[n + "-side"] = aside
-    F.PARTS.update(junk=junk, first=first, arrival=arrival, road=road, boxes=boxes, raiders=raiders, skins=skins, launch=launch, thumb=thumb, settlement=settlement, scout=scout); F.main()
+    F.PARTS.update(junk=junk, first=first, arrival=arrival, road=road, boxes=boxes, raiders=raiders, skins=skins, launch=launch, thumb=thumb, settlement=settlement, blink=blink, backed=backed, scout=scout); F.main()

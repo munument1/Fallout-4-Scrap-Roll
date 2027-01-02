@@ -2,6 +2,15 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-02 · Things leave the ground at once
+
+- The user saw a delay when the ball took the drums at Starlight Drive-In. Measured in the game: a thing sticks in the frame of the touch, but the script took 114 to 149 ms to remove the original, so it was seen twice. The plugin now hides the original at the moment it sticks, and shows it again if the script refuses.
+- The rest of the delay was the way it was filmed: the player was put on top of each thing and waited there. The yard is now crossed in straight runs, and the clean cars that nothing scraps were replaced.
+- In one of the new recordings the player and the ball were gone for some frames while their shadow stayed. The game does that: with a wall behind the player its camera comes within about 27 units of the body, and it makes the player transparent. The user suspected as much. The ball hangs on the body and went along. It was only seen because the camera of the film stood elsewhere.
+- The ball now stays. While the camera is that close, the parts of the body are hidden one by one, as in first person, and the body as a whole is not. With the back to a shed, 139 of 404 frames had no ball before and none of 403 has now. The first two attempts failed: the game does not do it in the camera's update, and the head alone is a poor measure, because a pushing player leans forward.
+- [film/edit.py](film/edit.py) draws the trailer in three parts at the same time and joins them.
+- Checked on 1.11.240: drums, pickup, load, emptying and tidying a settlement. All 19 things touched while tidying were taken and none stayed hidden. That test puts the player on top of each thing and missed two of them, as it has before. 1.10.163 and 1.10.984 are still untested.
+
 ## 2027-01-02 · A picture for the quest, and the trailer
 
 - The user asked whether the quest needs an animation of its own. The game's are plain SWF files with white shapes, so one was drawn by a program: somebody in our hat pushes a ball of junk. The first version was loaded and stayed blank, because the file did not say that it is ActionScript 3.

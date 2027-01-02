@@ -865,6 +865,16 @@ def over(s, form):
     s.c(f"player.setpos x {at[0] + 140}"); s.c(f"player.setpos y {at[1]}"); s.c(f"player.setpos z {at[2] + 40}"); s.c("player.setangle z 270"); s.wait(12); s.key("event:Forward", 350, 20)
 
 
+def drums(s):
+    """Walks over the drums of Starlight Drive-In without a stop. The log tells how long after the touch a thing sticks and is gone."""
+    b = outdoors(s); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.c(f'{os.environ.get("SRC_BENCH", "1D0E2")}.cf "WorkshopScript.SetOwnedByPlayer" 1'); s.c("tdetect"); s.wait(330)
+    for f in "96658 96650 9664F 1B87DE 1B87E2".split():
+        at = [float(s.c(f"{f}.getpos {q}").split(">>")[1]) for q in "xyz"]
+        for q, v in zip("xyz", (at[0] + 420, at[1], at[2] + 60)): s.c(f"player.setpos {q} {v}")
+        s.c("player.setangle z 270"); s.wait(60); s.key("event:Forward", 1500, 20); print(f, s.c(f"{f}.getdisabled")[-5:].strip(), flush=True)
+    s.wait(60); s.note("drums", {k: v for k, v in b.ask(do="state").items() if k in ("pieces", "refused", "cost")})
+
+
 def tidy(s):
     """Starlight Drive-In. Nothing goes while it is somebody else's. When it is the player's, debris and cars go and the rest stays."""
     b = outdoors(s); s.c(f"player.additem {b.weapon} 1"); b.equip(); bench = os.environ.get("SRC_BENCH", "1D0E2")
@@ -1046,7 +1056,7 @@ def skins(s):
         x, y, z = s.pos(); s.cam((x + 170, y - 250, z + 120), (x, y - 88, z + 62)); s.shot(f"skin-{n}"); s.third()
 
 
-PARTS = {"tidy": tidy, "road": road, "rob": rob, "legendary": legendary, "settler": settler, "personal": personal, "control": control, "songs": songs, "gift": gift, "tryout": tryout, "featured": featured, "bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "chemistry": chemistry, "arrival": arrival, "words": words, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+PARTS = {"drums": drums, "tidy": tidy, "road": road, "rob": rob, "legendary": legendary, "settler": settler, "personal": personal, "control": control, "songs": songs, "gift": gift, "tryout": tryout, "featured": featured, "bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "chemistry": chemistry, "arrival": arrival, "words": words, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():

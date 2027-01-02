@@ -71,6 +71,10 @@ struct Collector {
     bool  onward{};                        // the last answer was to keep rolling
     struct Doubt { std::uint32_t id; RE::NiPointer<RE::NiAVObject> piece; float age; };
     struct Leaving { std::uint32_t id; RE::TESBoundObject* kind; float age; };
+#ifdef SRC_DIAGNOSTICS
+    std::unordered_map<std::uint32_t, std::chrono::steady_clock::time_point> touched;      // when the ball first met a thing, for the tests
+    long long since(std::uint32_t id) { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - touched[id]).count(); }
+#endif
     std::vector<Leaving> leaving;                           // scenery the script was asked to take away
     // The hold gets the scrap at once, as real things in the save. What it was before is only a look: kept in F4SE's part of the
     // save and shown on the ball in place of that scrap. Without that part the scrap itself is shown.
@@ -738,11 +742,18 @@ struct Collector {
         add(ball, copy, out, source.size*shown/ball->world.scale);
         return true;
     }
+    // The script takes an eighth of a second to remove a thing from the ground. Until then it would be seen twice.
+    static void hide(RE::NiAVObject* shape, bool away = true) {
+        if (shape) shape->SetAppCulled(away);
+    }
     // The script has the last word. What it left lying, a quest item for one, comes off the ball again.
     void settle(float dt) {
         std::erase_if(leaving, [&](Leaving& l) {
             auto* r = RE::TESForm::GetFormByID<RE::TESObjectREFR>(l.id);
             if (!r || !r->IsDisabled()) return (l.age += dt) > 3;
+#ifdef SRC_DIAGNOSTICS
+            REX::INFO("lag {:08X}: gone {} ms after the touch", l.id, since(l.id));
+#endif
             if (const auto known = scraps.find(l.kind->GetFormID()); known != scraps.end()) {
                 for (const auto& [part, n] : known->second.parts) hold->AddObjectToContainer(part, nullptr, n, nullptr, RE::ITEM_REMOVE_REASON::kNone);
                 looks.push_back(known->first);
@@ -753,6 +764,7 @@ struct Collector {
             auto* r = RE::TESForm::GetFormByID<RE::TESObjectREFR>(d.id);
             if (!r || r->IsDeleted() || r->IsDisabled() || !r->Get3D()) return true;
             if ((d.age += dt) < 2) return false;
+            hide(r->Get3D(), false);
             if (d.piece && d.piece->parent) d.piece->parent->DetachChild(d.piece.get());
             std::erase(pieces, d.piece);
             carried.erase(d.id);
@@ -938,6 +950,9 @@ struct Collector {
             if (const auto type = r->GetObjectReference()->GetFormType(); type == RE::ENUM_FORM_ID::kMSTT || type == RE::ENUM_FORM_ID::kSTAT || type == RE::ENUM_FORM_ID::kSCOL) {
                 const Vec at = nearest(r.get(), shape, ball.centre);
                 if (!ball.touches(at, 4)) continue;
+#ifdef SRC_DIAGNOSTICS
+                touched.try_emplace(r->GetFormID(), std::chrono::steady_clock::now());
+#endif
                 if (!free(ball.centre, ball.centre + (at - ball.centre)*.85f)) {
                     ++refused[kWall];
                     continue;
@@ -946,7 +961,10 @@ struct Collector {
                 asked[last] = 0;
                 if (!callScript("Scrap", static_cast<std::int32_t>(last), home(r.get()))) continue;
                 leaving.push_back({last, r->GetObjectReference(), 0});
-                if (stick(node, shape)) doubts.push_back({last, pieces.back(), 0});
+#ifdef SRC_DIAGNOSTICS
+                REX::INFO("lag {:08X}: stuck {} ms after the touch", last, since(last));
+#endif
+                if (stick(node, shape)) hide(shape), doubts.push_back({last, pieces.back(), 0});
                 if (sound > .07f) {
                     p->PlayPickUpSound(hold->GetObjectReference(), true, false);
                     sound = 0;
@@ -989,7 +1007,7 @@ struct Collector {
                 x && x->HasType(RE::EXTRA_DATA_TYPE::kOwnership), r->IsCrimeToActivate(), r->GetHasOwner());
 #endif
             last = r->GetFormID();
-            if (stick(node, shape)) doubts.push_back({r->GetFormID(), pieces.back(), 0});
+            if (stick(node, shape)) hide(shape), doubts.push_back({r->GetFormID(), pieces.back(), 0});
             if (sound > .07f) {
                 p->PlayPickUpSound(base, true, false);
                 sound = 0;
