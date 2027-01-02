@@ -54,7 +54,7 @@ Function Look() Global
     If me && me.Inside(Game.GetPlayer())
         open = 1.0
     EndIf
-    (F(0x8AE) as GlobalVariable).SetValue(open)
+    (F(0x8AF) as GlobalVariable).SetValue(open)
 EndFunction
 
 ; In the building area of a settlement that is the player's own.
@@ -212,6 +212,38 @@ Function Ask(Int things, Int dead, Int caps, Int rare) Global
     If me
         me.Choose(things, dead, caps, rare)
     EndIf
+EndFunction
+
+; The songs go over whatever else the game would play here, and that comes back afterwards.
+Function Tune(Bool on) Global
+    MusicType songs = F(0x860) as MusicType
+    If on
+        songs.Add()
+    Else
+        songs.Remove()
+    EndIf
+EndFunction
+
+; Once in every game, soon after the player first stands under the open sky of the Commonwealth.
+Function Gift() Global
+    GlobalVariable given = F(0x81A) as GlobalVariable
+    If given.GetValue() == 0.0
+        given.SetValue(1.0)
+        If Game.GetPlayer().GetItemCount(F(0x801)) == 0
+            Game.GetPlayer().AddItem(F(0x801), 1, false)
+            (F(0x81B) as Message).Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        EndIf
+    EndIf
+EndFunction
+
+; 0: the ball takes off. 1: his thumb goes up. 2: everything flies together. 3: it has become a star.
+Function Ring(Int which) Global
+    (F(0x8C0 + which) as Sound).Play(Game.GetPlayer())
+EndFunction
+
+; The player took the ball out of the hand but wants to roll on.
+Function Again() Global
+    Game.GetPlayer().EquipItem(F(0x801), false, true)
 EndFunction
 
 ; The workshop of the player's own settlement, if he stands in its building area.

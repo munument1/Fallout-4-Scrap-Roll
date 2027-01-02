@@ -64,6 +64,7 @@ RE::NiPointer<RE::NiNode> node;
 RE::TESForm*              weapon{};
 bool                      loading{true}, missing{};
 int                       dressedAs{-1};   // what the script was last told about the hat, -1 after loading
+int                       playing{-1};     // the same for the music
 float                     since{};         // seconds since the weapon was last seen to change
 Clock::time_point         last{};
 float                     cost{};          // milliseconds spent on the last frame
@@ -229,19 +230,78 @@ void hat(bool on, float dt) {
     if (src::callScript("Wear", on)) dressedAs = on;
 }
 
-// A tap of the reload key. The release does not always come through, so the key is followed while it is down and counts as
-// let go when nothing more is heard of it.
-struct Tap {
-    float held{-1}, silent{};
-} tap;
-void tapped(bool blocked, float dt) {
-    if (tap.held < 0) return;
-    tap.silent += dt;
-    if (blocked) tap.held = -1;
-    else if (tap.silent > .08f) {
-        if (tap.held < .35f && flight < 0) collector.open();
-        tap.held = -1;
+// The ball comes to the player after the vault: some seconds and some steps under the open sky of the Commonwealth.
+// The steps keep it away from the ride up in the lift, where the player stands still.
+void gift(RE::PlayerCharacter* p, RE::TESObjectCELL* cell, float dt) {
+    static RE::TESGlobal* given{};
+    static float          outside{};
+    static RE::NiPoint3   from{};
+    if (!given)
+        if (auto* f = RE::TESDataHandler::GetSingleton()->LookupForm(0x81A, plugin)) given = f->As<RE::TESGlobal>();
+    const bool there = given && given->value == 0 && !cell->IsInterior() && cell->worldSpace && cell->worldSpace->GetFormID() == 0x3C &&
+                       p->DoGetSitSleepState() == RE::SIT_SLEEP_STATE::kNormal && !p->IsInCombat();
+    const auto at = p->data.location;
+    if (!there || outside == 0) from = at;
+    outside = there ? outside + dt : 0;
+    if (outside > 6 && std::hypot(at.x - from.x, at.y - from.y) > 300) {
+        outside = 0;
+        src::callScript("Gift");
     }
+}
+// Music as long as the ball is out, whichever songs the plugin lists. The script hands it to the game's own music player.
+void music(bool on, float dt) {
+    static bool  seen{};
+    static float held{};
+    on = on && collector.on(src::Collector::kMusic);
+    held = on == seen ? held + dt : 0;
+    seen = on;
+    if (held < (on ? .2f : .8f) || playing == static_cast<int>(on)) return;
+    if (src::callScript("Tune", on)) playing = on;
+}
+
+// The ball is out as long as its weapon is drawn. Putting it into the hand draws it. When the player puts it away with the
+// long press of the reload key, or takes it out of the hand, and something is on the ball, the question comes. Whatever else
+// lowers the weapon, a chair or a talk, only hides the ball.
+struct Out {
+    bool  known{}, has{}, out{}, shown{}, ask{};
+    float key{9};                   // seconds since the long press
+    float draw{-1}, next{}, late{};
+} was;
+bool drawn(RE::PlayerCharacter* p) {
+    const auto s = p->weaponState;
+    return s == RE::WEAPON_STATE::kWantToDraw || s == RE::WEAPON_STATE::kDrawing || s == RE::WEAPON_STATE::kDrawn;
+}
+bool wanted(RE::PlayerCharacter* p, bool has, bool menu, float dt) {
+    const bool out = has && drawn(p);
+    if (!was.known) was = {true, has, out, out};
+    if (menu) return was.shown;
+    was.key += dt;
+    if (!was.has && has) was.draw = 4, was.next = std::max(was.next, .1f);
+    const bool gone = was.has && !has, down = was.has && has && was.out && !out && was.key < 1.5f;
+    // In a fight a quick change to a gun is not held up. What is on the ball stays there.
+#ifdef SRC_DIAGNOSTICS
+    static int told = -1;
+    const int  state = (has ? 1 : 0) | (out ? 2 : 0) | (p->IsInCombat() ? 4 : 0) | (collector.choosing ? 8 : 0) | static_cast<int>(p->weaponState) << 4;
+    if (state != std::exchange(told, state))
+        REX::INFO("hand: has {} out {} combat {} choosing {} weapon state {} key {:.2f} draw {:.2f} flight {:.1f}", has, out, (state & 4) != 0, collector.choosing, static_cast<int>(p->weaponState), was.key, was.draw, flight);
+#endif
+    // The key is let go first. With a message on the screen the game would miss that, and take no notice of the next long press.
+    if (down) was.ask = true;
+    if (out || gone || flight >= 0) was.ask = false;
+    if ((was.ask && was.key > .15f) || (flight < 0 && gone && !p->IsInCombat())) was.ask = false, collector.open();
+    if (std::exchange(collector.onward, false)) {
+        // Drawn too soon, the game skips the movement and then never puts the weapon away again.
+        was.draw = 4, was.next = .9f;
+        if (!has) src::callScript("Again");
+    }
+    if (out) was.draw = -1;
+    else if (has && !was.ask && !collector.choosing && flight < 0 && was.draw > 0 && ((was.draw -= dt), (was.next -= dt) <= 0)) {
+        was.next = 1;               // right after the Pip-Boy the game may not listen yet
+        p->DrawWeaponMagicHands(true);
+    }
+    was.late = out ? .5f : has ? was.late - dt : 0;
+    was.has = has, was.out = out;
+    return was.shown = out || was.ask || collector.choosing || flight >= 0 || was.late > 0 || was.draw > 0;
 }
 
 #ifdef SRC_DIAGNOSTICS
@@ -270,11 +330,17 @@ void frame() {
     }
 #endif
     const bool world = !loading && cell && body && ui && !ui->GetMenuOpen("LoadingMenu") && !ui->GetMenuOpen("MainMenu") && !p->IsDead(false);
-    const bool on = world && equipped(p), menu = ui && ui->GameIsPaused();
-    if (world && !menu) hat(on, dt), collector.pour(dt);
-    if (world && !menu) scene.comeDown(p, dt);
+    const bool has = world && equipped(p), menu = ui && ui->GameIsPaused();
+    if (!world) was = {};
+    const bool on = world && wanted(p, has, menu, dt);
+    if (world && !menu) hat(has, dt), music(on && seated == RE::SIT_SLEEP_STATE::kNormal, dt), collector.pour(dt);
+    if (world && !menu) scene.comeDown(p, dt), gift(p, cell, dt);
     if (!on || seated != RE::SIT_SLEEP_STATE::kNormal || !show()) {
         if (ball.live || (node && node->parent)) hide();
+        if (world && !menu && collector.answer(ball, dt)) {     // the script may still wait for something
+            collector.clearPieces();
+            collector.dressed = false;
+        }
         return;
     }
     auto*      camera = RE::PlayerCamera::GetSingleton();
@@ -287,9 +353,9 @@ void frame() {
     auto place = eyes ? first : third;
     place.ahead += room;
     ball.update(ground, vec(p->GetPosition()), yaw, place, dt);
-    tapped(menu || ui->GetMenuOpen("Console"), dt);
     if (!menu && collector.answer(ball, dt)) {
         flight = 0, launched = ball.centre;
+        src::callScript("Ring", 0);
         skip = false;
         if (scene.asked()) {
             if (!scene.sky) scene.sky = load("ScrapRoll\\Collector\\Sky.nif");
@@ -304,6 +370,13 @@ void frame() {
             if (!menu) {
                 solid(scene.sky.get());
                 solid(scene.star.get());
+                static float before{};
+                const float  now = scene.stage();
+                for (int i = 1; const float at : {src::Scene::thumb - .15f, src::Scene::born - 2.2f, src::Scene::born}) {
+                    if (before < at && now >= at) src::callScript("Ring", i);
+                    ++i;
+                }
+                before = now;
                 if (!scene.frame(p, node.get(), collector.pieces, std::min(dt, .1f), skip)) {
                     scene.stop();
                     flight = airborne + 1;
@@ -317,14 +390,16 @@ void frame() {
         }
     } else if (!menu) grown = std::min(1.f, grown + dt*2.5f);
     pose();
-    emptyHand(node->parent);
-    if (auto* own = p->Get3D(true); own && own->IsNode()) emptyHand(own->IsNode());
+    if (has) {
+        emptyHand(node->parent);
+        if (auto* own = p->Get3D(true); own && own->IsNode()) emptyHand(own->IsNode());
+    }
     if (eyes) {
         hollowOut(node->parent);
         arms.release();
     } else {
         fill();
-        const bool busy = flight >= 0 || grown < 1 || p->meleeAttackState || p->wantBlocking || p->staggered || p->inSyncAnim || p->knockState;
+        const bool busy = !was.out || flight >= 0 || grown < 1 || p->meleeAttackState || p->wantBlocking || p->staggered || p->inSyncAnim || p->knockState;
         arms.update(node->parent, ball.centre, ball.centre - ball.before, ball.radius, ball.feet, !busy, !camera || !camera->QCameraEquals(RE::CameraState::k3rdPerson), dt);
     }
     if (flight < 0) collector.update(ball, node.get(), p, [&](src::Vec a, src::Vec b) {
@@ -377,8 +452,7 @@ struct Keys final : RE::BSInputEventUser {
 #ifdef SRC_DIAGNOSTICS
         REX::INFO("key {} {} {} {:.2f}", name, b->idCode, b->value, b->heldDownSecs);
 #endif
-        if (b->QPressed()) tap.held = b->heldDownSecs;
-        tap.silent = b->QPressed() ? 0.f : 1.f;
+        if (b->QPressed() && b->heldDownSecs > .3f) was.key = 0;
         return false;           // never in the way of what the key does otherwise
     }
 };
@@ -444,7 +518,7 @@ void onMessage(F4SE::MessagingInterface::Message* m) {
         }
         if (weapon) src::callScript("Clear");
         collector.reset();
-        dressedAs = -1;
+        dressedAs = playing = -1;
         if (weapon) {
             hook();
             listen();

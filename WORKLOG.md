@@ -2,6 +2,16 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-02 · Equip to roll, songs, the first ball
+
+- Decisions by the user: the ball is out as soon as it is equipped. The choice between launching and keeping comes when it is lowered by holding reload or taken out of the hand. Ten songs play while it rolls, with a switch in the MCM page. The first ball comes by itself on the surface after the vault.
+- Also at the suggestion of the user: a lost ball can be made again at the chemistry station. The recipe shows only while the player has none. The parts are a proposal.
+- The four songs of the arcade version stay and six were ordered from OpenAI Sound, with four sounds for the launch. A first set made by a program here was rejected. [Where they come from](audio/PROVENANCE.md)
+- A question that opens while the key is still held costs the game the release of the key, and the next long press is ignored. It opens after the release now. Drawing again before the hands are down leaves them drawn for good, so "keep rolling" waits 0.9 s.
+- The songs were silent at first. Six ways of encoding them, two folders and two ways of playing were tried before the cause was plain: the list of tracks named the first DLC as their owner instead of this plugin. The game says nothing about that. What found it was changing one thing at a time next to a piece of the base game. The package check catches it now.
+- Two of the tests had misled. The song finder missed every song that began after the recording had, and the console refuses `set` with the number of a variable, so the first "switched off" had switched nothing off. Both are corrected and repeated.
+- For the trailer, [film/PLAN.ko.md](film/PLAN.ko.md) has the structure. Five short scenes are drawn in Blender with models read from the installed game. Those models stay out of this project, by [film/vanilla.py](film/vanilla.py).
+
 ## 2027-01-02 · Bodies without a limit, robbing the living, scenery and settlements
 
 - Decisions by the user: emptying the ball also takes what the bodies carry, there is no limit on their number, big creatures, settlers and turrets stick too, and a body is worth caps by its size. The prices are proposals. [Rules](docs/REWARDS.ko.md#시체-구현)

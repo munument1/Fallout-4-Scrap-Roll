@@ -159,7 +159,7 @@ def bare_hands(m):
     keywords = (0x2405E, 0x5240E, 0x10C89B, 0xF4AEA, 0x226453, 0x230326, SELF | FITS)
     changes = {"OBND": P("<6h", *m.bounds()), "MODL": z(ROLL_PATH),
                "ETYP": P("<I", 0x4334D), "BAMT": P("<I", 0x774C1), "KSIZ": P("<I", len(keywords)), "KWDA": P(f"<{len(keywords)}I", *keywords),
-               "DESC": z("Equip to roll a ball that picks up loose junk and items. Tap reload to sell what it carries or to keep it."), "DNAM": bytes(b),
+               "DESC": z("Equip to roll a ball that picks up loose junk and items. Hold reload to lower it, or unequip it, to sell what it carries or to keep it."), "DNAM": bytes(b),
                "INAM": P("<I", 0x2321A9)}
     body = [(k, changes.get(k, v)) for k, v in subs(_weapon(m)) if k not in ("BIDS", "MOD4", "MO4T")]
     # No first-person model: the workbench would show that one instead of the ball. The plugin empties both hands.
@@ -201,6 +201,17 @@ def skins():
                       + sub("FULL", z("Ball Skin: "+name)) + sub("MODL", z(r"Props\ModsPartBox\ModCrate.nif")) + sub("MODT", NO_HASHES)
                       + sub("KSIZ", P("<I", 1)) + sub("KWDA", P("<I", 0x135C17)) + sub("DATA", P("<If", 0, 0.)), 0)]
     return rows
+
+
+# A new ball at the chemistry station, for who lost the one that comes by itself. The recipe only shows while there is none in the
+# inventory. The parts are a proposal.
+RECIPE, PARTS = 0x81C, ((0x1FABD, 5), (0x1FAB9, 3), (0x1223C7, 2))          # steel, rubber, cloth
+
+
+def recipe():
+    none = P("<B3xfHHIIIIi", 0, 0., 0x2F, 0, SELF | WAND, 0, 2, 0x14, -1)           # GetItemCount of the ball == 0, asked of the player
+    return ("COBJ", RECIPE, sub("EDID", z("SRC_co_ScrapRoll")) + sub("FVPA", b"".join(P("<II", *x) for x in PARTS)) + sub("DESC", z("")) + sub("CTDA", none)
+            + sub("CNAM", P("<I", SELF | WAND)) + sub("BNAM", P("<I", 0x102158)) + sub("FNAM", P("<I", 0x6980C)) + sub("INTV", P("<HH", 1, 0)), 0)
 
 
 def _token(m):

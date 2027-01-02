@@ -13,8 +13,11 @@ import os
 from pathlib import Path
 import re
 import statistics
+import subprocess
 import sys
 import time
+
+import psutil
 
 ROOT = Path(__file__).resolve().parents[2]
 STAGE = ROOT / "build/collect"
@@ -392,9 +395,9 @@ def collect(s):
     s.note("collect", {"kept over a load": kept["held_items"] == back["held_items"] > 0, "covered again": back["pieces"] > 0})
     counts = lambda: {k: s.c(f"player.getitemcount {f}") for k, f in (THINGS | {"cap": "F"}).items()}
     s.note("before", counts())
-    s.key("R", 90, 60); s.note("menus", s.call("input.state")["menus"]); s.shot("ask")
+    away(s, 60); s.note("menus", s.call("input.state")["menus"]); s.shot("ask")
     s.key("Down", 90, 15); s.key("Enter", 90, 60); brief("into the inventory"); s.note("after", counts())
-    s.key("R", 90, 90); brief("nothing left"); s.shot("empty")
+    away(s, 90); brief("nothing left"); s.shot("empty")
 
 
 def there(s, i):
@@ -442,6 +445,12 @@ def boxes(s):
     s.note("owned locker", {"taken": q["taken"] - r["taken"], "emptied": q["emptied"] - r["emptied"], "refused as owned": q["refused"][5], "at": [round(v) for v in s.pos()]})
 
 
+def raised(s):
+    """After the ball was emptied or a game loaded the hands may be down. Then the same long press would draw it, not lower it."""
+    out = lambda: s.call("plugin.call", module="ScrapRollCollector.dll", export="ScrapRollCollector_TestV1", params={"do": "state"})["live"]
+    if not out(): s.key("R", 90, 90); s.note("drawn first", out())
+
+
 def launched(s):
     """Press the key, wait until the question is really on the screen, answer it with the first button."""
     shown = lambda: "MessageBoxMenu" in s.call("input.state")["menus"]
@@ -450,8 +459,8 @@ def launched(s):
         while shown() != want:
             assert time.time() < end, what
             time.sleep(.05)
-    s.note("fighting", s.c("player.isincombat"))
-    s.call("input.button", key="R", holdMs=90); until(True, "no question came up")
+    s.note("fighting", s.c("player.isincombat")); raised(s)
+    s.call("input.button", key="R", holdMs=900); until(True, "no question came up")
     time.sleep(.5); s.call("input.button", key="Enter", holdMs=90); until(False, "the question stayed")
 
 
@@ -589,7 +598,7 @@ def launch(s):
     caps = lambda: s.c("player.getitemcount F")
     s.note("caps before", caps()); r = b.ask(do="state"); s.note("in the hold", r["held_items"])
     s.note("fighting", s.c("player.isincombat"))
-    s.key("R", 90, 25); s.shot("ask"); s.key("Enter", 90, 1)
+    away(s, 25); s.shot("ask"); s.key("Enter", 90, 1)
     end, begun = time.time() + 26, False
     while time.time() < end:
         t = b.ask(do="state")["scene"]["t"]; begun |= t >= 0
@@ -633,7 +642,7 @@ def bodies(s):
     s.c("save srcbodies"); s.wait(60); s.c("load srcbodies"); loaded(s); s.third(); s.wait(300); look("loaded"); around(s, "loaded")
     day = float(s.c("getglobalvalue gamedayspassed").split(">>")[1]); s.c(f"set gamedayspassed to {day + 45}")        # long after the region has been filled again
     s.c("coc SanctuaryExt"); loaded(s); s.third(); s.wait(100); look("elsewhere, 45 days later")
-    x, y, z = s.pos(); s.key("R", 90, 25); s.shot("ask"); s.key("Down", 90, 8); s.key("Enter", 90, 1)
+    x, y, z = s.pos(); away(s, 25); s.shot("ask"); s.key("Down", 90, 8); s.key("Enter", 90, 1)
     a = math.radians(s.call("world.get", ref="0x14")["ref"]["angle"][2])
     s.cam((x + 88*math.sin(a) + 330*math.cos(a), y + 88*math.cos(a) - 330*math.sin(a), z + 150), (x + 88*math.sin(a), y + 88*math.cos(a), z + 40), 1)
     for i in range(5): s.shot(f"falling-{i}"); s.wait(10)
@@ -675,7 +684,7 @@ def featured(s):
     s.c(f"player.additem {b.weapon} 1"); b.equip(); s.wait(60)
     for t in things: s.c(f"player.additem {t} 1"); watch(f"ball-{t}")
     for t in things:
-        s.c(f"{hold}.additem {t} 1"); s.wait(20); s.key("R", 90, 25); s.key("Down", 90, 8); s.key("Enter", 90, 1); watch(f"hold-{t}"); s.note("worth", b.ask(do="state")["worth"])
+        s.c(f"{hold}.additem {t} 1"); s.wait(20); away(s, 25); s.key("Down", 90, 8); s.key("Enter", 90, 1); watch(f"hold-{t}"); s.note("worth", b.ask(do="state")["worth"])
 
 
 def legendary(s):
@@ -696,7 +705,7 @@ def legendary(s):
         if mod: s.note("mod", [s.c(f"{d}.attachmod {mod}")[-80:], s.c(f"{d}.amod {mod}")[-80:]])
         s.key("event:Forward", 900, 60); look(label)
     s.c("save srclegend"); s.wait(60); s.c("load srclegend"); loaded(s); s.third(); s.wait(200); look("loaded")
-    s.key("R", 90, 25); s.shot("ask"); s.key("Enter", 90, 1)
+    away(s, 25); s.shot("ask"); s.key("Enter", 90, 1)
     for k in range(6): s.wait(15); s.note(f"menus {k}", s.call("input.state")["menus"])
     look("launched")
     end, begun = time.time() + 30, False
@@ -710,13 +719,90 @@ def legendary(s):
         s.wait(10)
     s.note("shown large", [k, open_, s.c("player.getitemcount F")]); closed(s); s.wait(100); look("after the picture"); have = s.c("player.inv"); s.note("in the pocket", have[:900])
     # what came back is dropped, rolled up from the ground and then put into the workshop of an own settlement
+    s.key("R", 90, 90)
     mine = [m[1] for m in re.finditer(r"\(00([0-9A-F]{6})\)", have) if m[1] not in ("021B3B", "00000F")]
     for form in mine: s.c(f"player.drop {form} 1")
     s.wait(60); look("dropped"); s.key("event:Forward", 700, 60); s.key("event:Back", 1400, 60); look("rolled up again")
     hold, home = b.weapon[:-2] + "15", os.environ.get("SRC_BENCH", "1D0E2")
     s.c("coc StarlightDriveInExt"); loaded(s); s.third(); s.c("player.setpos x -41668"); s.c("player.setpos y 58097"); s.wait(90); s.c(f'{home}.cf "WorkshopScript.SetOwnedByPlayer" 1'); s.wait(300); s.c(f"{hold}.additem 1F90A 7")
-    s.key("R", 90, 150); s.key("Down", 90, 15); s.key("Enter", 90, 120); closed(s); s.wait(120); look("put into the workshop")
+    away(s, 150); s.key("Down", 90, 15); s.key("Enter", 90, 120); closed(s); s.wait(120); look("put into the workshop")
     s.note("workshop", [(f, s.c(f"{home}.getitemcount {f}")[-8:], s.c(f"player.getitemcount {f}")[-8:]) for f in mine + ["1F90A"]])
+
+
+def away(s, frames=25):
+    """The long press that puts the weapon away, and with it the question comes."""
+    raised(s); s.call("input.button", key="R", holdMs=900)
+    end = time.time() + 4
+    while time.time() < end and "MessageBoxMenu" not in s.call("input.state")["menus"]: time.sleep(.05)
+    s.wait(frames)
+
+
+def control(s):
+    """The ball comes with the weapon. Putting it away or taking it out of the hand brings the question, a tap of the key does not."""
+    b = outdoors(s); s.third(); s.note("detection", s.c("tdetect")); s.c("player.stopcombat"); s.c(f"player.additem {b.weapon} 1")
+    hold = b.weapon[:-2] + "15"; asked = lambda: "MessageBoxMenu" in s.call("input.state")["menus"]
+    def look(label):
+        r = b.ask(do="state"); s.note(label, {k: r[k] for k in ("copies", "hat", "arms", "pieces", "held_items", "choosing", "flight", "held")} | {"asked": asked(), "caps": s.c("player.getitemcount F")[-6:], "gun": s.c("player.getequipped 4822")[-3:]})
+    fill = lambda n=5: [s.c(f"{hold}.additem 1F90A {n}"), s.wait(20)]
+    pick = lambda downs: ([s.key("Down", 90, 8) for _ in range(downs)], s.key("Enter", 90, 60))
+    s.c(f"player.equipitem {b.weapon}"); s.wait(90); look("equipped, nothing else pressed"); s.shot("equipped")
+    s.call("input.button", key="R", holdMs=900); s.wait(120); look("put away empty"); s.shot("away-empty")
+    s.key("R", 90, 90); look("drawn again")
+    fill(); s.key("R", 90, 90); look("a tap with five on it")
+    away(s); look("put away with five"); s.shot("asked"); pick(2); s.wait(90); look("keep rolling"); s.shot("rolling-on")
+    away(s); look("put away a second time"); pick(2); s.wait(150); away(s); pick(1); s.wait(60); look("into the pocket")
+    s.key("R", 90, 90); fill(); s.c(f"player.unequipitem {b.weapon}"); s.wait(60); look("taken out of the hand"); pick(2); s.wait(150); look("kept, back in the hand"); s.shot("back")
+    s.c("player.additem 4822 1"); s.c("player.equipitem 4822"); s.wait(60); look("changed to a gun"); s.shot("gun"); pick(0); s.wait(40); look("launched with the gun"); s.shot("gun-flight")
+    for _ in range(60):
+        if b.ask(do="state")["flight"] < 0 and _ > 5: break
+        s.wait(15)
+    s.wait(200); look("after the launch"); s.shot("gun-after")
+    s.c(f"player.equipitem {b.weapon}"); s.wait(120); fill(); look("the ball again")
+    s.c("save srccontrol"); s.wait(60); s.c("load srccontrol"); loaded(s); s.third(); s.wait(150); look("loaded")
+    s.c("coc ConcordMuseum01"); loaded(s); s.third(); s.wait(90); look("another place")
+    s.note("detection", s.c("tdetect")); s.c("coc StarlightDriveInExt"); loaded(s); s.third(); s.c("tgm")
+    r = s.call("world.place", form="0x20749", distance=500, direction=0); foe = r.get("ref", r)["formId"].removeprefix("0x"); s.c(f"{foe}.startcombat player"); s.wait(240)
+    look("in a fight"); s.c("player.equipitem 4822"); s.wait(60); look("changed to a gun in the fight"); s.shot("fight-gun")
+
+
+def songs(s):
+    """Records the game while the ball rolls, after it is put away, and during the launch. heard.py tells what was played."""
+    b = outdoors(s); s.third(); s.c("tdetect"); s.c(f"player.additem {b.weapon} 1"); s.wait(60)
+    pid = next(p.pid for p in psutil.process_iter(["name"]) if p.info["name"] == "Fallout4.exe")
+    def record(name, seconds): return subprocess.Popen([os.environ["SRC_LISTEN"], str(pid), str(seconds), str(b.out/f"{name}.wav")], stdout=subprocess.PIPE, creationflags=0x08000000)
+    def done(r): s.note("recorded", r.communicate(timeout=60)[0].decode().strip())
+    r = record("before", 6); time.sleep(6.5); done(r)
+    s.c(f"player.equipitem {b.weapon}"); r = record("rolling", 20); time.sleep(20.5); done(r)
+    s.c(f"{b.weapon[:-2]}15.additem 1F90A 5"); s.wait(20)
+    s.call("input.button", key="R", holdMs=900); time.sleep(2); s.key("Down", 90, 8); s.key("Enter", 90, 30)
+    r = record("away", 10); time.sleep(10.5); done(r)
+    s.key("R", 90, 90); r = record("again", 14); time.sleep(14.5); done(r)
+    for name, on in (("switched-off", 0), ("switched-on", 1)):       # the console takes the name of a variable, not its number
+        s.note(name, [s.c(f"set SRCTakeMusic to {on}")[-60:], s.c("getglobalvalue SRCTakeMusic")[-30:]]); s.wait(90); r = record(name, 8); time.sleep(8.5); done(r)
+    s.c(f"{b.weapon[:-2]}15.additem 1F90A 9"); s.wait(20); r = record("launch", 16); launched(s); time.sleep(15); done(r)
+    s.note("files", str(b.out))
+
+
+def tryout(s):
+    """The game's own piece for comparison, then ours by the console and by the script. heard.py tells what was played."""
+    b = outdoors(s); s.third(); s.c("tdetect"); light = b.weapon[:-3]; pid = next(p.pid for p in psutil.process_iter(["name"]) if p.info["name"] == "Fallout4.exe")
+    for name, line, stop in (("silence", "", ""), ("own", "addmusic 3B565", "removemusic 3B565"), ("console", f"addmusic {light}860", f"removemusic {light}860"), ("script", 'cgf "SRCCollector.Tune" 1', 'cgf "SRCCollector.Tune" 0'), ("gone", "", ""), ("ring", 'cgf "SRCCollector.Ring" 0', "")):
+        if line: s.c(line)
+        r = subprocess.run([os.environ["SRC_LISTEN"], str(pid), "7", str(b.out/f"{name}.wav")], capture_output=True, text=True); s.note(name, r.stdout.strip())
+        if stop: s.c(stop); s.wait(60)
+
+
+def gift(s):
+    """The ball comes once: outside in the Commonwealth, after some seconds and some steps."""
+    b = outdoors(s); s.c("tdetect"); s.third(); known = b.weapon[:-3] + "81A"
+    def has(label): s.note(label, {"balls": s.c(f"player.getitemcount {b.weapon}")[-40:], "given": s.c(f"getglobalvalue {known}")[-40:]})
+    has("as the test came here"); s.c("coc DebugRange"); loaded(s); has("inside")
+    s.note("set", [s.c("set SRCGiven to 0")[-80:], s.c(f"player.removeitem {b.weapon} 99")[-60:]]); has("at first")
+    time.sleep(9); has("inside for nine seconds")
+    s.key("event:Forward", 2500, 20); time.sleep(8); has("inside, after steps")
+    s.c("coc StarlightDriveInExt"); loaded(s); s.move((-41668., 58097., 3985.), 270); s.third(); s.wait(60); time.sleep(7); has("outside again, standing"); s.key("event:Forward", 3000, 30); time.sleep(1); s.shot("gift"); has("after steps")
+    s.c("save srcgift"); s.wait(90); s.c(f"player.removeitem {b.weapon} 99"); s.key("event:Forward", 2500, 20); time.sleep(8); has("thrown away, not given twice")
+    s.c("load srcgift"); loaded(s); s.wait(60); has("after a load")
 
 
 def closed(s):
@@ -752,7 +838,7 @@ def personal(s):
     for quest, ref, form, cell in json.loads(os.environ.get("SRC_QUEST", '[["bobblehead","180a2d","178b63",0],["serum","145730","b254d",0],["prop gun","8bb36","8bb31",0],["photo","18ac51","18ac1e",0]]')):
         s.c(f"player.moveto {ref}"); loaded(s); s.third(); s.wait(60); closed(s); s.key("event:Back", 500, 30); closed(s)
         s.note("quest item", [ref, form, s.c(f"{ref}.getdisabled")[-5:], has(form)]); s.key("event:Forward", 1300, 60); closed(s); look(f"quest {quest}"); s.note("in the pocket", has(form))
-    s.key("R", 90, 150); s.key("Enter", 90, 1); s.wait(900); s.note("after the launch", has(*things))
+    away(s, 150); s.key("Enter", 90, 1); s.wait(900); s.note("after the launch", has(*things))
 
 
 def settler(s):
@@ -791,7 +877,7 @@ def tidy(s):
     look("more"); s.note("sink, stove, tree, lamp", off(stay))
     s.c("save srctidy"); s.wait(60); s.c("load srctidy"); loaded(s); s.third(); s.wait(200); look("loaded"); around(s, "loaded")
     parts = ("731A4", "106D98", "1BF72D", "1FAA5", "AEC5C", "AEC5E", "59B3E")
-    s.note("workshop before", s.c(f"{bench}.inv")[:900]); s.key("R", 90, 150); s.shot("ask"); s.key("Down", 90, 15); s.key("Enter", 90, 120)
+    s.note("workshop before", s.c(f"{bench}.inv")[:900]); away(s, 150); s.shot("ask"); s.key("Down", 90, 15); s.key("Enter", 90, 120)
     s.note("workshop after", s.c(f"{bench}.inv")[:1500]); look("emptied"); s.note("after", off(loose + still))
 
 
@@ -839,7 +925,7 @@ def workshop(s):
     for owned in (False, True):
         s.c(f"{bench}.cf \"WorkshopScript.SetOwnedByPlayer\" {int(owned)}"); s.wait(120)
         fill(); s.note(f"owned {owned} before", counts())
-        s.key("R", 90, 150); s.shot(f"ask-{owned}"); s.key("Down", 90, 15); s.key("Enter", 90, 90)
+        away(s, 150); s.shot(f"ask-{owned}"); s.key("Down", 90, 15); s.key("Enter", 90, 90)
         s.note(f"owned {owned} after", counts() | {"held": b.ask(do="state")["held_items"]})
 
 
@@ -872,6 +958,30 @@ def bench(s):
     s.c("save srcskin"); s.wait(60); s.c("load srcskin"); loaded(s); s.wait(120); look("skin-loaded")
 
 
+def chemistry(s):
+    """A lost ball is made again at the chemistry station, and what the old one carried is still there."""
+    b = outdoors(s); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.c(f"{b.weapon[:-2]}15.additem 1F90A 5"); s.wait(60); count = lambda: [s.c(f"player.getitemcount {f}")[-5:] for f in (b.weapon, "731A4", "106D98", "AEC5F")]
+    see = lambda label: s.note(label, {k: v for k, v in b.ask(do="state").items() if k in ("held_items", "choosing", "flight", "live")} | {"menu": "MessageBoxMenu" in s.call("input.state")["menus"], "caps, cans": [s.c(f"player.getitemcount {f}")[-5:] for f in ("F", "1F90A")]})
+    see("five on it"); s.c(f"player.unequipitem {b.weapon}"); s.wait(120); see("unequipped"); s.key("Tab", 90, 120); see("after Tab")
+    if "MessageBoxMenu" in s.call("input.state")["menus"]: s.key("Down", 90, 8); s.key("Down", 90, 8); s.key("Enter", 90, 120); see("keep rolling")
+    s.c("coc DebugRange"); loaded(s); s.third(); s.wait(30); see("elsewhere")
+    s.c(f"player.removeitem {b.weapon} 99"); s.wait(120); see("the ball is lost")
+    if "MessageBoxMenu" in s.call("input.state")["menus"]: s.key("Down", 90, 8); s.key("Down", 90, 8); s.key("Enter", 90, 120); see("lost, keep rolling")
+    s.note("balls", count()[0])
+    for f in ("731A4", "106D98", "AEC5F"): s.c(f"player.additem {f} 20")
+    s.note("still on the ball", {k: v for k, v in b.ask(do="state").items() if k in ("held_items", "choosing")})
+    had = os.environ.get("SRC_HAD") == "1"
+    if not had: s.c(f"player.removeitem {b.weapon} 99")
+    s.move((0, 0, 2), 0) if os.environ.get("SRC_AT") is None else s.move(tuple(map(float, os.environ["SRC_AT"].split())), 0); s.wait(30)
+    r = s.call("world.place", form="0x" + os.environ.get("SRC_STATION", "12F2F5"), distance=120, direction=0); s.note("station", r.get("ref", r)); s.wait(60)
+    s.call("camera.set", mode="first"); s.c("player.setangle x 20"); s.wait(40); s.note("before", count()); s.key("E", 90, 200); s.note("menus", s.call("input.state")["menus"]); s.shot("station")
+    for i, key in enumerate(os.environ.get("SRC_KEYS", "").split()): s.key(key, 90, 40); s.shot(f"key-{i}-{key}")
+    s.note("after", count())
+    for key in ("Tab", "Tab", "Enter"): s.key(key, 90, 90)        # out of the list, out of the station, yes
+    s.wait(120); s.note("left", s.call("input.state")["menus"])
+    s.third(); b.equip(); s.wait(120); s.note("again", {k: v for k, v in b.ask(do="state").items() if k in ("skin", "pieces", "held_items", "live")}); s.shot("again")
+
+
 def preview(s):
     """Our weapon at the workbench next to two of the base game's, to see whether the menu shows a model at all."""
     b = outdoors(s)
@@ -894,7 +1004,7 @@ def skins(s):
         x, y, z = s.pos(); s.cam((x + 170, y - 250, z + 120), (x, y - 88, z + 62)); s.shot(f"skin-{n}"); s.third()
 
 
-PARTS = {"tidy": tidy, "road": road, "rob": rob, "legendary": legendary, "settler": settler, "personal": personal, "featured": featured, "bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+PARTS = {"tidy": tidy, "road": road, "rob": rob, "legendary": legendary, "settler": settler, "personal": personal, "control": control, "songs": songs, "gift": gift, "tryout": tryout, "featured": featured, "bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "chemistry": chemistry, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():

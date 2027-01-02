@@ -10,6 +10,7 @@ import gear
 import keeper
 import shell
 import skins
+import songs
 from kit import Model
 from models import ell
 
@@ -33,9 +34,10 @@ SETTINGS = (
     ("Cars", "Vehicles", "Only those that can be pushed. The rest is fixed to the ground.", 1),
     ("Tidy", "Debris in your settlements", "What the workshop could scrap. Nothing you built or moved, no furniture, containers, doors or crops.", 1),
     ("Trees", "Trees and plants in your settlements", "They do not grow back.", 0),
+    ("Music", "Songs while you roll", "As loud as the music of the game.", 1),
 )
 MCM = "MCM/Config/ScrapRollCollector/config.json"
-ASK, ANSWER, EMPTY, ASK_HOME, BODIES = 0x816, 0x817, 0x818, 0x819, 0x848
+ASK, ANSWER, EMPTY, ASK_HOME, GIVEN, WELCOME, BODIES = 0x816, 0x817, 0x818, 0x819, 0x81A, 0x81B, 0x848
 UPRIGHT = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
 
@@ -64,6 +66,8 @@ def choice():
         message(ASK, "SRCAsk", text, ("Launch it for caps", "Put it into my inventory", "Keep rolling")),
         message(ASK_HOME, "SRCAskHome", text, ("Launch it for caps", "Put it into the workshop", "Keep rolling")),
         message(EMPTY, "SRCEmpty", "Nothing is on the ball yet."),
+        message(WELCOME, "SRCWelcome", "A ball has rolled up to you. Equip Scrap Roll from your weapons to push it."),
+        ("GLOB", GIVEN, K.fields(EDID=K.z("SRCGiven"), FLTV=K.P("<f", 0.)), 0),
         ("FLST", BODIES, K.fields(EDID=K.z("SRCBodies")), 0),
         ("GLOB", ANSWER, K.fields(EDID=K.z("SRCAnswer"), FLTV=K.P("<f", 0.)), 0),
     ]
@@ -75,7 +79,7 @@ def menu():
         return {"text": row[1], "type": "switcher", "help": row[2],
                 "valueOptions": {"sourceType": "GlobalValue", "sourceForm": f"{K.PLUGIN}|{SWITCHES + i:X}"}}
     content = []
-    for title, first, last in (("Picking up", 0, 8), ("Enemies", 8, 10), ("Scenery", 10, 14)):
+    for title, first, last in (("Picking up", 0, 8), ("Enemies", 8, 10), ("Scenery", 10, 14), ("Sound", 14, 15)):
         content += [{"text": title, "type": "section"}] + [switch(i, SETTINGS[i]) for i in range(first, last)]
     return json.dumps({"modName": "ScrapRollCollector", "displayName": "Scrap Roll", "minMcmVersion": 2, "pluginRequirements": [K.PLUGIN],
                        "content": content}, indent=2).encode()
@@ -89,12 +93,13 @@ def build(dll: Path | None, marks=False):
     files["Meshes/ScrapRoll/Collector/Port.nif"] = meshes["Meshes/ScrapRoll/Collector/Port.nif"]
     files.update(K.scripts(K.ROOT / "papyrus", [SCRIPT],
                            {"ObjectReference": "Activate GetCurrentDestructionStage ForceAddRagdollToWorld ApplyHavokImpulse IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "FormList": "RemoveAddedForm Revert AddForm", "Actor": "GetWornItem IsHostileToActor SetHeadTracking IsEssential IsPlayerTeammate",
-                            "Math": "Sin Cos"}))
+                            "Math": "Sin Cos", "MusicType": "Add Remove", "Sound": "Play"}))
     scene, _ = keeper.files()
     files.update(scene)
     rows += [row for row in shell.make()[0] if row[1] == HOLD]
     rows += [row for row in catalog.make() if row[1] in (0x840, 0x841, 0x842)]
-    rows += choice() + gear.skins() + keeper.records()
+    files.update(songs.files(marks))
+    rows += songs.records(marks) + choice() + gear.skins() + [gear.recipe()] + keeper.records()
     rows += [("GLOB", SWITCHES + i, K.fields(EDID=K.z("SRCTake" + name), FLTV=K.P("<f", float(on))), 0) for i, (name, _, _, on) in enumerate(SETTINGS)]
     rows.append(("GLOB", SWITCHES + len(SETTINGS), K.fields(EDID=K.z("SRCOwnYard"), FLTV=K.P("<f", 0.)), 0))
     rows.append(K.quest(SCRIPT))

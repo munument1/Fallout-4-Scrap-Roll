@@ -151,6 +151,10 @@ def follow(dll, marks):
         assert esp.count(word) == 1, word
     for name, blob in package.items():
         assert b"facegen" not in blob.lower() and b"0002a19a" not in blob.lower(), name
+    # every song in the list is one of our own records: a wrong number in front leaves the game silent without a message
+    at = esp.index(b"SRCSongs\0"); at = esp.index(b"TNAM", at); size, = struct.unpack_from("<H", esp, at + 4)
+    made = [struct.unpack_from("<I", esp, m.start() - 12)[0] for m in re.finditer(rb"EDID..SRCSong[A-Z]", esp, re.S)]
+    assert list(struct.unpack_from(f"<{size//4}I", esp, at + 6)) == [K.SELF | i & 0xFFFFFF for i in made] and (marks or len(made) == 10), "the list of songs"
     return {"follow_sha256": {n: digest(b) for n, b in package.items()}}
 
 

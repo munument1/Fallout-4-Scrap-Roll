@@ -54,7 +54,7 @@ struct Collector {
     struct Scrap { std::vector<std::pair<RE::TESObjectMISC*, std::int32_t>> parts; bool car{}, tree{}; };
     std::unordered_map<std::uint32_t, Scrap> scraps;
     // Switches of the settings menu, globals in the plugin from 0x8A0 on. All of them work without the menu as well.
-    enum Switch { kJunk, kAid, kGear, kPaper, kPersonal, kOthers, kBoxes, kBoxesLocked, kBodies, kLiving, kLoose, kCars, kTidy, kTrees, kSwitches };
+    enum Switch { kJunk, kAid, kGear, kPaper, kPersonal, kOthers, kBoxes, kBoxesLocked, kBodies, kLiving, kLoose, kCars, kTidy, kTrees, kMusic, kSwitches };
     std::array<RE::TESGlobal*, kSwitches>    switches{};
     bool on(Switch s) const { return switches[s] ? switches[s]->value != 0 : s != kPaper && s != kOthers && s != kBoxesLocked && s != kTrees; }
     std::vector<Ref>                         near;
@@ -68,6 +68,7 @@ struct Collector {
     std::deque<std::string>                  waiting;       // models still to be put on the ball after loading
     float scan{}, sound{}, asking{-1};
     bool  dressed{}, choosing{};           // the question is open, nothing is picked up
+    bool  onward{};                        // the last answer was to keep rolling
     struct Doubt { std::uint32_t id; RE::NiPointer<RE::NiAVObject> piece; float age; };
     struct Leaving { std::uint32_t id; RE::TESBoundObject* kind; float age; };
     std::vector<Leaving> leaving;                           // scenery the script was asked to take away
@@ -127,7 +128,7 @@ struct Collector {
             switches[i] = f ? f->As<RE::TESGlobal>() : nullptr;
         }
         ours = nullptr;
-        if (auto* f = data->LookupForm(0x8AE, plugin); f) ours = f->As<RE::TESGlobal>();
+        if (auto* f = data->LookupForm(0x8AF, plugin); f) ours = f->As<RE::TESGlobal>();
         recipes(data);
         listed.clear();
         for (const auto id : {0x840u, 0x841u})
@@ -1057,8 +1058,9 @@ struct Collector {
         return armor && armor->HasKeyword(k, nullptr);
     }
     void open() {
-        if (hold && !choosing) choosing = true, asking = 0;
+        if (hold && !choosing && !empty()) choosing = true, asking = 0;
     }
+    bool empty() const { return !count() && load().empty(); }
     // Nothing is picked up between the key and the answer, so what was counted is what is launched.
     // Returns true when the ball goes up.
     bool answer(const Follower& ball, float dt) {
@@ -1074,6 +1076,9 @@ struct Collector {
             else give(hold, nullptr, [](auto&, auto& s) { return !legendary(s); });
         }
         if (said) reply->value = 0;
+#ifdef SRC_DIAGNOSTICS
+        if (said) REX::INFO("answer {} choosing {} asking {:.2f}", said, choosing, asking);
+#endif
         if (said == 5) dressed = false;     // they are off the ball now
         if (said == 5 || said == 6) return false;
         if (said == 4) {                    // a box is empty
@@ -1103,11 +1108,14 @@ struct Collector {
             choosing = false;
             return true;
         }
-        if (said) choosing = false, dressed = said == 3;
+        if (said) choosing = false, dressed = said == 3, onward = said == 3;
         if (choosing && asking >= 0 && (asking += dt) > .15f && doubts.empty() && leaving.empty() && !box.id) {
             const auto [things, caps] = worth();
             choosing = callScript("Ask", things, static_cast<int>(load().size()), caps, rare());
             asking = -1;
+#ifdef SRC_DIAGNOSTICS
+            REX::INFO("asked: {} things, {} caps, sent {}", things, caps, choosing);
+#endif
         }
         return false;
     }
