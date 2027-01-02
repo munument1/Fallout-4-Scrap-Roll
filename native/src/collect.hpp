@@ -233,10 +233,7 @@ struct Collector {
         if (owned(r) && (personal || !on(kOthers))) return kOwned;
         if (workshopItem && r->GetLinkedRef(workshopItem)) return kSettlement;
         // In a settlement, things made while playing are what the player built or laid down there.
-        if ((r->GetFormID() >> 24) == 0xFF) {
-            auto* place = r->GetCurrentLocation();
-            if (place && settlement && place->HasKeyword(settlement)) return kSettlement;
-        }
+        if ((r->GetFormID() >> 24) == 0xFF && home(r)) return kSettlement;
         return personal ? kPocket : kTaken;
     }
 
@@ -253,7 +250,7 @@ struct Collector {
         const auto known = scraps.find(base->GetFormID());
         if (known == scraps.end()) return kUnlisted;
         const auto& s = known->second;
-        if (r->IsCreated() || (workshopItem && r->GetLinkedRef(workshopItem))) return kSettlement;       // built or moved by the player
+        if ((r->IsCreated() && !stage) || (workshopItem && r->GetLinkedRef(workshopItem))) return kSettlement;       // built or moved by the player
         const bool there = home(r);
         if ((there && !(ours && ours->value)) || (!loose && !there) || (there && !on(kTidy)) || (!there && !on(s.car ? kCars : kLoose)) || (s.car && !on(kCars)) || (s.tree && !on(kTrees))) return kKind;
         auto* x = r->extraList.get();
@@ -262,7 +259,13 @@ struct Collector {
         if (owned(r) && !on(kOthers)) return kOwned;
         return r->Get3D()->worldBound.fRadius <= (loose ? 460 : 320) ? kTaken : kUnlisted;              // not a whole house
     }
+#ifdef SRC_DIAGNOSTICS
+    static inline bool stage{};             // while filming, what the film put into the street counts as having lain there
+#else
+    static constexpr bool stage = false;
+#endif
     bool home(RE::TESObjectREFR* r) const {
+        if (stage) return false;
         auto* place = r->GetCurrentLocation();
         return place && settlement && place->HasKeyword(settlement);
     }
@@ -369,8 +372,7 @@ struct Collector {
         if (!on(kPersonal) && questIn(r)) return kQuest;
         const auto* owner = r->GetOwner();
         if (r->IsCrimeToActivate() || (owner && owner->GetFormID() != 0x7 && owner->GetFormID() != 0x1C21C)) if (!on(kOthers)) return kOwned;
-        auto* place = r->GetCurrentLocation();
-        if ((workshopItem && r->GetLinkedRef(workshopItem)) || (place && settlement && place->HasKeyword(settlement))) return kSettlement;
+        if ((workshopItem && r->GetLinkedRef(workshopItem)) || home(r)) return kSettlement;
         return kTaken;
     }
     std::unordered_map<RE::TESBoundObject*, std::uint32_t> contents() const {

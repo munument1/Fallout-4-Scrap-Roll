@@ -2,11 +2,11 @@
 
 **Fallout 4 development checkpoint · GPL-3.0-only · No playable release**
 
-This branch is the campaign scavenging prototype. Equip the Scrap Roll weapon and one big orange ball rolls along with the player, moved by an F4SE plugin. [Measured in the game on 1.11.240](docs/FOLLOW.md). **The same DLL targets 1.10.984 and 1.10.163, both untested.** Loose junk and items stick to the ball when it touches them, and loot boxes give up their contents while the box stays. A tap of the reload key sends everything into the sky, with a cutscene, for the caps a trader would pay, or into the inventory. In a settlement of your own it goes into the workshop instead. Five ball skins are made for caps at the weapons workbench. Dead enemies of every size stick to the ball too, and come down on one heap or go up with the rest. Living enemies lose what they carry. Traffic cones, carts and cars stick and turn into scrap, and in a settlement of your own so does the old rubble, but nothing you built. Thirteen switches decide what the ball takes, with an MCM page that has not been tried with MCM installed.
+This branch is the campaign scavenging prototype. Equip the Scrap Roll weapon and one big orange ball rolls along with the player, moved by an F4SE plugin. [Measured in the game on 1.11.240](docs/FOLLOW.md). **The same DLL targets 1.10.984 and 1.10.163, both untested.** Loose junk and items stick to the ball when it touches them, and loot boxes give up their contents while the box stays. Hold the reload key or unequip the ball, and it asks whether to launch everything into the sky, with a cutscene, for the caps a trader would pay, or to keep it in the inventory. In a settlement of your own it goes into the workshop instead. Five ball skins are made for caps at the weapons workbench. Dead enemies of every size stick to the ball too, and come down on one heap or go up with the rest. Living enemies lose what they carry. Traffic cones, carts and cars stick and turn into scrap, and in a settlement of your own so does the old rubble, but nothing you built. Thirteen switches decide what the ball takes, with an MCM page that has not been tried with MCM installed.
 
 [다음 작업 지시서 · 복사용](docs/NEXT_TASK.ko.md) · [작업 지침](AGENTS.md) · [한국어 개발 인계](docs/HANDOFF.ko.md) · [Work log](WORKLOG.md) · [Build & verify](docs/BUILD.md) · [Source map](docs/SOURCE.md) · [License](LICENSE.txt)
 
-![Original melee controller and engraved Star Token, offline material preview](docs/gear.png)
+![Melee controller and Star Token of an earlier design, no longer in the mod](docs/gear.png)
 
 ## Resume on another PC
 

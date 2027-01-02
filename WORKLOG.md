@@ -2,6 +2,16 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-02 · A picture for the quest, and the trailer
+
+- The user asked whether the quest needs an animation of its own. The game's are plain SWF files with white shapes, so one was drawn by a program: somebody in our hat pushes a ball of junk. The first version was loaded and stayed blank, because the file did not say that it is ActionScript 3.
+- Filmed on the road through Sanctuary. In a settlement the ball leaves alone what was made while playing, so the props laid out for the film did not stick at first. The test build has a switch for that, and a camera beside or in front of the ball. Neither is in the build for players.
+- The recording showed "Star Keeper, Talk" beside the player for a moment after a launch. He cannot be activated any more.
+- [film/edit.py](film/edit.py) cuts the trailer to the bars of the song. The dialog of the launch stands in the one silent bar, and the ball takes off as the chorus comes back.
+- [film/covers.py](film/covers.py) draws a cover for each of the ten songs, from our ball, hats and skins and models of the base game. [film/thumb.py](film/thumb.py) makes the thumbnail as the user described it: the hat and the ball in the middle, the player's face and Father's fading in from the sides.
+- The user saw cars in the trailer that did not stick. Those two are clean pre-war cars (`1A6395`) put there for the film. Nothing in the game scraps them, so they are not on the list. Of the vehicles placed outdoors in the base game, 1,504 can be pushed and 1,458 of those have a recipe. 4,688 are fixed to the ground and stay, as decided, so that no precombine breaks.
+- A release archive, page text and upload instructions are kept outside the repository. Nothing is published.
+
 ## 2027-01-02 · The first quest and its picture, and a ball that sank into the player
 
 - Decision by the user: the first ball comes with a small quest that says to equip it, and the first time in the hand plays a picture like the launch. It is the launch the other way round: a star becomes the ball, the Star Keeper approves, and it falls down in front of the player.

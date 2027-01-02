@@ -75,6 +75,7 @@ def choice():
 
 def errand():
     """The small quest that comes with the first ball. The script starts it and ends it."""
+    import emblem               # needs OpenCV, which the recorded probe does without
     s, z, P = K.sub, K.z, K.P
     def stage(n, done, text):
         return s("INDX", P("<HBB", n, 0, 0)) + s("QSDT", bytes([done])) + s("CNAM", z(text))
@@ -82,7 +83,8 @@ def errand():
         s("EDID", z("SRCFirstBall")), s("FULL", z("Get Rolling")), s("DNAM", P("<HBBfB3x", 0, 45, 0, 0., 7)), s("NEXT", b""),
         stage(10, 0, "A ball has rolled up to me. It looks like somebody wants me to push it."),
         stage(20, 1, "The ball came down from the sky. Whatever I roll over sticks to it."),
-        s("QOBJ", P("<H", 10)), s("FNAM", K.u(0)), s("NNAM", z("Equip Scrap Roll from your weapons")), s("ANAM", K.u(0)))), 0)
+        s("QOBJ", P("<H", 10)), s("FNAM", K.u(0)), s("NNAM", z("Equip Scrap Roll from your weapons")), s("ANAM", K.u(0)),
+        s("SNAM", z(emblem.NAME)))), 0)
 
 
 def menu():
@@ -98,10 +100,12 @@ def menu():
 
 
 def build(dll: Path | None, marks=False):
+    import emblem
     meshes = shell.mesh()
     rows, files = gear.make_rolling()
     files[BALL] = marked_ball() if marks else meshes[BALL]
     files.update(skins.files())
+    files.update(emblem.files())
     files["Meshes/ScrapRoll/Collector/Port.nif"] = meshes["Meshes/ScrapRoll/Collector/Port.nif"]
     files.update(K.scripts(K.ROOT / "papyrus", [SCRIPT],
                            {"ObjectReference": "Activate GetCurrentDestructionStage ForceAddRagdollToWorld ApplyHavokImpulse IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "FormList": "RemoveAddedForm Revert AddForm", "Actor": "GetWornItem IsHostileToActor SetHeadTracking IsEssential IsPlayerTeammate",

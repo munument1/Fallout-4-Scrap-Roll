@@ -88,6 +88,8 @@ Package the DLL with the equipment and the ball. `--marks` puts green spots on t
 & $python -B -X utf8 collector/check.py --follow --marks --dll D:\Build\ScrapRollCollector\ScrapRollCollector.dll
 ```
 
+The moving picture of the first quest is drawn by `collector/emblem.py`, which needs `opencv-python==4.13.0.92`.
+
 The results are `build/collect/Follow` and `build/collect/FollowMarked`. Both contain the ESP, two BA2 files and `F4SE/Plugins/ScrapRollCollector.dll`. The script `SRCCollector` in them needs the F4SE scripts (`F4SE_SCRIPTS`) and the Caprica compiler (`CAPRICA`) at build time. Continue with [the follow test](FOLLOW.md). If Windows blocks the DLL with error 4551, Smart App Control is on. Tell the owner of the PC instead of changing security settings.
 
 ## Optional frame inspection

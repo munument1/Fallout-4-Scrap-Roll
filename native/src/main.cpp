@@ -452,6 +452,30 @@ struct Entry {
 std::vector<Entry> entries;
 std::uintptr_t     tableOf(const RE::TESCameraState* state) { return *reinterpret_cast<const std::uintptr_t*>(state); }
 
+#ifdef SRC_DIAGNOSTICS
+// For filming only. The game's free camera takes the movement keys away from the player, so the third-person camera is put
+// somewhere else after the game has placed it. 1: beside the ball and along with it (right, ahead, up, look higher).
+// 2: fixed in the world (x, y, z, look higher), turning with the ball. 3: as 1, but round the head of the player.
+struct Film {
+    int   kind{};
+    float v[4]{}, yaw{};
+    void drive(const RE::TESCameraState* s, const RE::PlayerCharacter* p) {
+        auto* c = RE::PlayerCamera::GetSingleton();
+        if (!kind || scene.on() || (!ball.live && std::abs(kind) != 3) || s->id != RE::CameraState::k3rdPerson || !c || !c->cameraRoot) return;
+        const float want = p->data.angle.z;
+        yaw = kind < 0 ? want : yaw + src::wrap(want - yaw)*.06f;
+        kind = std::abs(kind);
+        const Vec at = kind == 3 ? src::Scene::from(p->data.location) + src::Z*118 : ball.centre;
+        const Vec eye = kind != 2 ? at + src::right(yaw)*v[0] + src::ahead(yaw)*v[1] + src::Z*v[2] : Vec{v[0], v[1], v[2]};
+        Vec y = at + src::Z*v[3] - eye;
+        y = y*(1/std::max(1.f, y.len()));
+        Vec x = y.cross(src::Z);
+        x = x*(1/std::max(.01f, x.len()));
+        src::Scene::put(c->cameraRoot.get(), eye, {x, y, x.cross(y)}, 1);
+    }
+} film;
+#endif
+
 void onState(RE::TESCameraState* state, RE::BSTSmartPointer<RE::TESCameraState>& next) {
     const auto table = tableOf(state);
     scene.drive(state);
@@ -463,6 +487,9 @@ void onState(RE::TESCameraState* state, RE::BSTSmartPointer<RE::TESCameraState>&
     // The player has moved by now and the picture has not been drawn, so both are seen at the same moment.
     if (auto* p = RE::PlayerCharacter::GetSingleton(); p && !loading) scene.lift(p);
     frame();
+#ifdef SRC_DIAGNOSTICS
+    if (const auto* p = RE::PlayerCharacter::GetSingleton(); p && !loading) film.drive(state, p);
+#endif
 }
 // A tap of the reload key opens the hold. The weapon has nothing to reload.
 struct Keys final : RE::BSInputEventUser {
@@ -710,6 +737,12 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
         answer += "]";
         if (in.find("\"dress\"") != std::string::npos) collector.dressed = false;
         if (const auto at = in.find("\"hudway\":"); at != std::string::npos) src::Scene::hudway = std::atoi(in.c_str() + at + 9);
+        if (const auto at = in.find("\"stage\":"); at != std::string::npos) collector.stage = in[at + 8] == '1';
+        if (const auto at = in.find("\"eye\":\""); at != std::string::npos) {
+            film = {};
+            std::sscanf(in.c_str() + at + 7, "%d %f %f %f %f", &film.kind, &film.v[0], &film.v[1], &film.v[2], &film.v[3]);
+            film.kind = -film.kind;         // the first frame takes the heading as it is
+        }
         if (const auto at = in.find("\"skin\":"); at != std::string::npos) forced = std::atoi(in.c_str() + at + 7);
         answer += std::format(",\"bodies\":[{},{},{},{}]", collector.load().size(), collector.carried.size(), collector.dropped.size(), collector.fetching.size());
         answer += std::format(",\"layer\":{:.1f}", collector.layer.mean());

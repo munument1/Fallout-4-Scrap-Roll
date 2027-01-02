@@ -874,7 +874,7 @@ def tidy(s):
     for f in loose[:3]: over(s, f)
     look("not ours"); s.note("not ours", off(loose[:3]))
     s.c(f'{bench}.cf "WorkshopScript.SetOwnedByPlayer" 1'); s.wait(60)
-    r = s.call("world.place", form="0x" + os.environ.get("SRC_CONE", "1A1D5"), distance=60, direction=0); own = r.get("ref", r)["formId"][2:]; over(s, own); s.note("built by the player", off([own]))
+    r = s.call("world.place", form="0x" + os.environ.get("SRC_CONE", "24843"), distance=60, direction=0); own = r.get("ref", r)["formId"][2:]; over(s, own); s.note("built by the player", off([own]))
     for f in loose + still: over(s, f); s.shot(f"over-{f}")
     look("ours"); s.note("loose", off(loose)); s.note("still", off(still)); around(s, "ball")
     for f in stay: over(s, f)

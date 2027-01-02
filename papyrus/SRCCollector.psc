@@ -392,6 +392,7 @@ Bool Function Raise(Actor pilot)
     fill.Enable(false)
     ; He himself stays near the player, the plugin draws him up there. Nobody can stand that high without falling.
     keeper.MoveTo(pilot, 0.0, 0.0, 0.0, true)
+    keeper.BlockActivation(true, true)          ; or "Talk" shows for a moment beside the player
     keeper.Enable(false)
     Float waited = 0.0
     While waited < 4.0 && !keeper.Is3DLoaded()
