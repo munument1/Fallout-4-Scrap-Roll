@@ -37,7 +37,7 @@ SETTINGS = (
     ("Music", "Songs while you roll", "As loud as the music of the game.", 1),
 )
 MCM = "MCM/Config/ScrapRollCollector/config.json"
-ASK, ANSWER, EMPTY, ASK_HOME, GIVEN, WELCOME, BODIES = 0x816, 0x817, 0x818, 0x819, 0x81A, 0x81B, 0x848
+ASK, ANSWER, EMPTY, ASK_HOME, GIVEN, WELCOME, ERRAND, BODIES = 0x816, 0x817, 0x818, 0x819, 0x81A, 0x81B, 0x81D, 0x848
 UPRIGHT = (1, 0, 0, 0, 1, 0, 0, 0, 1)
 
 
@@ -66,11 +66,23 @@ def choice():
         message(ASK, "SRCAsk", text, ("Launch it for caps", "Put it into my inventory", "Keep rolling")),
         message(ASK_HOME, "SRCAskHome", text, ("Launch it for caps", "Put it into the workshop", "Keep rolling")),
         message(EMPTY, "SRCEmpty", "Nothing is on the ball yet."),
-        message(WELCOME, "SRCWelcome", "A ball has rolled up to you. Equip Scrap Roll from your weapons to push it."),
+        message(WELCOME, "SRCWelcome", "Roll over things to pick them up. Hold the reload key to lower the ball and empty it."),
         ("GLOB", GIVEN, K.fields(EDID=K.z("SRCGiven"), FLTV=K.P("<f", 0.)), 0),
         ("FLST", BODIES, K.fields(EDID=K.z("SRCBodies")), 0),
         ("GLOB", ANSWER, K.fields(EDID=K.z("SRCAnswer"), FLTV=K.P("<f", 0.)), 0),
     ]
+
+
+def errand():
+    """The small quest that comes with the first ball. The script starts it and ends it."""
+    s, z, P = K.sub, K.z, K.P
+    def stage(n, done, text):
+        return s("INDX", P("<HBB", n, 0, 0)) + s("QSDT", bytes([done])) + s("CNAM", z(text))
+    return ("QUST", ERRAND, b"".join((
+        s("EDID", z("SRCFirstBall")), s("FULL", z("Get Rolling")), s("DNAM", P("<HBBfB3x", 0, 45, 0, 0., 7)), s("NEXT", b""),
+        stage(10, 0, "A ball has rolled up to me. It looks like somebody wants me to push it."),
+        stage(20, 1, "The ball came down from the sky. Whatever I roll over sticks to it."),
+        s("QOBJ", P("<H", 10)), s("FNAM", K.u(0)), s("NNAM", z("Equip Scrap Roll from your weapons")), s("ANAM", K.u(0)))), 0)
 
 
 def menu():
@@ -93,7 +105,7 @@ def build(dll: Path | None, marks=False):
     files["Meshes/ScrapRoll/Collector/Port.nif"] = meshes["Meshes/ScrapRoll/Collector/Port.nif"]
     files.update(K.scripts(K.ROOT / "papyrus", [SCRIPT],
                            {"ObjectReference": "Activate GetCurrentDestructionStage ForceAddRagdollToWorld ApplyHavokImpulse IsActivationBlocked IsLocked IsQuestItem RemoveAllItems IsWithinBuildableArea", "ScriptObject": "CastAs GetPropertyValue", "FormList": "RemoveAddedForm Revert AddForm", "Actor": "GetWornItem IsHostileToActor SetHeadTracking IsEssential IsPlayerTeammate",
-                            "Math": "Sin Cos", "MusicType": "Add Remove", "Sound": "Play"}))
+                            "Math": "Sin Cos", "Quest": "Start SetStage IsRunning CompleteQuest SetObjectiveDisplayed SetObjectiveCompleted", "MusicType": "Add Remove", "Sound": "Play"}))
     scene, _ = keeper.files()
     files.update(scene)
     rows += [row for row in shell.make()[0] if row[1] == HOLD]
@@ -102,7 +114,7 @@ def build(dll: Path | None, marks=False):
     rows += songs.records(marks) + choice() + gear.skins() + [gear.recipe()] + keeper.records()
     rows += [("GLOB", SWITCHES + i, K.fields(EDID=K.z("SRCTake" + name), FLTV=K.P("<f", float(on))), 0) for i, (name, _, _, on) in enumerate(SETTINGS)]
     rows.append(("GLOB", SWITCHES + len(SETTINGS), K.fields(EDID=K.z("SRCOwnYard"), FLTV=K.P("<f", 0.)), 0))
-    rows.append(K.quest(SCRIPT))
+    rows += [K.quest(SCRIPT), errand()]
     package = K.package(rows, files, [K.holding_cell(ROOM, HOLD_REF, "SRCHoldRoom", HOLD, keeper.actors())])
     package[MCM] = menu()
     if dll:

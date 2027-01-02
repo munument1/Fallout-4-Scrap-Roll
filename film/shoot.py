@@ -86,6 +86,16 @@ def junk(s):
     F.around(s, "junk")
 
 
+def arrival(s):
+    """The very first ball: the quest, the sky, the Star Keeper, and the ball falls down. SRC_TWIST=1 fetches him in a bad pose."""
+    b = ready(s, 270); s.c("set SRCGiven to 0"); home = s.pos(); hwnd()
+    b.ask(do="state", hudway=2 if os.environ.get("SRC_TWIST") else 0)
+    def act():
+        time.sleep(5.2); go(s, 1100); time.sleep(7)
+        s.c(f"player.equipitem {b.weapon}"); time.sleep(20)
+    take(s, "arrival" + ("-twist" if os.environ.get("SRC_TWIST") else ""), act)
+
+
 def first(s):
     """The ball comes out as it is equipped, and takes the first few things."""
     b = ready(s, 270); p = path(s, 2600)
@@ -144,4 +154,4 @@ def settlement(s):
 
 
 if __name__ == "__main__":
-    F.PARTS.update(junk=junk, first=first, road=road, boxes=boxes, raiders=raiders, skins=skins, launch=launch, settlement=settlement); F.main()
+    F.PARTS.update(junk=junk, first=first, arrival=arrival, road=road, boxes=boxes, raiders=raiders, skins=skins, launch=launch, settlement=settlement); F.main()

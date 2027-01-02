@@ -224,16 +224,60 @@ Function Tune(Bool on) Global
     EndIf
 EndFunction
 
-; Once in every game, soon after the player first stands under the open sky of the Commonwealth.
+; Once in every game, soon after the player first stands under the open sky of the Commonwealth. A small quest says what to do with it.
 Function Gift() Global
     GlobalVariable given = F(0x81A) as GlobalVariable
     If given.GetValue() == 0.0
         given.SetValue(1.0)
         If Game.GetPlayer().GetItemCount(F(0x801)) == 0
             Game.GetPlayer().AddItem(F(0x801), 1, false)
-            (F(0x81B) as Message).Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         EndIf
+        Quest errand = F(0x81D) as Quest
+        errand.Start()
+        errand.SetStage(10)
+        errand.SetObjectiveDisplayed(10, true, false)
     EndIf
+EndFunction
+
+; The first time the ball is taken into the hand, wherever it came from. The Star Keeper hands it down himself.
+Function Meet() Global
+    SRCCollector me = F(0x800) as SRCCollector
+    If me
+        me.Greet()
+    EndIf
+EndFunction
+
+Function Greet()
+    GlobalVariable given = F(0x81A) as GlobalVariable
+    If given.GetValue() >= 2.0
+        Return
+    EndIf
+    given.SetValue(2.0)
+    If Raise(Game.GetPlayer())
+        Watch()
+    Else
+        given.SetValue(3.0)
+    EndIf
+    Utility.Wait(1.5)
+    Quest errand = F(0x81D) as Quest
+    If errand.IsRunning()
+        errand.SetObjectiveCompleted(10, true)
+        errand.SetStage(20)
+        errand.CompleteQuest()
+    EndIf
+    Utility.Wait(2.0)
+    (F(0x81B) as Message).Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+EndFunction
+
+; The plugin runs the picture and says when it is over. Should it ever fail to, things go on all the same.
+Function Watch()
+    GlobalVariable scene = F(0x858) as GlobalVariable
+    Float waited = 0.0
+    While scene.GetValue() == 1.0 && waited < 20.0
+        Utility.Wait(0.2)
+        waited += 0.2
+    EndWhile
+    Lower()
 EndFunction
 
 ; 0: the ball takes off. 1: his thumb goes up. 2: everything flies together. 3: it has become a star.
@@ -300,14 +344,7 @@ Function Choose(Int things, Int dead, Int caps, Int rare)
         answer.SetValue(1)
         Gone()
         If show
-            ; The plugin runs the picture and says when it is over. Should it ever fail to, the caps come all the same.
-            GlobalVariable scene = F(0x858) as GlobalVariable
-            Float waited = 0.0
-            While scene.GetValue() == 1.0 && waited < 20.0
-                Utility.Wait(0.2)
-                waited += 0.2
-            EndWhile
-            Lower()
+            Watch()
         Else
             Utility.Wait(1.8)
         EndIf

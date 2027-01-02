@@ -37,14 +37,23 @@ struct PreCulling {
 };
 
 struct Scene {
-    static constexpr float ground = 1.7f, over = 9.6f;                      // seconds: the cut to the sky and the end
-    static constexpr float laugh = .9f, thumb = 3.0f, rest = 5.6f, gather = 5.2f, born = 6.3f;      // on the stage
+    static constexpr float ground = 1.7f;                                   // seconds until the cut to the sky
+    struct Plan {
+        float over;                                                         // the end, and the rest counts on the stage
+        float laugh, thumb, rest, gather, born;
+    };
+    static constexpr Plan launch{9.6f, .9f, 3.0f, 5.6f, 5.2f, 6.3f};        // the ball goes up and a star is born
+    static constexpr Plan arrival{7.8f, .8f, 3.0f, 5.0f, 99, 2.3f};         // the other way round: the star becomes the first ball
+    static constexpr float letGo = 5.2f;                                    // and he lets it fall
 #ifdef SRC_DIAGNOSTICS
+    static inline int   hudway{};
     static inline float up = 2500, still = -1;                              // the test moves the stage and stops the clock
 #else
     static constexpr float up = 2500, still = -1;                           // the same height as in the script. Much higher, and the game draws nothing of the player any more
 #endif
     float  t{-1};
+    Plan   plan{launch};
+    bool   first{};                     // the arrival
     Vec    origin{}, dir{0, 1, 0}, eye{}, look{}, eye0{};
     float  pitch{}, turn{}, health{};
     Arms   limbs;
@@ -79,16 +88,21 @@ struct Scene {
         if (menu && menu->uiMovie) menu->uiMovie->SetVisible(show);
     }
 
-    void start(Vec feet, float yaw) {
+    void start(Vec feet, float yaw, bool arriving = false) {
         auto* c = RE::PlayerCamera::GetSingleton();
         if (!c || !c->cameraRoot || c->QCameraEquals(RE::CameraState::kFree)) return stop();       // somebody else's free camera
         *this = Scene{.state = state, .keeper = keeper, .lamp = {lamp[0], lamp[1]}, .sky = sky, .star = star};
         t = 0;
+        first = arriving;
+        plan = first ? arrival : launch;
         dir = ahead(yaw);
         origin = feet + Z*up;
         eye0 = from(c->cameraRoot->world.translate);
         c->ToggleFreeCameraMode(false);
         camera = true;
+#ifdef SRC_DIAGNOSTICS
+        if (hudway == 1) return;
+#endif
         hud(false);
         hidden = true;
     }
@@ -168,10 +182,18 @@ struct Scene {
     Vec ball() const {
         const float s = stage();
         const Vec right = dir.cross(Z);
-        const float rise = step(0, 1.5f, s), leave = step(gather, born + .3f, s);
+        if (first) {
+            const float fall = std::max(0.f, s - letGo);
+            return origin + dir*(64 + 22*fall) + right*40 + Z*(102 + 1.6f*std::sin(s*2.2f) + 30*fall - 190*fall*fall);
+        }
+        const float rise = step(0, 1.5f, s), leave = step(plan.gather, plan.born + .3f, s);
         return origin + dir*(64 - 8*leave) + right*(40 - 26*leave) + Z*(50 + 52*rise + 30*leave + 1.6f*std::sin(s*2.2f));
     }
-    float size() const { return .125f*(1 - step(born - .5f, born, stage())); }
+    float size() const {
+        const float s = stage() - plan.born;
+        if (first) return .125f*step(0, .22f, s)*(1 + .35f*std::sin(std::clamp(s/.5f, 0.f, 1.f)*pi));
+        return .125f*(1 - step(-.5f, 0, s));
+    }
 
     void view() {
         const float s = stage();
@@ -180,7 +202,7 @@ struct Scene {
             eye = eye0;
             return;
         }
-        const float near = step(0, 2.4f, s), last = step(gather + .2f, over - ground, s);
+        const float near = step(0, 2.4f, s), last = first ? -.45f*step(letGo + .1f, letGo + .9f, s) : step(plan.gather + .2f, plan.over - ground, s);
         eye = origin + dir*(215 - 55*near) - right*(18 - 18*near) + Z*(70 + 6*near);
         look = origin + right*(6*(1 - near)) + Z*(108 + 8*near + 48*last);
     }
@@ -248,7 +270,7 @@ struct Scene {
         if (w < .01f || !s.complete()) return;
         // He faces the camera. His right hand comes forward at the height of his chest, knuckles to us, and the thumb goes up.
         const Vec at = s.upper.at();
-        const float pop = 1 + .06f*std::sin(std::min(1.f, (stage() - thumb)*2.2f)*pi);
+        const float pop = 1 + .06f*std::sin(std::min(1.f, (stage() - plan.thumb)*2.2f)*pi);
         const Vec wrist = at + (dir*25 + right*3 - Z*4)*pop;
         const Axes hand = Axes{dir*.80f - right*.60f, dir*.60f + right*.80f, {}}.tidy();
         limbs.reach(s, 1, wrist, hand, right*.8f - Z*.8f, w);
@@ -265,13 +287,34 @@ struct Scene {
     }
     // Left alone he looks around and turns away. So he keeps the pose he came with, and breathes, laughs and nods by our hand.
     void hold(RE::NiNode* root, float w, float laughing) {
-        if (pose.empty())
+        if (pose.empty()) {
             for (const char* name : {"COM", "Pelvis", "SPINE1", "SPINE2", "Chest", "Neck", "HEAD", "LArm_Collarbone", "LArm_UpperArm", "LArm_ForeArm1", "LArm_ForeArm2", "LArm_ForeArm3", "LArm_Hand",
                      "RArm_Collarbone", "RArm_UpperArm", "RArm_ForeArm1", "RArm_ForeArm2", "RArm_ForeArm3", "RArm_Hand", "LLeg_Thigh", "LLeg_Calf", "LLeg_Foot", "RLeg_Thigh", "RLeg_Calf", "RLeg_Foot"})
                 if (auto* n = root->GetObjectByName(RE::BSFixedString(name)); n && n->parent) pose.emplace_back(RE::NiPointer<RE::NiAVObject>(n), n->local);
+#ifdef SRC_DIAGNOSTICS
+            if (hudway == 2)                     // as if he had been looking over his shoulder
+                for (auto& [n, was] : pose)
+                    if (const std::string_view name{n->name.c_str()}; name == "COM" || name == "Head" || name == "HEAD") {
+                        Arms::Bone b{n};
+                        b.setWorld(b.world().turned(Quat::turn(Z, .7f)));
+                        was = n->local;
+                    }
+#endif
+        }
         for (auto& [n, was] : pose) n->local = was;
         RE::NiUpdateData data{};
         root->Update(data);
+#ifdef SRC_DIAGNOSTICS
+        if (t - ground < .1f)
+            for (auto& [n, was] : pose) {
+                const Axes a = Arms::Bone::read(n->world.rotate);
+                const Vec  r = dir.cross(Z);
+                const std::string_view name{n->name.c_str()};
+                if (name == "COM" || name == "Chest" || name == "HEAD" || name == "Head" || name == "Neck" || name == "LArm_UpperArm" || name == "RArm_UpperArm")
+                    REX::INFO("he stands: {} x {:.2f} {:.2f} {:.2f} y {:.2f} {:.2f} {:.2f} z {:.2f} {:.2f} {:.2f} at {:.1f} {:.1f}", name, a.x.dot(r), a.x.dot(dir), a.x.z, a.y.dot(r), a.y.dot(dir), a.y.z, a.z.dot(r), a.z.dot(dir), a.z.z,
+                        (from(n->world.translate) - origin).dot(r), (from(n->world.translate) - origin).dot(dir));
+            }
+#endif
         const float s = std::max(0.f, stage()), shake = std::sin(s*17);
         const Vec   right = dir.cross(Z);
         const auto  turn = [&](const char* name, Vec axis, float angle) {
@@ -281,6 +324,14 @@ struct Scene {
                     b.setWorld(b.world().turned(Quat::turn(axis, angle)));
                 }
         };
+        // He may have been looking to one side when he was fetched. Every part from the hips up to the head is turned back to
+        // the front, one after the other. The second axis of these bones points out of the chest and the face.
+        for (const char* name : {"COM", "SPINE1", "SPINE2", "Chest", "Neck", "HEAD"})
+            for (auto& [n, was] : pose)
+                if (n->name == name) {
+                    const Vec front = Arms::Bone::read(n->world.rotate).y;
+                    if (std::hypot(front.x, front.y) > .3f) turn(name, Z, std::atan2(front.x*dir.y - front.y*dir.x, front.x*dir.x + front.y*dir.y));
+                }
         turn("SPINE2", right, .015f*std::sin(s*2.1f) + laughing*(.06f + .035f*shake));          // leans back
         turn("HEAD", right, laughing*(.12f + .05f*shake));
         turn("HEAD", dir, .11f*w);              // to one side, over the thumb
@@ -320,7 +371,7 @@ struct Scene {
         origin.z = p->GetPosition().z + up;
 #endif
         const bool free = RE::PlayerCamera::GetSingleton()->QCameraEquals(RE::CameraState::kFree);
-        if (const char* why = t > over ? "it is over" : skip ? "skipped" : danger(p) ? "danger" : !free ? "the camera was taken away" : nullptr) {
+        if (const char* why = t > plan.over ? "it is over" : skip ? "skipped" : danger(p) ? "danger" : !free ? "the camera was taken away" : nullptr) {
             REX::INFO("picture ended at {:.2f}: {}", t, why);
 #ifdef SRC_DIAGNOSTICS
             auto* lists = RE::ProcessLists::GetSingleton();
@@ -333,7 +384,8 @@ struct Scene {
             return false;
         }
         view();
-        aim(aloft() ? look : from(ballNode->world.translate));
+        const float lift = 1.45f*step(.1f, 1.5f, t);             // before the ball comes there is only the sky to look at
+        aim(aloft() ? look : first ? eye + dir*(100*std::cos(lift)) + Z*(100*std::sin(lift)) : from(ballNode->world.translate));
         if (!aloft()) return true;
         see(true);
         light(ballNode);
@@ -344,21 +396,22 @@ struct Scene {
         const Axes facing{dir.cross(Z), dir, Z};
         if (sky) put(sky.get(), origin + Z*100, facing, 1);
         if (star) {
-            const float grow = step(born - .25f, born + .35f, s), away = step(born + 1.0f, over - ground, s);
+            const float born = plan.born, away = first ? 0 : step(born + 1.0f, plan.over - ground, s);
+            const float grow = first ? step(.3f, 1.1f, s)*(1 + 1.3f*step(born - .3f, born, s))*(1 - step(born, born + .25f, s)) : step(born - .25f, born + .35f, s);
             const Quat  spin = Quat::turn(Z, 5*s*(1 - away));
             put(star.get(), ball() + Z*(30*away + 120*away*away) - dir*(60*away), facing.turned(spin), std::max(.002f, .17f*grow*(1 + .25f*std::sin(s*9)*(1 - away))));
         }
-        const float giggle = step(laugh, laugh + .3f, s)*(1 - step(thumb - .5f, thumb, s)), raised = step(thumb, thumb + .45f, s)*(1 - step(rest, rest + .6f, s));
+        const float giggle = step(plan.laugh, plan.laugh + .3f, s)*(1 - step(plan.thumb - .5f, plan.thumb, s)), raised = step(plan.thumb, plan.thumb + .45f, s)*(1 - step(plan.rest, plan.rest + .6f, s));
         if (auto* him = keeper ? keeper->Get3D(false) : nullptr; him && him->IsNode()) hold(him->IsNode(), raised, giggle);
         smile(step(.5f, 1.2f, s), giggle*(.6f + .4f*std::sin(s*17)));
         thumbsUp(raised);
         // The load lets go of the ball and circles in to where the star will be.
-        if (s > gather) {
+        if (s > plan.gather) {
             if (load.empty())
                 for (auto& piece : pieces) load.emplace_back(piece, piece->local);
             const float apart = .72f/std::max<std::size_t>(60, load.size());       // the last one is in at the same time, however many there are
             for (std::size_t i = 0; i < load.size(); ++i) {
-                const float q = step(gather + apart*i, gather + .55f + apart*i, s), out = std::sin(q*pi);
+                const float q = step(plan.gather + apart*i, plan.gather + .55f + apart*i, s), out = std::sin(q*pi);
                 auto&       n = load[i].first;
                 const auto& l = load[i].second;
                 const Vec   v = Quat::turn(Z, 3.5f*q).apply(from(l.translate))*((1 - q) + 1.1f*out);

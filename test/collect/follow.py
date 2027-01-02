@@ -127,6 +127,9 @@ class Ball:
         m = measure(r["samples"])
         self.s.note(name, {k: m.get(k) for k in ("frames", "player_net", "ball_net", "distance_min_median_max",
                                                  "feet_rise", "yaw_turned_degrees", "height_step_max", "frame_ms_median_p99_max")} | {"later": r["laterMoves"], "tasks": r["tasks"]})
+        # With nothing around, the ball has to stay at its full distance. Once the player's own arms were taken for a wall.
+        if name in ("free-camera", "hands-right", "forward"):
+            assert m["distance_min_median_max"][0] > 86, f"{name}: the ball is pulled in, {m['distance_min_median_max']}"
         if shot:
             self.s.shot(name)
         return r
@@ -151,6 +154,7 @@ def outdoors(s):
     street(s, p=(-41668., 58097., 3985.), yaw=270)
     for c in ("tgm", "tcai"):
         s.c(c)
+    s.c("set SRCGiven to 2")            # the first ball and its picture have parts of their own, gift and arrival
     face(s, 270)
     s.wait(20)
     return Ball(s)
@@ -958,6 +962,44 @@ def bench(s):
     s.c("save srcskin"); s.wait(60); s.c("load srcskin"); loaded(s); s.wait(120); look("skin-loaded")
 
 
+def arrival(s):
+    """The first ball: a small quest asks for it, the first time in the hand brings the picture, and only that time."""
+    b = outdoors(s); way = os.environ.get("SRC_WAY", "plain"); s.c("tdetect")
+    def see(label):
+        d = b.ask(do="state"); s.note(label, {k: d.get(k) for k in ("meeting", "falling", "flight", "live", "held_items")} | {"stage": s.c("getstage SRCFirstBall")[-6:], "done": s.c("getqc SRCFirstBall")[-5:], "given": s.c("getglobalvalue SRCGiven")[-5:], "menus": s.call("input.state")["menus"]}); return d
+    if way == "made":                   # a ball from elsewhere before the gift: the picture comes, the quest does not
+        s.c(f"player.additem {b.weapon} 1"); s.c("set SRCGiven to 0"); s.wait(10)
+    else:
+        s.c("set SRCGiven to 0"); s.wait(400); s.key("event:Forward", 1500, 60); s.shot("quest"); see("given"); s.wait(120); s.shot("quest-later")
+        s.key("Tab", 90, 150); s.key("Tab", 90, 120)
+    if way == "fight": s.c("player.placeatme 22B62E 1"); s.wait(120); s.note("fighting", s.c("player.isincombat"))
+    begin = time.time(); b.equip(); saved = False; n = 0; last = None
+    while time.time() - begin < 24:
+        d = b.ask(do="state"); t = d["scene"]["t"]
+        if t != last: print("arrival", round(time.time() - begin, 2), {k: d.get(k) for k in ("meeting", "flight", "falling", "live")}, "t", t, flush=True)
+        if os.environ.get("SRC_NOSHOT") != "1" and (d["meeting"] >= 0 or t >= 0 or d["falling"] >= 0 or n < 3): s.shot(f"{n:02d}"); n += 1
+        if os.environ.get("SRC_NOSHOT") == "1" and t > 5 and not n: s.shot("thumb"); n = 9
+        if way == "save" and t > 4 and not saved: s.c("save srcarrival"); saved = True; print("saved", flush=True)
+        if way == "skip" and t > 4 and not saved: s.key("Enter", 90, 2); saved = True; print("skipped", flush=True)
+        if last is not None and last >= 0 and t < 0 and d["flight"] < 0 and d["falling"] < 0: break
+        last = t; time.sleep(.12)
+    see("over")
+    for i in range(10): time.sleep(1); s.shot(f"after-{i}")
+    see("a little later")
+    if way == "save": s.c("load srcarrival"); loaded(s); s.wait(200); see("loaded"); s.shot("loaded")
+    b.equip(False); s.wait(90); b.equip(); s.wait(20); d = see("a second time"); s.wait(60); d = see("still"); s.shot("second")
+    assert d["scene"]["t"] < 0 and d["meeting"] < 0, "the picture came twice"
+
+
+def words(s):
+    """Which part of the picture keeps the game's messages from the screen afterwards?"""
+    b = outdoors(s); s.c("tdetect"); s.c(f"player.additem {b.weapon} 1")
+    for way in (1, 0):
+        b.equip(False); s.wait(60); s.c("set SRCGiven to 1"); b.ask(do="state", hudway=way); b.equip(); time.sleep(5); s.key("Enter", 90, 9); begin = time.time()
+        for i in range(9): time.sleep(.9); s.shot(f"way-{way}-{round(10*(time.time() - begin)):03d}")
+        s.c("player.additem 1F90A 1"); time.sleep(1); s.shot(f"way-{way}-added"); s.wait(200)
+
+
 def chemistry(s):
     """A lost ball is made again at the chemistry station, and what the old one carried is still there."""
     b = outdoors(s); s.c(f"player.additem {b.weapon} 1"); b.equip(); s.c(f"{b.weapon[:-2]}15.additem 1F90A 5"); s.wait(60); count = lambda: [s.c(f"player.getitemcount {f}")[-5:] for f in (b.weapon, "731A4", "106D98", "AEC5F")]
@@ -1004,7 +1046,7 @@ def skins(s):
         x, y, z = s.pos(); s.cam((x + 170, y - 250, z + 120), (x, y - 88, z + 62)); s.shot(f"skin-{n}"); s.third()
 
 
-PARTS = {"tidy": tidy, "road": road, "rob": rob, "legendary": legendary, "settler": settler, "personal": personal, "control": control, "songs": songs, "gift": gift, "tryout": tryout, "featured": featured, "bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "chemistry": chemistry, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
+PARTS = {"tidy": tidy, "road": road, "rob": rob, "legendary": legendary, "settler": settler, "personal": personal, "control": control, "songs": songs, "gift": gift, "tryout": tryout, "featured": featured, "bodies": bodies, "crowd": crowd, "heap": heap, "lamps": lamps, "rooms": rooms, "scene": scene, "inside": inside, "stage": stage, "hands": hands, "collect": collect, "launch": launch, "owned": owned, "boxes": boxes, "bench": bench, "chemistry": chemistry, "arrival": arrival, "words": words, "skins": skins, "preview": preview, "workshop": workshop, "eyes": eyes, "plain": plain, "walk": walk, "contact": contact, "stairs": stairs, "life": life}
 
 
 def main():

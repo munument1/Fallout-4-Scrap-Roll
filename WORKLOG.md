@@ -2,6 +2,13 @@
 
 Dates use Korea Standard Time. [Start a checkout](README.md#resume-on-another-pc) · [한국어 인계](docs/HANDOFF.ko.md) · [Build](docs/BUILD.md) · [Next experiment](docs/PROBE.md)
 
+## 2027-01-02 · The first quest and its picture, and a ball that sank into the player
+
+- Decision by the user: the first ball comes with a small quest that says to equip it, and the first time in the hand plays a picture like the launch. It is the launch the other way round: a star becomes the ball, the Star Keeper approves, and it falls down in front of the player.
+- Filming showed the player's head and chest inside the ball. Since equipping draws the weapon, the raised arms stood in the way of the ray that looks for walls, so the ball was always held as if against one. The measured distance had said so (70.4 in place of 88) and was passed over, because the test only printed it. Now it fails.
+- The Star Keeper could be fetched while looking to one side and then did so for the whole picture. He is turned to the front now, in both pictures.
+- Photographs taken by the test during a picture kept the messages after it from the sheet, which looked like a fault of the mod. A recording of the window shows them all.
+
 ## 2027-01-02 · Equip to roll, songs, the first ball
 
 - Decisions by the user: the ball is out as soon as it is equipped. The choice between launching and keeping comes when it is lowered by holding reload or taken out of the hand. Ten songs play while it rolls, with a switch in the MCM page. The first ball comes by itself on the surface after the vault.

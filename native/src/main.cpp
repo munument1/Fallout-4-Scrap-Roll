@@ -53,6 +53,8 @@ int forced{-1};                     // the test shows a skin without going to a 
 #endif
 float flight{-1}, grown{1};         // seconds since the launch, -1 on the ground; share of its size the next ball has reached
 constexpr float airborne = 1.8f;
+float meeting{-1};                // seconds since the script was asked to fetch the Star Keeper for the very first ball
+float falling{-1};                // seconds since that ball came down out of the sky
 Vec   launched{};
 
 src::Follower             ball{64};
@@ -69,13 +71,16 @@ float                     since{};         // seconds since the weapon was last 
 Clock::time_point         last{};
 float                     cost{};          // milliseconds spent on the last frame
 
+// With the weapon drawn the player's own arms are in front of the chest. A ray of the same collision group passes through
+// them, or they would count as a wall at every step and pull the ball into the player.
 struct Ground final : src::World {
     RE::TESObjectCELL* cell;
-    explicit Ground(RE::TESObjectCELL* c) : cell(c) {}
+    std::uint32_t      own;
+    Ground(RE::TESObjectCELL* c, RE::Actor* p) : cell(c), own(p->GetCurrentCollisionGroup() << 16) {}
     std::optional<float> ray(Vec a, Vec b) const {
         RE::bhkPickData pick;
         pick.SetStartEnd(point(a), point(b));
-        pick.castQuery.m_filterData.m_collisionFilterInfo = static_cast<std::uint32_t>(RE::COL_LAYER::kLOS);
+        pick.castQuery.m_filterData.m_collisionFilterInfo = static_cast<std::uint32_t>(RE::COL_LAYER::kLOS) | own;
         (void)cell->Pick(pick);
         if (!pick.HasHit()) return {};
         const float f = pick.GetHitFraction();
@@ -140,7 +145,7 @@ void hide() {
     fill();
     arms.release();
     if (flight >= 0) collector.dressed = false;
-    flight = -1, grown = 1;
+    flight = meeting = falling = -1, grown = 1;
     if (node && node->parent) node->parent->DetachChild(node.get());
     ball.reset();
 }
@@ -203,12 +208,16 @@ void pose() {
     if (flight >= 0) at = launched + src::Z*(60*flight + 1500*flight*flight);
     const bool aloft = scene.aloft();
     if (aloft) at = scene.ball();
+    if (falling >= 0) {                     // half a second down and one small hop
+        const float d = falling/.5f, hop = std::clamp((falling - .5f)/.28f, 0.f, 1.f);
+        at.z += d < 1 ? 1100*(1 - d*d) : 130*hop*(1 - hop);
+    }
     at.z -= ball.radius*(1 - grown);
     const Vec   way = at - vec(up.translate);
     for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k) node->local.rotate[i][k] = axis[i].dot(row[k]);
     node->local.translate = {way.dot(row[0]), way.dot(row[1]), way.dot(row[2])};
-    node->local.scale = aloft ? std::max(.001f, scene.size()) : std::max(grown, .02f);
+    node->local.scale = meeting >= 0 || (scene.on() && scene.first && !aloft) ? .001f : aloft ? std::max(.001f, scene.size()) : std::max(grown, .02f);
     RE::NiUpdateData data{};
     node->Update(data);
 }
@@ -232,13 +241,17 @@ void hat(bool on, float dt) {
 
 // The ball comes to the player after the vault: some seconds and some steps under the open sky of the Commonwealth.
 // The steps keep it away from the ride up in the lift, where the player stands still.
+// 0 at the start, 1 when the ball has been given, 2 from the moment it is first taken into the hand, 3 when nobody could come.
+RE::TESGlobal* given() {
+    static RE::TESGlobal* global{};
+    if (!global)
+        if (auto* f = RE::TESDataHandler::GetSingleton()->LookupForm(0x81A, plugin)) global = f->As<RE::TESGlobal>();
+    return global;
+}
 void gift(RE::PlayerCharacter* p, RE::TESObjectCELL* cell, float dt) {
-    static RE::TESGlobal* given{};
     static float          outside{};
     static RE::NiPoint3   from{};
-    if (!given)
-        if (auto* f = RE::TESDataHandler::GetSingleton()->LookupForm(0x81A, plugin)) given = f->As<RE::TESGlobal>();
-    const bool there = given && given->value == 0 && !cell->IsInterior() && cell->worldSpace && cell->worldSpace->GetFormID() == 0x3C &&
+    const bool there = given() && given()->value == 0 && !cell->IsInterior() && cell->worldSpace && cell->worldSpace->GetFormID() == 0x3C &&
                        p->DoGetSitSleepState() == RE::SIT_SLEEP_STATE::kNormal && !p->IsInCombat();
     const auto at = p->data.location;
     if (!there || outside == 0) from = at;
@@ -346,12 +359,14 @@ void frame() {
     auto*      camera = RE::PlayerCamera::GetSingleton();
     const bool eyes = camera && camera->QCameraEquals(RE::CameraState::kFirstPerson);
     const float yaw = p->data.angle.z;
-    const Ground ground{cell};
+    const Ground ground{cell, p};
     // Bodies lie thicker on the ball than things, so it is held a little further away.
     static float room = 0;
     room += (collector.room() - room)*std::min(1.f, dt*3);
     auto place = eyes ? first : third;
     place.ahead += room;
+    // The first ball of all comes from the sky. In a fight it comes at once, and the picture waits for a quieter time.
+    if (!ball.live && flight < 0 && given() && given()->value < 2 && !p->IsInCombat() && !menu && src::callScript("Meet")) flight = 0, meeting = 0;
     ball.update(ground, vec(p->GetPosition()), yaw, place, dt);
     if (!menu && collector.answer(ball, dt)) {
         flight = 0, launched = ball.centre;
@@ -364,7 +379,17 @@ void frame() {
         }
     }
     if (flight >= 0) {
-        if (!menu) flight += dt;
+        if (!menu) (meeting >= 0 ? meeting : flight) += dt;
+        if (meeting >= 0) {
+            launched = ball.centre;
+            if (scene.asked()) {
+                meeting = -1, skip = false;
+                if (!scene.sky) scene.sky = load("ScrapRoll\\Collector\\Sky.nif");
+                if (!scene.star) scene.star = load("ScrapRoll\\Collector\\Star.nif");
+                scene.start(ball.feet, yaw, true);
+                if (!scene.on()) flight = airborne + 1;
+            } else if (given()->value >= 3 || meeting > 9) meeting = -1, flight = airborne + 1, scene.first = true;
+        }
         ball.spin = (src::Quat::turn(src::right(yaw), -dt*(4 + 9*std::min(flight, .5f)))*ball.spin).unit();
         if (scene.on()) {
             if (!menu) {
@@ -372,8 +397,8 @@ void frame() {
                 solid(scene.star.get());
                 static float before{};
                 const float  now = scene.stage();
-                for (int i = 1; const float at : {src::Scene::thumb - .15f, src::Scene::born - 2.2f, src::Scene::born}) {
-                    if (before < at && now >= at) src::callScript("Ring", i);
+                for (int i = 1; const float at : {scene.plan.thumb - .15f, scene.first ? src::Scene::letGo : scene.plan.born - 2.2f, scene.plan.born}) {
+                    if (before < at && now >= at) src::callScript("Ring", scene.first && i == 2 ? 0 : i);
                     ++i;
                 }
                 before = now;
@@ -385,9 +410,12 @@ void frame() {
         }
         if (!scene.on() && flight > airborne) {            // the next ball grows out of the ground
             flight = -1, grown = 0;
+            if (given() && given()->value >= 2 && std::exchange(scene.first, false)) falling = 0, grown = 1;
             collector.clearPieces();
             collector.dressed = false;
         }
+    } else if (falling >= 0) {
+        if (!menu && (falling += dt) > .8f) falling = -1;
     } else if (!menu) grown = std::min(1.f, grown + dt*2.5f);
     pose();
     if (has) {
@@ -399,10 +427,10 @@ void frame() {
         arms.release();
     } else {
         fill();
-        const bool busy = !was.out || flight >= 0 || grown < 1 || p->meleeAttackState || p->wantBlocking || p->staggered || p->inSyncAnim || p->knockState;
+        const bool busy = !was.out || flight >= 0 || falling >= 0 || grown < 1 || p->meleeAttackState || p->wantBlocking || p->staggered || p->inSyncAnim || p->knockState;
         arms.update(node->parent, ball.centre, ball.centre - ball.before, ball.radius, ball.feet, !busy, !camera || !camera->QCameraEquals(RE::CameraState::k3rdPerson), dt);
     }
-    if (flight < 0) collector.update(ball, node.get(), p, [&](src::Vec a, src::Vec b) {
+    if (flight < 0 && falling < 0) collector.update(ball, node.get(), p, [&](src::Vec a, src::Vec b) {
         const auto hit = ground.ray(a, b);
         return !hit || *hit > .97f;
     }, menu, dt);
@@ -681,11 +709,12 @@ extern "C" __declspec(dllexport) const char* ScrapRollCollector_TestV1(const cha
         }
         answer += "]";
         if (in.find("\"dress\"") != std::string::npos) collector.dressed = false;
+        if (const auto at = in.find("\"hudway\":"); at != std::string::npos) src::Scene::hudway = std::atoi(in.c_str() + at + 9);
         if (const auto at = in.find("\"skin\":"); at != std::string::npos) forced = std::atoi(in.c_str() + at + 7);
         answer += std::format(",\"bodies\":[{},{},{},{}]", collector.load().size(), collector.carried.size(), collector.dropped.size(), collector.fetching.size());
         answer += std::format(",\"layer\":{:.1f}", collector.layer.mean());
-        answer += std::format(",\"skin\":{},\"worth\":{},\"flight\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
-            worn ? static_cast<int>(worn - skins) + 1 : 0, collector.worth().second, flight, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
+        answer += std::format(",\"skin\":{},\"worth\":{},\"flight\":{:.2f},\"meeting\":{:.2f},\"falling\":{:.2f},\"choosing\":{},\"kept\":{},\"taken\":{},\"held_items\":{},\"pieces\":{},\"waiting\":{},\"near\":{},\"arms\":{:.2f},\"palms\":[{:.1f},{:.1f}],\"phase\":{:.2f},\"hat\":{},\"refused\":[",
+            worn ? static_cast<int>(worn - skins) + 1 : 0, collector.worth().second, flight, meeting, falling, collector.choosing, collector.kept, collector.taken, collector.count(), collector.pieces.size(), collector.waiting.size(), collector.near.size(), arms.weight, h[0].gap, h[1].gap,
             arms.hands.phase, dressedAs);
         for (int i = 0; i < decltype(collector)::kWhys; ++i) answer += std::format("{}{}", i ? "," : "", collector.refused[i]);
         answer += "]";
